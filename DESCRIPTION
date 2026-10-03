@@ -1,7 +1,7 @@
 Package: bage
 Type: Package
 Title: Bayesian Estimation and Forecasting of Age-Specific Rates
-Version: 0.10.10
+Version: 0.10.11
 Authors@R: 
     c(person(given = "John",
              family = "Bryant",
@@ -33,10 +33,10 @@ URL: https://bayesiandemography.github.io/bage/,
 BugReports: https://github.com/bayesiandemography/bage/issues
 Config/roxygen2/version: 8.1.0
 NeedsCompilation: yes
-Packaged: 2026-08-21 21:00:21 UTC; johnbryant
+Packaged: 2026-10-03 01:08:32 UTC; johnbryant
 Author: John Bryant [aut, cre],
   Junni Zhang [aut],
   Bayesian Demography Limited [cph]
 Maintainer: John Bryant <john@bayesiandemography.com>
 Repository: CRAN
-Date/Publication: 2026-08-21 23:10:02 UTC
+Date/Publication: 2026-10-03 02:50:09 UTC
