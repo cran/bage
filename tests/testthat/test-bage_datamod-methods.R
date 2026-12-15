@@ -184,7 +184,7 @@ test_that("'draw_offset_true_given_obs' throws expectd error with non-Poisson", 
                                           outcome = outcome,
                                           offset_obs = offset_obs,
                                           expected = expected),
-               "Internal error: `datamod` has class")
+               "`datamod` has class")
 })
 
 
@@ -230,8 +230,8 @@ test_that("'draw_outcome_obs_given_true' works with bage_datamod_miscount - outc
                                               offset = offset,
                                               fitted = fitted)
   set.seed(1)
-  pi <- rep(components$.fitted[2:5], times = 3)
-  alpha <- rep(components$.fitted[6:8], each = 4)
+  pi <- rep(components[[".fitted"]][2:5], times = 3)
+  alpha <- rep(components[[".fitted"]][6:8], each = 4)
   u <- rvec::rbinom_rvec(n = 11, size = outcome_true[-1], prob = pi[-1])
   v <- rvec::rpois_rvec(n = 11, lambda = alpha[-1] * fitted[-1] * offset[-1])
   ans_expected <- vctrs::vec_c(NA, u + v)
@@ -278,8 +278,8 @@ test_that("'draw_outcome_obs_given_true' works with bage_datamod_miscount - outc
                                               offset = offset,
                                               fitted = fitted)
   set.seed(1)
-  pi <- rep(components$.fitted[2:5], times = 3)
-  alpha <- rep(components$.fitted[6:8], each = 4)
+  pi <- rep(components[[".fitted"]][2:5], times = 3)
+  alpha <- rep(components[[".fitted"]][6:8], each = 4)
   u <- rvec::rbinom_rvec(n = 11, size = outcome_true[-1], prob = pi[-1])
   v <- rvec::rpois_rvec(n = 11, lambda = alpha[-1] * fitted[-1] * offset[-1])
   ans_expected <- vctrs::vec_c(NA, u + v)
@@ -444,7 +444,7 @@ test_that("'draw_outcome_obs_given_true' works with bage_datamod_overcount - out
                                               offset = offset,
                                               fitted = fitted)
   set.seed(1)
-  alpha <- rep(components$.fitted[2:4], each = 4)
+  alpha <- rep(components[[".fitted"]][2:4], each = 4)
   v <- rvec::rpois_rvec(n = 11,
                         lambda = alpha[-1] * fitted[-1] * offset[-1])
   ans_expected <- vctrs::vec_c(NA, outcome_true[-1] + v)
@@ -481,7 +481,7 @@ test_that("'draw_outcome_obs_given_true' works with bage_datamod_overcount - out
                                               offset = offset,
                                               fitted = fitted)
   set.seed(1)
-  alpha <- rep(components$.fitted[2:4], each = 4)
+  alpha <- rep(components[[".fitted"]][2:4], each = 4)
   v <- rvec::rpois_rvec(n = 11,
                         lambda = alpha[-1] * fitted[-1] * offset[-1])
   ans_expected <- vctrs::vec_c(NA, outcome_true[-1] + v)
@@ -518,7 +518,7 @@ test_that("'draw_outcome_obs_given_true' works with bage_datamod_undercount - ou
                                               offset = offset,
                                               fitted = fitted)
   set.seed(1)
-  pi <- rep(components$.fitted[2:5], times = 3)
+  pi <- rep(components[[".fitted"]][2:5], times = 3)
   u <- rvec::rbinom_rvec(n = 11, size = outcome_true[-1], prob = pi[-1])
   ans_expected <- vctrs::vec_c(NA, u)
   expect_equal(ans_obtained, ans_expected)
@@ -554,7 +554,7 @@ test_that("'draw_outcome_obs_given_true' works with bage_datamod_undercount - ou
                                               offset = offset,
                                               fitted = fitted)
   set.seed(1)
-  pi <- rep(components$.fitted[2:5], times = 3)
+  pi <- rep(components[[".fitted"]][2:5], times = 3)
   u <- rvec::rbinom_rvec(n = 11, size = outcome_true[-1], prob = pi[-1])
   ans_expected <- vctrs::vec_c(NA, u)
   expect_equal(ans_obtained, ans_expected)
@@ -625,7 +625,7 @@ test_that("'draw_outcome_true_given_obs' throws expected error with wrong distri
                                            offset = offset,
                                            expected = expected,
                                            disp = disp),
-               "Internal error: `datamod` has class")
+               "`datamod` has class")
 })
 
 test_that("'draw_outcome_true_given_obs' works with bage_datamod_miscount - has disp, no na", {
@@ -670,12 +670,13 @@ test_that("'draw_outcome_true_given_obs' works with bage_datamod_miscount - has 
                                               expected = expected,
                                               disp = disp)
   set.seed(1)
-  pi <- rep(components$.fitted[2:5], times = 3)
-  alpha <- rep(components$.fitted[6:8], each = 4)
+  pi <- rep(components[[".fitted"]][2:5], times = 3)
+  alpha <- rep(components[[".fitted"]][6:8], each = 4)
   u <- rvec::rbinom_rvec(n = 12, size = outcome, prob = pi / (pi + alpha))
   w <- rvec::rnbinom_rvec(n = 12,
-                          size = u + (1/disp),
-                          prob = (1 + pi * expected * offset * disp) / (1 + expected * offset * disp))
+                          size = outcome + (1/disp),
+                          prob = ((1 + (pi + alpha) * expected * offset * disp)
+                                  / (1 + (1 + alpha) * expected * offset * disp)))
   ans_expected <- u + w
   expect_equal(ans_obtained, ans_expected)
 })
@@ -724,13 +725,13 @@ test_that("'draw_outcome_true_given_obs' works with bage_datamod_miscount - has 
                                               expected = expected,
                                               disp = disp)
   set.seed(1)
-  pi <- rep(components$.fitted[2:5], times = 3)
-  alpha <- rep(components$.fitted[6:8], each = 4)
+  pi <- rep(components[[".fitted"]][2:5], times = 3)
+  alpha <- rep(components[[".fitted"]][6:8], each = 4)
   u <- rvec::rbinom_rvec(n = 10, size = outcome[3:12], prob = pi[3:12] / (pi[3:12] + alpha[3:12]))
   w <- rvec::rnbinom_rvec(n = 10,
-                          size = u + (1/disp),
-                          prob = (1 + pi[3:12] * expected[3:12] * offset[3:12] * disp) /
-                            (1 + expected[3:12] * offset[3:12] * disp))
+                          size = outcome[3:12] + (1/disp),
+                          prob = ((1 + (pi[3:12] + alpha[3:12]) * expected[3:12] * offset[3:12] * disp)
+                                  / (1 + (1 + alpha[3:12]) * expected[3:12] * offset[3:12] * disp)))
   ans_expected <- vctrs::vec_c(NA, NA, u + w)
   expect_equal(ans_obtained, ans_expected)
 })
@@ -776,8 +777,8 @@ test_that("'draw_outcome_true_given_obs' works with bage_datamod_miscount - no d
                                               expected = expected,
                                               disp = NULL)
   set.seed(1)
-  pi <- rep(components$.fitted[2:5], times = 3)
-  alpha <- rep(components$.fitted[6:8], each = 4)
+  pi <- rep(components[[".fitted"]][2:5], times = 3)
+  alpha <- rep(components[[".fitted"]][6:8], each = 4)
   u <- rvec::rbinom_rvec(n = 12, size = outcome, prob = pi / (pi + alpha))
   w <- rvec::rpois_rvec(n = 12, lambda = (1 - pi) * expected * offset)
   ans_expected <- u + w
@@ -826,8 +827,8 @@ test_that("'draw_outcome_true_given_obs' works with bage_datamod_miscount - no d
                                               expected = expected,
                                               disp = NULL)
   set.seed(1)
-  pi <- rep(components$.fitted[2:5], times = 3)
-  alpha <- rep(components$.fitted[6:8], each = 4)
+  pi <- rep(components[[".fitted"]][2:5], times = 3)
+  alpha <- rep(components[[".fitted"]][6:8], each = 4)
   u <- rvec::rbinom_rvec(n = 11, size = outcome[-12], prob = (pi / (pi + alpha))[-12])
   w <- rvec::rpois_rvec(n = 11, lambda = ((1 - pi) * expected * offset)[-12])
   ans_expected <- vctrs::vec_c(u + w, NA)
@@ -874,7 +875,7 @@ test_that("'draw_outcome_true_given_obs' throws expected error with wrong distri
                                            offset = offset,
                                            expected = expected,
                                            disp = disp),
-               "Internal error: `datamod` has class")
+               "`datamod` has class")
 })
 
 test_that("'draw_outcome_true_given_obs' works with bage_datamod_noise - no na", {
@@ -970,7 +971,7 @@ test_that("'draw_outcome_true_given_obs' throws expected error with wrong distri
                                            offset = offset,
                                            expected = expected,
                                            disp = disp),
-               "Internal error: `datamod` has class")
+               "`datamod` has class")
 })
 
 test_that("'draw_outcome_true_given_obs' works with bage_datamod_overcount - no na", {
@@ -1005,7 +1006,7 @@ test_that("'draw_outcome_true_given_obs' works with bage_datamod_overcount - no 
                                               expected = expected,
                                               disp = disp)
   set.seed(1)
-  alpha <- rep(components$.fitted[2:4], each = 4)
+  alpha <- rep(components[[".fitted"]][2:4], each = 4)
   ans_expected <- rvec::rbinom_rvec(n = 12,
                                     size = outcome,
                                     prob = 1 / (1 + alpha))
@@ -1046,7 +1047,7 @@ test_that("'draw_outcome_true_given_obs' works with bage_datamod_overcount - has
                                               expected = expected,
                                               disp = disp)
   set.seed(1)
-  alpha <- rep(components$.fitted[2:4], each = 4)
+  alpha <- rep(components[[".fitted"]][2:4], each = 4)
   ans_expected <- vctrs::vec_c(rvec::rbinom_rvec(n = 11,
                                                  size = outcome[-12],
                                                  prob = 1 / (1 + alpha[-12])),
@@ -1085,7 +1086,7 @@ test_that("'draw_outcome_true_given_obs' throws expected error with wrong distri
                                            offset = offset,
                                            expected = expected,
                                            disp = disp),
-               "Internal error: `datamod` has class")
+               "`datamod` has class")
 })
 
 test_that("'draw_outcome_true_given_obs' works with bage_datamod_undercount - Poisson - has disp, has na", {
@@ -1121,7 +1122,7 @@ test_that("'draw_outcome_true_given_obs' works with bage_datamod_undercount - Po
                                               expected = expected,
                                               disp = disp)
   set.seed(1)
-  pi <- rep(components$.fitted[2:5], times = 3)
+  pi <- rep(components[[".fitted"]][2:5], times = 3)
   p <- (1 + pi[-1] * expected[-1] * offset[-1] * disp) /
     (1 + expected[-1] * offset[-1] * disp)
   lambda <- rvec::rgamma_rvec(n = 11,
@@ -1164,14 +1165,14 @@ test_that("'draw_outcome_true_given_obs' works with bage_datamod_undercount - Po
                                               expected = expected,
                                               disp = NULL)
   set.seed(1)
-  pi <- rep(components$.fitted[2:5], times = 3)
+  pi <- rep(components[[".fitted"]][2:5], times = 3)
   w <- rvec::rpois_rvec(n = 11,
                         lambda = (1 - pi[-12])* expected[-12] * offset[-12])
   ans_expected <- vctrs::vec_c(outcome[-12] + w, NA)
   expect_equal(ans_obtained, ans_expected)
 })
 
-test_that("'draw_outcome_true_given_obs' works with bage_datamod_undercount - binomial - has disp, has NA", {
+test_that("'draw_outcome_true_given_obs' rejects dispersion for binomial undercount", {
   set.seed(0)
   prob_mean <- c(0.5, 0.2, 0.3, 0.4)
   prob_disp <- rep(0.4, 4)
@@ -1195,24 +1196,15 @@ test_that("'draw_outcome_true_given_obs' works with bage_datamod_undercount - bi
   offset[1] <- NA
   expected <- rvec::runif_rvec(12, n_draw = 10)
   disp <- rvec::runif_rvec(1, n_draw = 10)
-  set.seed(1)
-  ans_obtained <- draw_outcome_true_given_obs(datamod = datamod,
-                                              nm_distn = "binom",
-                                              components = components,
-                                              outcome = outcome,
-                                              offset = offset,
-                                              expected = expected,
-                                              disp = disp)
-  set.seed(1)
-  pi <- rep(components$.fitted[2:5], times = 3)
-  ans <- sample_post_binom_betabinom(n = rep(as.numeric(offset[-1]), times = 10),
-                                     y = rep(as.numeric(outcome[-1]), times = 10),
-                                     mu = as.numeric(expected[-1]),
-                                     xi = rep(as.numeric(disp), each = 11),
-                                     pi = as.numeric(pi[-1]))
-  ans_expected <- rvec::rvec(matrix(ans, nrow = 11))
-  ans_expected <- vctrs::vec_c(NA, ans_expected)
-  expect_equal(ans_obtained, ans_expected)
+  expect_error(draw_outcome_true_given_obs(datamod = datamod,
+                                          nm_distn = "binom",
+                                          components = components,
+                                          outcome = outcome,
+                                          offset = offset,
+                                          expected = expected,
+                                          disp = disp),
+               paste("Dispersion must be 0 when a binomial model",
+                     "has an undercount data model."))
 })
 
 test_that("'draw_outcome_true_given_obs' works with bage_datamod_undercount - binomial - no disp, has NA", {
@@ -1247,7 +1239,7 @@ test_that("'draw_outcome_true_given_obs' works with bage_datamod_undercount - bi
                                               expected = expected,
                                               disp = NULL)
   set.seed(1)
-  pi <- rep(components$.fitted[2:5], times = 3)
+  pi <- rep(components[[".fitted"]][2:5], times = 3)
   w <- rvec::rbinom_rvec(n = 11,
                          size = offset[-1] - outcome[-1],
                          prob = (1-pi[-1]) * expected[-1] / (1-pi[-1]*expected[-1]))
@@ -1285,7 +1277,7 @@ test_that("'draw_outcome_true_given_obs' gives expected error with bage_datamod_
                                            offset = offset,
                                            expected = expected,
                                            disp = NULL),
-               "Internal error: `datamod` has class")
+               "`datamod` has class")
 })
 
 
@@ -1889,7 +1881,7 @@ test_that("'get_datamod_transform_param' works with bage_datamod_miscount", {
                      rvec::qgamma_rvec(rvec::pnorm_rvec(x[5:7]),
                                                         shape,
                                        rate = rate)))
-  expect_error(fun(1), "Internal error: `x` is not an rvec.")
+  expect_error(fun(1), "`x` is not an rvec.")
 })
 
 test_that("'get_datamod_transform_param' works with bage_datamod_overcount", {
@@ -1914,7 +1906,7 @@ test_that("'get_datamod_transform_param' works with bage_datamod_overcount", {
                                     shape = shape,
                                     rate = rate)
   expect_equal(ans_obtained, ans_expected)
-  expect_error(fun(1), "Internal error: `x` is not an rvec.")
+  expect_error(fun(1), "`x` is not an rvec.")
 })
 
 test_that("'get_datamod_transform_param' works with bage_datamod_undercount", {
@@ -1937,7 +1929,7 @@ test_that("'get_datamod_transform_param' works with bage_datamod_undercount", {
   s2 <- (1 - prob_mean) / prob_disp
   ans_expected <- rvec::qbeta_rvec(rvec::pnorm_rvec(x), s1, s2)
   expect_equal(ans_obtained, ans_expected)
-  expect_error(fun(1), "Internal error: `x` is not an rvec.")
+  expect_error(fun(1), "`x` is not an rvec.")
 })
 
 
@@ -2070,7 +2062,7 @@ test_that("'make_datamod_consts' works with bage_datamod_noise - has outcome_sd"
                                     sd_arg = sd_arg,
                                     outcome_sd = 2)
   ans_obtained <- make_datamod_consts(datamod)
-  ans_expected <- sd_sd / 2
+  ans_expected <- sd_sd
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -2453,8 +2445,8 @@ test_that("'make_expected_obs_miscount' works", {
   ans_obtained <- make_expected_obs_miscount(datamod = datamod,
                                              components = components,
                                              expected = expected)
-  prob <- as.matrix(prob_matrix_outcome) %*% as.matrix(components$.fitted[2:5])
-  rate <- as.matrix(rate_matrix_outcome) %*% as.matrix(components$.fitted[6:9])
+  prob <- as.matrix(prob_matrix_outcome) %*% as.matrix(components[[".fitted"]][2:5])
+  rate <- as.matrix(rate_matrix_outcome) %*% as.matrix(components[[".fitted"]][6:9])
   ans_expected <- (prob + rate) * expected
   ans <- rvec::rvec(ans_expected)
   expect_identical(ans_obtained, ans_expected)
@@ -2505,7 +2497,7 @@ test_that("'make_expected_obs_overcount' works", {
   ans_obtained <- make_expected_obs_overcount(datamod = datamod,
                                               components = components,
                                               expected = expected)
-  rate <- as.matrix(rate_matrix_outcome) %*% as.matrix(components$.fitted[-1])
+  rate <- as.matrix(rate_matrix_outcome) %*% as.matrix(components[[".fitted"]][-1])
   rate <- rvec::rvec(rate)
   ans_expected <- (1 + rate) * expected
   expect_identical(ans_obtained, ans_expected)
@@ -2536,7 +2528,7 @@ test_that("'make_expected_obs_undercount' works", {
   ans_obtained <- make_expected_obs_undercount(datamod = datamod,
                                                components = components,
                                                expected = expected)
-  prob <- as.matrix(prob_matrix_outcome) %*% as.matrix(components$.fitted[-1])
+  prob <- as.matrix(prob_matrix_outcome) %*% as.matrix(components[[".fitted"]][-1])
   prob <- rvec::rvec(prob)
   ans_expected <- prob * expected
   expect_identical(ans_obtained, ans_expected)

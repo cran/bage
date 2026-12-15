@@ -12,7 +12,7 @@ created with \code{\link[=mod_pois]{mod_pois()}} or \code{\link[=mod_binom]{mod_
 
 \item{prob}{The prior for the probability
 that a person or event in the target
-population will correctly enumerated.
+population will be correctly enumerated.
 A data frame with a variable
 called \code{"mean"}, a variable called \code{"disp"},
 and, optionally, one or more 'by' variables.}
@@ -36,6 +36,13 @@ In other words, the probability that
 any given unit in the target population
 will be included in the reported outcome
 is less than 1.
+
+If \code{set_datamod_undercount()} is used with a binomial
+model, then the dispersion term for the
+probabilities must be set to zero.
+This can be done using \code{\link[=set_disp]{set_disp()}},
+though \code{set_datamod_undercount()} will also
+do so.
 }
 \section{The \code{prob} argument}{
 
@@ -77,7 +84,7 @@ where
 target population in cell \eqn{i} is correctly enumerated in that cell;
 \item \eqn{m_g} is the expected value for \eqn{\pi_g}
 (specified via \code{prob}); and
-\item \eqn{d_g} is disperson for \eqn{\pi_g} (specified via \code{prob}).
+\item \eqn{d_g} is dispersion for \eqn{\pi_g} (specified via \code{prob}).
 }
 }
 

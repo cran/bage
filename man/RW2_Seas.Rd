@@ -12,7 +12,8 @@ RW2_Seas(
   sd_slope = 1,
   sd_seas = 1,
   along = NULL,
-  con = c("none", "by")
+  con = c("none", "by"),
+  df = NULL
 )
 }
 \arguments{
@@ -24,18 +25,19 @@ greater than 0, seasonal effects vary
 from year to year.}
 
 \item{s}{Scale for prior for innovations in
-random walk. Default is \code{1}.}
+random walk. Default is \code{1}. Must be positive.}
 
 \item{sd}{Standard deviation
 of initial value. Default is \code{1}.
 Can be \code{0}.}
 
 \item{sd_slope}{Standard deviation
-for initial slope of random walk. Default is \code{1}.}
+for initial slope of random walk. Default is \code{1}.
+Must be positive.}
 
 \item{sd_seas}{Standard deviation for
 initial values of seasonal effects.
-Default is \code{1}.}
+Default is \code{1}. Must be positive.}
 
 \item{along}{Name of the variable to be used
 as the 'along' variable. Only used with
@@ -44,6 +46,12 @@ interactions.}
 \item{con}{Constraints on parameters.
 Current choices are \code{"none"} and \code{"by"}.
 Default is \code{"none"}. See below for details.}
+
+\item{df}{Degrees of freedom for innovations.
+If \code{NULL} (the default), innovations are
+normally distributed. If a positive number,
+possibly \code{Inf}, innovations have a t distribution
+with \code{df} degrees of freedom. See below for details.}
 }
 \value{
 Object of class
@@ -53,17 +61,20 @@ Object of class
 \code{"bage_prior_rw2zeroseasfix"}.
 }
 \description{
-Use a second-oder random walk with
+Use a second-order random walk with
 seasonal effects as a model for
 a main effect, or use multiple second-order random walks,
 each with their own seasonal effects,
 as a model for an interaction.
-Typically used with temrs that involve time.
+Typically used with terms that involve time.
 }
 \details{
 If \code{RW2_Seas()} is used with an interaction,
 a separate series is constructed within each
 combination of the 'by' variables.
+
+The 'along' dimension must have length at least
+the larger of \code{n_seas} and 3.
 
 Argument \code{s} controls the size of innovations in the random walk.
 Smaller values for \code{s} tend to produce smoother series.
@@ -77,6 +88,11 @@ seasonal effects that are the same
 each year. Setting \code{s_seas} to a value
 greater than \code{0} produces seasonal effects
 that evolve over time.
+
+Supplying a value for \code{df} gives the random walk
+t-distributed innovations. Seasonal effects
+are not affected: their innovations stay normal.
+See the section on t-distributed innovations below.
 }
 \section{Mathematical details}{
 
@@ -85,7 +101,7 @@ When \code{RW2_Seas()} is used with a main effect,
 
 \deqn{\beta_j = \alpha_j + \lambda_j, \quad j = 1, \cdots, J}
 \deqn{\alpha_1 \sim \text{N}(0, \mathtt{sd}^2)}
-\deqn{\alpha_2 \sim \text{N}(0, \mathtt{sd\_slope}^2)}
+\deqn{\alpha_2 \sim \text{N}(\alpha_1, \mathtt{sd\_slope}^2)}
 \deqn{\alpha_j \sim \text{N}(2 \alpha_{j-1} - \alpha_{j-2}, \tau^2), \quad j = 3, \cdots, J}
 \deqn{\lambda_j \sim \text{N}(0, \mathtt{sd\_seas}^2), \quad j = 1, \cdots, \mathtt{n\_seas} - 1}
 \deqn{\lambda_j = -\sum_{s=1}^{\mathtt{n\_seas} - 1} \lambda_{j - s}, \quad j = \mathtt{n\_seas}, 2 \mathtt{n\_seas}, \cdots}
@@ -95,7 +111,7 @@ and when it is used with an interaction,
 
 \deqn{\beta_{u,v} = \alpha_{u,v} + \lambda_{u,v}, \quad v = 1, \cdots, V}
 \deqn{\alpha_{u,1} \sim \text{N}(0, \mathtt{sd}^2)}
-\deqn{\alpha_{u,2} \sim \text{N}(0, \mathtt{sd\_slope}^2)}
+\deqn{\alpha_{u,2} \sim \text{N}(\alpha_{u,1}, \mathtt{sd\_slope}^2)}
 \deqn{\alpha_{u,v} \sim \text{N}(2 \alpha_{u,v-1} - \alpha_{u,v-2}, \tau^2), \quad v = 3, \cdots, V}
 \deqn{\lambda_{u,v} \sim \text{N}(0, \mathtt{sd\_seas}^2), \quad v = 1, \cdots, \mathtt{n\_seas} - 1}
 \deqn{\lambda_{u,v} = -\sum_{s=1}^{\mathtt{n\_seas} - 1} \lambda_{u,v - s}, \quad v = \mathtt{n\_seas}, 2 \mathtt{n\_seas}, \cdots}
@@ -112,12 +128,40 @@ where
 }
 
 Parameter \eqn{\omega} has a half-normal prior
-\deqn{\omega \sim \text{N}^+(0, \mathtt{s\_seas}^2)}.
+\deqn{\omega \sim \text{N}^+(0, \mathtt{s\_seas}^2).}
 If \code{s_seas} is set to 0, then \eqn{\omega} is 0,
 and the seasonal effects are fixed over time.
 
 Parameter \eqn{\tau} has a half-normal prior
-\deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2)}.
+\deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2).}
+}
+
+\section{t-distributed innovations}{
+
+
+By default, innovations in the random walk
+are normally distributed. Supplying a value for \code{df}
+replaces the normal distribution with a t distribution:
+each term of the form \eqn{\text{N}(m, \tau^2)}
+in the model for innovations becomes
+\eqn{\text{t}_{\mathtt{df}}(m, \tau^2)}. Other parts of the
+model, such as initial values, are unaffected.
+
+With t-distributed innovations, most steps in the
+random walk are similar in size to steps with
+normal innovations, but occasional steps are much larger.
+Setting \code{df} to small values (especially
+values of 2 or less) can cause
+\link[=fit.bage_mod]{fit()} to fail.
+
+When \code{df} is supplied, \eqn{\tau} is a scale
+parameter, rather than a standard deviation, and
+is labelled \code{"scale"} rather than \code{"sd"}
+in the output of \link[=components.bage_mod]{components()}.
+When \code{df} is greater than 2, the standard deviation
+of the innovations is
+\eqn{\tau \sqrt{\mathtt{df} / (\mathtt{df} - 2)}}.
+Otherwise it is infinite.
 }
 
 \section{Constraints}{
@@ -139,7 +183,9 @@ Current options for \code{con} are:
 \item \code{"by"} Only used in interaction terms that include 'along' and
 'by' dimensions. Within each value of the 'along'
 dimension, terms across each 'by' dimension are constrained
-to sum to 0.
+to sum to 0. When the term is the sum of two series, such as a
+random walk and a seasonal effect, or a random walk and an AR
+series, each series sums to zero as well.
 }
 }
 
@@ -151,7 +197,10 @@ RW2_Seas(n_seas = 4, s_seas = 0)
 RW2_Seas(n_seas = 4, s_seas = 1)
 
 ## first term in random walk fixed at 0
-RW2_Seas(n_seas = 4, s_seas = 1, sd = 0)       
+RW2_Seas(n_seas = 4, s_seas = 1, sd = 0)
+
+## t-distributed innovations in random walk
+RW2_Seas(n_seas = 4, s_seas = 1, df = 4)
 }
 \seealso{
 \itemize{

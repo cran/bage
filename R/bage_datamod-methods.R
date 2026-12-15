@@ -51,10 +51,10 @@ draw_datamod_param <- function(datamod, n_sim) {
 ## HAS_TESTS
 #' @export
 draw_datamod_param.bage_datamod_miscount <- function(datamod, n_sim) {
-  prob_mean <- datamod$prob_mean
-  prob_disp <- datamod$prob_disp
-  rate_mean <- datamod$rate_mean
-  rate_disp <- datamod$rate_disp
+  prob_mean <- datamod[["prob_mean"]]
+  prob_disp <- datamod[["prob_disp"]]
+  rate_mean <- datamod[["rate_mean"]]
+  rate_disp <- datamod[["rate_disp"]]
   n_prob <- length(prob_mean)
   n_rate <- length(rate_mean)
   shape1 <- prob_mean / prob_disp
@@ -74,8 +74,8 @@ draw_datamod_param.bage_datamod_miscount <- function(datamod, n_sim) {
 ## HAS_TESTS
 #' @export
 draw_datamod_param.bage_datamod_overcount <- function(datamod, n_sim) {
-  rate_mean <- datamod$rate_mean
-  rate_disp <- datamod$rate_disp
+  rate_mean <- datamod[["rate_mean"]]
+  rate_disp <- datamod[["rate_disp"]]
   n_rate <- length(rate_mean)
   shape <- 1 / rate_disp
   scale <- rate_disp * rate_mean
@@ -87,8 +87,8 @@ draw_datamod_param.bage_datamod_overcount <- function(datamod, n_sim) {
 ## HAS_TESTS
 #' @export
 draw_datamod_param.bage_datamod_undercount <- function(datamod, n_sim) {
-  prob_mean <- datamod$prob_mean
-  prob_disp <- datamod$prob_disp
+  prob_mean <- datamod[["prob_mean"]]
+  prob_disp <- datamod[["prob_disp"]]
   n_prob <- length(prob_mean)
   shape1 <- prob_mean / prob_disp
   shape2 <- (1 - prob_mean) / prob_disp
@@ -126,7 +126,7 @@ draw_offset_obs_given_true.bage_datamod_exposure <- function(datamod,
                                                              components,
                                                              offset_true) {
   n_offset <- length(offset_true)
-  n_draw <- rvec::n_draw(components$.fitted)
+  n_draw <- rvec::n_draw(components[[".fitted"]])
   ans <- rvec::new_rvec_dbl(length = n_offset, n_draw = n_draw)
   is_ok <- !is.na(offset_true)
   n_ok <- sum(is_ok)
@@ -200,9 +200,9 @@ draw_offset_true_given_obs.bage_datamod_exposure <- function(datamod,
                                     rate = rate)
   }
   else {
-    cli::cli_abort(paste("Internal error: {.var datamod} has class",
-                         "{.cls {class(datamod)}} but {.var nm_distn}",
-                         "is {.val {nm_distn}}."))
+    abort_msg(paste("{.var datamod} has class",
+                    "{.cls {class(datamod)}} but {.var nm_distn}",
+                    "is {.val {nm_distn}}."), .internal = TRUE)
   }
   ans <- matrix(ans, nrow = n_offset, ncol = n_draw)
   ans <- rvec::rvec_dbl(ans)
@@ -288,7 +288,7 @@ draw_outcome_obs_given_true.bage_datamod_noise <- function(datamod,
   n_ok <- sum(is_ok)
   sd <- get_datamod_sd(datamod)
   sd <- rep(sd, times = n_draw)
-  outcome_sd <- datamod$outcome_sd
+  outcome_sd <- datamod[["outcome_sd"]]
   is_skellam <- is.null(outcome_sd)
   if (is_skellam) {
     mu <- 0.5 * (sd[is_ok])^2
@@ -408,9 +408,9 @@ draw_outcome_true_given_obs.bage_datamod_exposure <- function(datamod,
     ans <- outcome
   }
   else {
-    cli::cli_abort(paste("Internal error: {.var datamod} has class",
-                         "{.cls {class(datamod)}} but {.var nm_distn}",
-                         "is {.val {nm_distn}}."))
+    abort_msg(paste("{.var datamod} has class",
+                    "{.cls {class(datamod)}} but {.var nm_distn}",
+                    "is {.val {nm_distn}}."), .internal = TRUE)
   }
   ans
 }
@@ -451,9 +451,18 @@ draw_outcome_true_given_obs.bage_datamod_miscount <- function(datamod,
     outcome_true_obs <- rbinom_guarded(size = outcome[is_ok],
                                        prob = prob_obs)
     if (has_disp) {
-      size_unobs <- outcome_true_obs + (1 / disp[is_ok])
-      prob_unobs <- ((1 + prob[is_ok] * expected[is_ok] * offset[is_ok] * disp[is_ok])
-        / (1 + expected[is_ok] * offset[is_ok] * disp[is_ok]))
+      size_unobs <- outcome[is_ok] + (1 / disp[is_ok])
+      prob_numer <- (1
+                     + (prob[is_ok] + rate[is_ok])
+                     * expected[is_ok]
+                     * offset[is_ok]
+                     * disp[is_ok])
+      prob_denom <- (1
+                     + (1 + rate[is_ok])
+                     * expected[is_ok]
+                     * offset[is_ok]
+                     * disp[is_ok])
+      prob_unobs <- prob_numer / prob_denom
       outcome_true_unobs <- stats::rnbinom(n = n_ok,
                                            size = size_unobs,
                                            prob = prob_unobs)
@@ -465,9 +474,9 @@ draw_outcome_true_given_obs.bage_datamod_miscount <- function(datamod,
     ans[is_ok] <- outcome_true_obs + outcome_true_unobs
   }
   else {
-    cli::cli_abort(paste("Internal error: {.var datamod} has class",
-                         "{.cls {class(datamod)}} but {.var nm_distn}",
-                         "is {.val {nm_distn}}."))
+    abort_msg(paste("{.var datamod} has class",
+                    "{.cls {class(datamod)}} but {.var nm_distn}",
+                    "is {.val {nm_distn}}."), .internal = TRUE)
   }
   ans <- matrix(ans, nrow = n_outcome, ncol = n_draw)
   ans <- rvec::rvec_dbl(ans)
@@ -524,9 +533,9 @@ draw_outcome_true_given_obs.bage_datamod_noise <- function(datamod,
     }
   }
   else {
-    cli::cli_abort(paste("Internal error: {.var datamod} has class",
-                         "{.cls {class(datamod)}} but {.var nm_distn}",
-                         "is {.val {nm_distn}}."))
+    abort_msg(paste("{.var datamod} has class",
+                    "{.cls {class(datamod)}} but {.var nm_distn}",
+                    "is {.val {nm_distn}}."), .internal = TRUE)
   }
   ans <- matrix(ans, nrow = n_outcome, ncol = n_draw)
   ans <- rvec::rvec_dbl(ans)
@@ -560,9 +569,9 @@ draw_outcome_true_given_obs.bage_datamod_overcount <- function(datamod,
                                  prob = prob_obs)
   }
   else {
-    cli::cli_abort(paste("Internal error: {.var datamod} has class",
-                         "{.cls {class(datamod)}} but {.var nm_distn}",
-                         "is {.val {nm_distn}}."))
+    abort_msg(paste("{.var datamod} has class",
+                    "{.cls {class(datamod)}} but {.var nm_distn}",
+                    "is {.val {nm_distn}}."), .internal = TRUE)
   }
   ans <- matrix(ans, nrow = n_outcome, ncol = n_draw)
   ans <- rvec::rvec_dbl(ans)
@@ -612,12 +621,10 @@ draw_outcome_true_given_obs.bage_datamod_undercount <- function(datamod,
   }
   else if (nm_distn == "binom") {
     if (has_disp) {
-      ## more complex distribution, so gets special function
-      ans[is_ok] <- sample_post_binom_betabinom(n = offset[is_ok],
-                                                y = outcome[is_ok],
-                                                mu = expected[is_ok],
-                                                xi = disp[is_ok],
-                                                pi = prob[is_ok])
+      msg <- paste("Dispersion must be 0 when a binomial model",
+                   "has an undercount data model.")
+      abort_msg(msg,
+                call = user_frame())
     }
     else {
       size_unobs <- offset[is_ok] - outcome[is_ok]
@@ -629,9 +636,9 @@ draw_outcome_true_given_obs.bage_datamod_undercount <- function(datamod,
     }
   }
   else {
-    cli::cli_abort(paste("Internal error: {.var datamod} has class",
-                         "{.cls {class(datamod)}} but {.var nm_distn}",
-                         "is {.val {nm_distn}}."))
+    abort_msg(paste("{.var datamod} has class",
+                    "{.cls {class(datamod)}} but {.var nm_distn}",
+                    "is {.val {nm_distn}}."), .internal = TRUE)
   }
   ans <- matrix(ans, nrow = n_outcome, ncol = n_draw)
   ans <- rvec::rvec_dbl(ans)
@@ -666,10 +673,10 @@ forecast_datamod_param.bage_datamod_miscount <- function(datamod,
                                                          data_forecast,
                                                          n_draw,
                                                          has_newdata) {
-  prob_arg <- datamod$prob_arg
-  rate_arg <- datamod$rate_arg
+  prob_arg <- datamod[["prob_arg"]]
+  rate_arg <- datamod[["rate_arg"]]
   nm_data <- if (has_newdata) "newdata" else "data"
-  nms_by <- datamod$nms_by
+  nms_by <- datamod[["nms_by"]]
   nms_prob <- names(prob_arg)
   nms_rate <- names(rate_arg)
   nms_by_prob <- intersect(nms_by, nms_prob)
@@ -683,8 +690,8 @@ forecast_datamod_param.bage_datamod_miscount <- function(datamod,
                          data = data,
                          nm_val = "prob",
                          nm_data = nm_data)
-    key_prob <- Reduce(paste_dot, by_val_prob)
-    key_data <- Reduce(paste_dot, data)
+    key_prob <- paste_key(by_val_prob)
+    key_data <- paste_key(data)
     is_keep_prob <- key_prob %in% key_data
   }
   else
@@ -696,16 +703,16 @@ forecast_datamod_param.bage_datamod_miscount <- function(datamod,
                          data = data,
                          nm_val = "rate",
                          nm_data = nm_data)
-    key_rate <- Reduce(paste_dot, by_val_rate)
-    key_data <- Reduce(paste_dot, data)
+    key_rate <- paste_key(by_val_rate)
+    key_data <- paste_key(data)
     is_keep_rate <- key_rate %in% key_data
   }
   else
     is_keep_rate <- TRUE
-  prob_mean <- prob_arg$mean[is_keep_prob]
-  prob_disp <- prob_arg$disp[is_keep_prob]
-  rate_mean <- rate_arg$mean[is_keep_rate]
-  rate_disp <- rate_arg$disp[is_keep_rate]
+  prob_mean <- prob_arg[["mean"]][is_keep_prob]
+  prob_disp <- prob_arg[["disp"]][is_keep_prob]
+  rate_mean <- rate_arg[["mean"]][is_keep_rate]
+  rate_disp <- rate_arg[["disp"]][is_keep_rate]
   shape1 <- prob_mean / prob_disp
   shape2 <- (1 - prob_mean) / prob_disp
   shape <- 1 / rate_disp
@@ -742,8 +749,8 @@ forecast_datamod_param.bage_datamod_overcount <- function(datamod,
                                                           data_forecast,
                                                           n_draw,
                                                           has_newdata) {
-  rate_arg <- datamod$rate_arg
-  nms_by <- datamod$nms_by
+  rate_arg <- datamod[["rate_arg"]]
+  nms_by <- datamod[["nms_by"]]
   has_by <- length(nms_by) > 0L
   if (has_by) {
     nms_rate <- names(rate_arg)
@@ -755,14 +762,14 @@ forecast_datamod_param.bage_datamod_overcount <- function(datamod,
                          data = data,
                          nm_val = "rate",
                          nm_data = nm_data)
-    key_rate <- Reduce(paste_dot, by_val_rate)
-    key_data <- Reduce(paste_dot, data)
+    key_rate <- paste_key(by_val_rate)
+    key_data <- paste_key(data)
     is_keep <- key_rate %in% key_data
   }
   else
     is_keep <- TRUE
-  rate_mean <- rate_arg$mean[is_keep]
-  rate_disp <- rate_arg$disp[is_keep]
+  rate_mean <- rate_arg[["mean"]][is_keep]
+  rate_disp <- rate_arg[["disp"]][is_keep]
   shape <- 1 / rate_disp
   scale <- rate_mean * rate_disp
   n_keep <- sum(is_keep)
@@ -785,8 +792,8 @@ forecast_datamod_param.bage_datamod_undercount <- function(datamod,
                                                            data_forecast,
                                                            n_draw,
                                                            has_newdata) {
-  prob_arg <- datamod$prob_arg
-  nms_by <- datamod$nms_by
+  prob_arg <- datamod[["prob_arg"]]
+  nms_by <- datamod[["nms_by"]]
   has_by <- length(nms_by) > 0L
   if (has_by) {
     nms_prob <- names(prob_arg)
@@ -798,14 +805,14 @@ forecast_datamod_param.bage_datamod_undercount <- function(datamod,
                          data = data,
                          nm_val = "prob",
                          nm_data = nm_data)
-    key_prob <- Reduce(paste_dot, by_val_prob)
-    key_data <- Reduce(paste_dot, data)
+    key_prob <- paste_key(by_val_prob)
+    key_data <- paste_key(data)
     is_keep <- key_prob %in% key_data
   }
   else
     is_keep <- TRUE
-  prob_mean <- prob_arg$mean[is_keep]
-  prob_disp <- prob_arg$disp[is_keep]
+  prob_mean <- prob_arg[["mean"]][is_keep]
+  prob_disp <- prob_arg[["disp"]][is_keep]
   shape1 <- prob_mean / prob_disp
   shape2 <- (1 - prob_mean) / prob_disp
   n_keep <- sum(is_keep)
@@ -863,19 +870,19 @@ forecast_outcome_obs_given_true.bage_datamod_miscount <- function(datamod,
                                                                   outcome_true,
                                                                   offset,
                                                                   has_newdata) {
-  is_prob <- (components_forecast$term == "datamod"
-    & components_forecast$component == "prob")
-  prob <- components_forecast$.fitted[is_prob]
-  level_prob <- components_forecast$level[is_prob]
-  is_rate <- (components_forecast$term == "datamod"
-    & components_forecast$component == "rate")
-  rate <- components_forecast$.fitted[is_rate]
-  level_rate <- components_forecast$level[is_rate]
+  is_prob <- (components_forecast[["term"]] == "datamod"
+    & components_forecast[["component"]] == "prob")
+  prob <- components_forecast[[".fitted"]][is_prob]
+  level_prob <- components_forecast[["level"]][is_prob]
+  is_rate <- (components_forecast[["term"]] == "datamod"
+    & components_forecast[["component"]] == "rate")
+  rate <- components_forecast[[".fitted"]][is_rate]
+  level_rate <- components_forecast[["level"]][is_rate]
   n_outcome <- length(outcome_true)
   nm_data <- if (has_newdata) "newdata" else "data"
-  nms_by <- datamod$nms_by
-  prob_arg <- datamod$prob_arg
-  rate_arg <- datamod$rate_arg
+  nms_by <- datamod[["nms_by"]]
+  prob_arg <- datamod[["prob_arg"]]
+  rate_arg <- datamod[["rate_arg"]]
   nms_prob <- names(prob_arg)
   nms_rate <- names(rate_arg)
   nms_by_prob <- intersect(nms_by, nms_prob)
@@ -889,8 +896,8 @@ forecast_outcome_obs_given_true.bage_datamod_miscount <- function(datamod,
                          data = data,
                          nm_val = "prob",
                          nm_data = nm_data)
-    key_prob <- Reduce(paste_dot, by_val_prob)
-    key_data <- Reduce(paste_dot, data)
+    key_prob <- paste_key(by_val_prob)
+    key_data <- paste_key(data)
     key_prob <- intersect(key_prob, level_prob)
     i_prob <- match(key_data, key_prob)
   }
@@ -903,8 +910,8 @@ forecast_outcome_obs_given_true.bage_datamod_miscount <- function(datamod,
                          data = data,
                          nm_val = "rate",
                          nm_data = nm_data)
-    key_rate <- Reduce(paste_dot, by_val_rate)
-    key_data <- Reduce(paste_dot, data)
+    key_rate <- paste_key(by_val_rate)
+    key_data <- paste_key(data)
     key_rate <- intersect(key_rate, level_rate)
     i_rate <- match(key_data, key_rate)
   }
@@ -929,12 +936,12 @@ forecast_outcome_obs_given_true.bage_datamod_noise <- function(datamod,
                                                                outcome_true,
                                                                offset,
                                                                has_newdata) {
-  sd_arg <- datamod$sd_arg
-  outcome_sd <- datamod$outcome_sd
+  sd_arg <- datamod[["sd_arg"]]
+  outcome_sd <- datamod[["outcome_sd"]]
   is_skellam <- is.null(outcome_sd)
   n_outcome <- length(outcome_true)
   n_draw <- rvec::n_draw(outcome_true)
-  nms_by <- datamod$nms_by
+  nms_by <- datamod[["nms_by"]]
   has_by <- length(nms_by) > 0L
   if (has_by) {
     nms_sd <- names(sd_arg)
@@ -946,13 +953,13 @@ forecast_outcome_obs_given_true.bage_datamod_noise <- function(datamod,
                          data = data,
                          nm_val = "sd",
                          nm_data = nm_data)
-    key_sd <- Reduce(paste_dot, by_val_sd)
-    key_data <- Reduce(paste_dot, data)
+    key_sd <- paste_key(by_val_sd)
+    key_data <- paste_key(data)
     i <- match(key_data, key_sd)
   }
   else
     i <- rep(1L, times = n_outcome)
-  sd <- sd_arg$sd[i]
+  sd <- sd_arg[["sd"]][i]
   if (is_skellam) {
     mu <- 0.5 * sd^2
     noise <- rvec::rpois_rvec(n = n_outcome, lambda = mu, n_draw = n_draw) -
@@ -975,12 +982,12 @@ forecast_outcome_obs_given_true.bage_datamod_overcount <- function(datamod,
                                                                    outcome_true,
                                                                    offset,
                                                                    has_newdata) {
-  is_rate <- (components_forecast$term == "datamod"
-    & components_forecast$component == "rate")
-  rate <- components_forecast$.fitted[is_rate]
-  level_rate <- components_forecast$level[is_rate]
-  nms_by <- datamod$nms_by
-  rate_arg <- datamod$rate_arg
+  is_rate <- (components_forecast[["term"]] == "datamod"
+    & components_forecast[["component"]] == "rate")
+  rate <- components_forecast[[".fitted"]][is_rate]
+  level_rate <- components_forecast[["level"]][is_rate]
+  nms_by <- datamod[["nms_by"]]
+  rate_arg <- datamod[["rate_arg"]]
   has_by <- length(nms_by) > 0L
   if (has_by) {
     nms_rate <- names(rate_arg)
@@ -992,8 +999,8 @@ forecast_outcome_obs_given_true.bage_datamod_overcount <- function(datamod,
                          data = data,
                          nm_val = "rate",
                          nm_data = nm_data)
-    key_rate <- Reduce(paste_dot, by_val_rate)
-    key_data <- Reduce(paste_dot, data)
+    key_rate <- paste_key(by_val_rate)
+    key_data <- paste_key(data)
     key_rate <- intersect(key_rate, level_rate)
     i <- match(key_data, key_rate)
   }
@@ -1016,12 +1023,12 @@ forecast_outcome_obs_given_true.bage_datamod_undercount <- function(datamod,
                                                                     outcome_true,
                                                                     offset,
                                                                     has_newdata) {
-  is_prob <- (components_forecast$term == "datamod"
-    & components_forecast$component == "prob")
-  prob <- components_forecast$.fitted[is_prob]
-  level_prob <- components_forecast$level[is_prob]
-  prob_arg <- datamod$prob_arg
-  nms_by <- datamod$nms_by
+  is_prob <- (components_forecast[["term"]] == "datamod"
+    & components_forecast[["component"]] == "prob")
+  prob <- components_forecast[[".fitted"]][is_prob]
+  level_prob <- components_forecast[["level"]][is_prob]
+  prob_arg <- datamod[["prob_arg"]]
+  nms_by <- datamod[["nms_by"]]
   has_by <- length(nms_by) > 0L
   if (has_by) {
     nms_prob <- names(prob_arg)
@@ -1033,8 +1040,8 @@ forecast_outcome_obs_given_true.bage_datamod_undercount <- function(datamod,
                          data = data,
                          nm_val = "prob",
                          nm_data = nm_data)
-    key_prob <- Reduce(paste_dot, by_val_prob)
-    key_data <- Reduce(paste_dot, data)
+    key_prob <- paste_key(by_val_prob)
+    key_data <- paste_key(data)
     key_prob <- intersect(key_prob, level_prob)
     i <- match(key_data, key_prob)
   }
@@ -1064,11 +1071,11 @@ get_datamod_transform_param <- function(datamod) {
 ## HAS_TESTS
 #' @export
 get_datamod_transform_param.bage_datamod_miscount <- function(datamod) {
-  prob_mean <- datamod$prob_mean
-  prob_disp <- datamod$prob_disp
+  prob_mean <- datamod[["prob_mean"]]
+  prob_disp <- datamod[["prob_disp"]]
   n_prob <- length(prob_mean)
-  rate_mean <- datamod$rate_mean
-  rate_disp <- datamod$rate_disp
+  rate_mean <- datamod[["rate_mean"]]
+  rate_disp <- datamod[["rate_disp"]]
   shape1 <- prob_mean / prob_disp
   shape2 <- (1 - prob_mean) / prob_disp
   shape <- 1 / rate_disp
@@ -1076,7 +1083,7 @@ get_datamod_transform_param.bage_datamod_miscount <- function(datamod) {
   eps <- 1e-12
   ans <- function(x) {
     if (!rvec::is_rvec(x))
-      cli::cli_abort("Internal error: {.arg x} is not an rvec.")
+      abort_msg("{.arg x} is not an rvec.", .internal = TRUE)
     u <- rvec::pnorm_rvec(x)
     u <- rvec::if_else_rvec(u < eps, eps, u)
     u <- rvec::if_else_rvec(u > 1 - eps, 1 - eps, u)
@@ -1090,14 +1097,14 @@ get_datamod_transform_param.bage_datamod_miscount <- function(datamod) {
 ## HAS_TESTS
 #' @export
 get_datamod_transform_param.bage_datamod_overcount <- function(datamod) {
-  rate_mean <- datamod$rate_mean
-  rate_disp <- datamod$rate_disp
+  rate_mean <- datamod[["rate_mean"]]
+  rate_disp <- datamod[["rate_disp"]]
   shape <- 1 / rate_disp
   scale <- rate_mean * rate_disp
   eps <- 1e-12
   ans <- function(x) {
     if (!rvec::is_rvec(x))
-      cli::cli_abort("Internal error: {.arg x} is not an rvec.")
+      abort_msg("{.arg x} is not an rvec.", .internal = TRUE)
     u <- rvec::pnorm_rvec(x)
     u <- rvec::if_else_rvec(u < eps, eps, u)
     u <- rvec::if_else_rvec(u > 1 - eps, 1 - eps, u)
@@ -1108,14 +1115,14 @@ get_datamod_transform_param.bage_datamod_overcount <- function(datamod) {
 ## HAS_TESTS
 #' @export
 get_datamod_transform_param.bage_datamod_undercount <- function(datamod) {
-  prob_mean <- datamod$prob_mean
-  prob_disp <- datamod$prob_disp
+  prob_mean <- datamod[["prob_mean"]]
+  prob_disp <- datamod[["prob_disp"]]
   shape1 <- prob_mean / prob_disp
   shape2 <- (1 - prob_mean) / prob_disp
   eps <- 1e-12
   ans <- function(x) {
     if (!rvec::is_rvec(x))
-      cli::cli_abort("Internal error: {.arg x} is not an rvec.")
+      abort_msg("{.arg x} is not an rvec.", .internal = TRUE)
     u <- rvec::pnorm_rvec(x)
     u <- rvec::if_else_rvec(u < eps, eps, u)
     u <- rvec::if_else_rvec(u > 1 - eps, 1 - eps, u)
@@ -1143,8 +1150,8 @@ make_datamod_comp <- function(datamod) {
 ## HAS_TESTS
 #' @export
 make_datamod_comp.bage_datamod_miscount <- function(datamod) {
-  prob_mean <- datamod$prob_mean
-  rate_mean <- datamod$rate_mean
+  prob_mean <- datamod[["prob_mean"]]
+  rate_mean <- datamod[["rate_mean"]]
   n_prob <- length(prob_mean)
   n_rate <- length(rate_mean)
   rep(c("prob", "rate"), times = c(n_prob, n_rate))
@@ -1153,7 +1160,7 @@ make_datamod_comp.bage_datamod_miscount <- function(datamod) {
 ## HAS_TESTS
 #' @export
 make_datamod_comp.bage_datamod_overcount <- function(datamod) {
-  rate_mean <- datamod$rate_mean
+  rate_mean <- datamod[["rate_mean"]]
   n_rate <- length(rate_mean)
   rep.int("rate", times = n_rate)
 }
@@ -1161,7 +1168,7 @@ make_datamod_comp.bage_datamod_overcount <- function(datamod) {
 ## HAS_TESTS
 #' @export
 make_datamod_comp.bage_datamod_undercount <- function(datamod) {
-  prob_mean <- datamod$prob_mean
+  prob_mean <- datamod[["prob_mean"]]
   n_prob <- length(prob_mean)
   rep.int("prob", times = n_prob)
 }
@@ -1183,16 +1190,16 @@ make_datamod_consts <- function(datamod) {
 ## HAS_TESTS
 #' @export
 make_datamod_consts.bage_datamod_exposure <- function(datamod) {
-  datamod$disp
+  datamod[["disp"]]
 }
 
 ## HAS_TESTS
 #' @export
 make_datamod_consts.bage_datamod_miscount <- function(datamod) {
-  prob_mean <- datamod$prob_mean
-  prob_disp <- datamod$prob_disp
-  rate_mean <- datamod$rate_mean
-  rate_disp <- datamod$rate_disp
+  prob_mean <- datamod[["prob_mean"]]
+  prob_disp <- datamod[["prob_disp"]]
+  rate_mean <- datamod[["rate_mean"]]
+  rate_disp <- datamod[["rate_disp"]]
   c(prob_mean,
     prob_disp,
     rate_mean,
@@ -1202,19 +1209,14 @@ make_datamod_consts.bage_datamod_miscount <- function(datamod) {
 ## HAS_TESTS
 #' @export
 make_datamod_consts.bage_datamod_noise <- function(datamod) {
-  sd <- datamod$sd_sd
-  outcome_sd <- datamod$outcome_sd
-  has_outcome_sd <- !is.null(outcome_sd) ## normal model for outcomes
-  if (has_outcome_sd)
-    sd <- sd / outcome_sd
-  sd
+  datamod[["sd_sd"]]
 }
 
 ## HAS_TESTS
 #' @export
 make_datamod_consts.bage_datamod_overcount <- function(datamod) {
-  rate_mean <- datamod$rate_mean
-  rate_disp <- datamod$rate_disp
+  rate_mean <- datamod[["rate_mean"]]
+  rate_disp <- datamod[["rate_disp"]]
   c(rate_mean,
     rate_disp)
 }
@@ -1222,8 +1224,8 @@ make_datamod_consts.bage_datamod_overcount <- function(datamod) {
 ## HAS_TESTS
 #' @export
 make_datamod_consts.bage_datamod_undercount <- function(datamod) {
-  prob_mean <- datamod$prob_mean
-  prob_disp <- datamod$prob_disp
+  prob_mean <- datamod[["prob_mean"]]
+  prob_disp <- datamod[["prob_disp"]]
   c(prob_mean,
     prob_disp)
 }
@@ -1248,21 +1250,21 @@ make_level_datamod <- function(datamod) {
 ## HAS_TESTS
 #' @export
 make_level_datamod.bage_datamod_miscount <- function(datamod) {
-  prob_levels <- datamod$prob_levels
-  rate_levels <- datamod$rate_levels
+  prob_levels <- datamod[["prob_levels"]]
+  rate_levels <- datamod[["rate_levels"]]
   c(prob_levels, rate_levels)
 }
 
 ## HAS_TESTS
 #' @export
 make_level_datamod.bage_datamod_overcount <- function(datamod) {
-  datamod$rate_levels
+  datamod[["rate_levels"]]
 }
 
 ## HAS_TESTS
 #' @export
 make_level_datamod.bage_datamod_undercount <- function(datamod) {
-  datamod$prob_levels
+  datamod[["prob_levels"]]
 }
 
 
@@ -1282,36 +1284,36 @@ make_datamod_matrices <- function(datamod) {
 ## HAS_TESTS
 #' @export
 make_datamod_matrices.bage_datamod_exposure <- function(datamod) {
-  disp <- datamod$disp_matrix_outcome
+  disp <- datamod[["disp_matrix_outcome"]]
   list(disp)
 }
 
 ## HAS_TESTS
 #' @export
 make_datamod_matrices.bage_datamod_miscount <- function(datamod) {
-  prob <- datamod$prob_matrix_outcome
-  rate <- datamod$rate_matrix_outcome
+  prob <- datamod[["prob_matrix_outcome"]]
+  rate <- datamod[["rate_matrix_outcome"]]
   list(prob, rate)
 }
 
 ## HAS_TESTS
 #' @export
 make_datamod_matrices.bage_datamod_noise <- function(datamod) {
-  sd <- datamod$sd_matrix_outcome
+  sd <- datamod[["sd_matrix_outcome"]]
   list(sd)
 }
 
 ## HAS_TESTS
 #' @export
 make_datamod_matrices.bage_datamod_overcount <- function(datamod) {
-  rate <- datamod$rate_matrix_outcome
+  rate <- datamod[["rate_matrix_outcome"]]
   list(rate)
 }
 
 ## HAS_TESTS
 #' @export
 make_datamod_matrices.bage_datamod_undercount <- function(datamod) {
-  prob <- datamod$prob_matrix_outcome
+  prob <- datamod[["prob_matrix_outcome"]]
   list(prob)
 }
 
@@ -1338,8 +1340,8 @@ make_datamod_param.bage_datamod_exposure <- function(datamod) {
 ## HAS_TESTS
 #' @export
 make_datamod_param.bage_datamod_miscount <- function(datamod) {
-  n_prob <- length(datamod$prob_mean)
-  n_rate <- length(datamod$rate_mean)
+  n_prob <- length(datamod[["prob_mean"]])
+  n_rate <- length(datamod[["rate_mean"]])
   rep(0, times = n_prob + n_rate)
 }
 
@@ -1352,14 +1354,14 @@ make_datamod_param.bage_datamod_noise <- function(datamod) {
 ## HAS_TESTS
 #' @export
 make_datamod_param.bage_datamod_overcount <- function(datamod) {
-  n_rate <- length(datamod$rate_mean)
+  n_rate <- length(datamod[["rate_mean"]])
   rep(0, times = n_rate)
 }
 
 ## HAS_TESTS
 #' @export
 make_datamod_param.bage_datamod_undercount <- function(datamod) {
-  n_prob <- length(datamod$prob_mean)
+  n_prob <- length(datamod[["prob_mean"]])
   rep(0, times = n_prob)
 }
 

@@ -36,22 +36,21 @@ or an age-time interaction.)
 
 The likelihood is
 
-\deqn{y_i \sim \text{binomial}(\gamma_i; w_i)}
+\deqn{y_i \sim \text{Binomial}(w_i, \gamma_i)}
 
 where
 \itemize{
-\item subscript \eqn{i} identifies some combination of the the
+\item subscript \eqn{i} identifies some combination of the
 classifying variables, such as age, sex, and time;
-\item \eqn{y_i} is a count, such of number of births,
-such as age, sex, and region;
+\item \eqn{y_i} is a count, such as the number of births;
 \item \eqn{\gamma_i} is a probability of 'success'; and
 \item \eqn{w_i} is the number of trials.
 }
 
 The probabilities \eqn{\gamma_i} are assumed to be drawn
-a beta distribution
+from a beta distribution
 
-\deqn{y_i \sim \text{Beta}(\xi^{-1} \mu_i, \xi^{-1} (1 - \mu_i))}
+\deqn{\gamma_i \sim \text{Beta}(\xi^{-1} \mu_i, \xi^{-1} (1 - \mu_i))}
 
 where
 \itemize{
@@ -81,6 +80,37 @@ values for the mean can be specified with  \code{\link[=set_disp]{set_disp()}}.
 The model for \eqn{\mu_i}
 can also include covariates,
 as described in \code{\link[=set_covariates]{set_covariates()}}.
+}
+
+\section{Order of levels}{
+
+
+The levels of a classifying variable, such as age or time,
+determine which elements of a term are neighbours in priors
+such as \code{\link[=RW]{RW()}} and \code{\link[=AR]{AR()}}. Levels are ordered as follows:
+\itemize{
+\item factors: the levels of the factor;
+\item numeric variables, dates, and date-times: increasing value;
+\item all other variables, including character vectors: the order
+in which values first appear in \code{data}.
+}
+
+When the age variable is a character vector, and the order
+in which its labels first appear in \code{data} is not age order
+(eg because the rows have been sorted alphabetically),
+the function gives a warning. To control the order of levels,
+supply a factor.
+}
+
+\section{Missing values}{
+
+
+Rows of \code{data} where the outcome, the exposure, size, or weights,
+or a variable on the right-hand side of \code{formula} is \code{NA}
+are left out of the likelihood. When a variable on the
+right-hand side of \code{formula}, such as age or time, has \code{NA}s,
+the function gives a warning, since this is often a mistake
+in the data.
 }
 
 \examples{

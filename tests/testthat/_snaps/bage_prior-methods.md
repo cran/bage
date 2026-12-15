@@ -380,7 +380,7 @@
     Output
         RW2_Seas(n_seas=2,s_seas=0,sd=0) 
           n_seas: 2
-          s_seas: NULL
+          s_seas: 0
                s: 1
               sd: 0
         sd_slope: 1
@@ -397,7 +397,7 @@
           n_seas: 2
           s_seas: 1
                s: 1
-              sd: NULL
+              sd: 0
         sd_slope: 1
          sd_seas: 1
            along: NULL
@@ -784,4 +784,352 @@
               sd: 0
         sd_slope: 1
              con: none
+
+# 'print' works with RW priors with df
+
+    Code
+      print(RW(df = 4))
+    Output
+        RW(df=4) 
+               s: 1
+              sd: 1
+           along: NULL
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(RW(sd = 0, df = Inf))
+    Output
+        RW(sd=0,df=Inf) 
+               s: 1
+              sd: 0
+           along: NULL
+             con: none
+              df: Inf
+
+---
+
+    Code
+      print(SVD_RW(HMD, df = 4))
+    Output
+        SVD_RW(HMD,df=4) 
+            ssvd: HMD
+          n_comp: 3
+               s: 1
+              sd: 1
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(SVD_RW(HMD, sd = 0, df = 4))
+    Output
+        SVD_RW(HMD,sd=0,df=4) 
+            ssvd: HMD
+          n_comp: 3
+               s: 1
+              sd: 0
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(RW2(df = 4))
+    Output
+        RW2(df=4) 
+               s: 1
+              sd: 1
+        sd_slope: 1
+           along: NULL
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(RW2(sd = 0, df = 3))
+    Output
+        RW2(sd=0,df=3) 
+               s: 1
+              sd: 0
+        sd_slope: 1
+           along: NULL
+             con: none
+              df: 3
+
+---
+
+    Code
+      print(SVD_RW2(HMD, df = 4))
+    Output
+        SVD_RW2(HMD,df=4) 
+            ssvd: HMD
+          n_comp: 3
+               s: 1
+              sd: 1
+        sd_slope: 1
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(SVD_RW2(HMD, sd = 0, df = 4))
+    Output
+        SVD_RW2(HMD,sd=0,df=4) 
+            ssvd: HMD
+          n_comp: 3
+               s: 1
+              sd: 0
+        sd_slope: 1
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(RW_Seas(n_seas = 4, s_seas = 0, df = 4))
+    Output
+        RW_Seas(n_seas=4,s_seas=0,df=4) 
+          n_seas: 4
+          s_seas: 0
+               s: 1
+              sd: 1
+         sd_seas: 1
+           along: NULL
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(RW_Seas(n_seas = 4, s_seas = 1, sd = 0, df = 4))
+    Output
+        RW_Seas(n_seas=4,s_seas=1,sd=0,df=4) 
+          n_seas: 4
+          s_seas: 1
+               s: 1
+              sd: 0
+         sd_seas: 1
+           along: NULL
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(RW2_Seas(n_seas = 4, s_seas = 1, df = 4))
+    Output
+        RW2_Seas(n_seas=4,s_seas=1,df=4) 
+          n_seas: 4
+          s_seas: 1
+               s: 1
+              sd: 1
+        sd_slope: 1
+         sd_seas: 1
+           along: NULL
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(RW2_Seas(n_seas = 4, s_seas = 0, sd = 0, df = 4))
+    Output
+        RW2_Seas(n_seas=4,s_seas=0,sd=0,df=4) 
+          n_seas: 4
+          s_seas: 0
+               s: 1
+              sd: 0
+        sd_slope: 1
+         sd_seas: 1
+           along: NULL
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(RW2_AR(df = 4))
+    Output
+        RW2_AR(df=4) 
+            s_rw: 1
+              sd: 1
+        sd_slope: 1
+          n_coef: 2
+            s_ar: 1
+          shape1: 5
+          shape2: 5
+           along: NULL
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(RW2_AR1(sd = 0, df = 4))
+    Output
+        RW2_AR1(sd=0,df=4) 
+            s_rw: 1
+              sd: 0
+        sd_slope: 1
+            s_ar: 1
+          shape1: 5
+          shape2: 5
+             min: 0.8
+             max: 0.98
+           along: NULL
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(RW2_Infant(df = 4))
+    Output
+        RW2_Infant(df=4) 
+               s: 1
+        sd_slope: 1
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(DRW(df = 4))
+    Output
+        DRW(df=4) 
+               s: 1
+              sd: 1
+          shape1: 5
+          shape2: 5
+             min: 0.8
+             max: 0.98
+           along: NULL
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(DRW(sd = 0, df = 4))
+    Output
+        DRW(sd=0,df=4) 
+               s: 1
+              sd: 0
+          shape1: 5
+          shape2: 5
+             min: 0.8
+             max: 0.98
+           along: NULL
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(DRW2(df = 4))
+    Output
+        DRW2(df=4) 
+               s: 1
+              sd: 1
+        sd_slope: 1
+          shape1: 5
+          shape2: 5
+             min: 0.8
+             max: 0.98
+           along: NULL
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(DRW2(sd = 0, df = 4))
+    Output
+        DRW2(sd=0,df=4) 
+               s: 1
+              sd: 0
+        sd_slope: 1
+          shape1: 5
+          shape2: 5
+             min: 0.8
+             max: 0.98
+           along: NULL
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(SVD_DRW(HMD, df = 4))
+    Output
+        SVD_DRW(HMD,df=4) 
+            ssvd: HMD
+          n_comp: 3
+               s: 1
+              sd: 1
+          shape1: 5
+          shape2: 5
+             min: 0.8
+             max: 0.98
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(SVD_DRW(HMD, sd = 0, df = 4))
+    Output
+        SVD_DRW(HMD,sd=0,df=4) 
+            ssvd: HMD
+          n_comp: 3
+               s: 1
+              sd: 0
+          shape1: 5
+          shape2: 5
+             min: 0.8
+             max: 0.98
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(SVD_DRW2(HMD, df = 4))
+    Output
+        SVD_DRW2(HMD,df=4) 
+            ssvd: HMD
+          n_comp: 3
+               s: 1
+              sd: 1
+        sd_slope: 1
+          shape1: 5
+          shape2: 5
+             min: 0.8
+             max: 0.98
+             con: none
+              df: 4
+
+---
+
+    Code
+      print(SVD_DRW2(HMD, sd = 0, df = 4))
+    Output
+        SVD_DRW2(HMD,sd=0,df=4) 
+            ssvd: HMD
+          n_comp: 3
+               s: 1
+              sd: 0
+        sd_slope: 1
+          shape1: 5
+          shape2: 5
+             min: 0.8
+             max: 0.98
+             con: none
+              df: 4
 

@@ -23,7 +23,33 @@
 #'   the number `1`, in which case a pure "counts" model
 #'   is also produced (though this option is deprecated,
 #'   and will eventially be removed).
-#' 
+#'
+#' @section Order of levels:
+#'
+#' The levels of a classifying variable, such as age or time,
+#' determine which elements of a term are neighbours in priors
+#' such as [RW()] and [AR()]. Levels are ordered as follows:
+#'
+#' - factors: the levels of the factor;
+#' - numeric variables, dates, and date-times: increasing value;
+#' - all other variables, including character vectors: the order
+#'   in which values first appear in `data`.
+#'
+#' When the age variable is a character vector, and the order
+#' in which its labels first appear in `data` is not age order
+#' (eg because the rows have been sorted alphabetically),
+#' the function gives a warning. To control the order of levels,
+#' supply a factor.
+#'
+#' @section Missing values:
+#'
+#' Rows of `data` where the outcome, the exposure, size, or weights,
+#' or a variable on the right-hand side of `formula` is `NA`
+#' are left out of the likelihood. When a variable on the
+#' right-hand side of `formula`, such as age or time, has `NA`s,
+#' the function gives a warning, since this is often a mistake
+#' in the data.
+#'
 #' @section Mathematical details:
 #'
 #' The likelihood is
@@ -42,10 +68,10 @@
 #' In these cases, exposure \eqn{w_i} can be set to 1
 #' for all \eqn{i}.
 #'
-#' The rates \eqn{\gamma_i} are assumed to be drawn 
-#' a gamma distribution
+#' The rates \eqn{\gamma_i} are assumed to be drawn
+#' from a gamma distribution with a shape-rate parameterization
 #'
-#' \deqn{y_i \sim \text{Gamma}(\xi^{-1}, (\xi \mu_i)^{-1})}
+#' \deqn{\gamma_i \sim \text{Gamma}(\xi^{-1}, (\xi \mu_i)^{-1})}
 #'
 #' where
 #'
@@ -117,7 +143,7 @@ mod_pois <- function(formula,
   args <- mod_helper(formula = formula,
                      data = data,
                      n_draw = 1000L)
-  outcome <- args$outcome
+  outcome <- args[["outcome"]]
   is_outcome_in_data <- !is.null(outcome)
   ## input checks specific to Poisson
   if (is_outcome_in_data)
@@ -126,7 +152,8 @@ mod_pois <- function(formula,
                           nm_distn = "Poisson")
   ## process 'exposure'
   if (!methods::hasArg(exposure))
-    cli::cli_abort("Argument {.arg exposure} is missing, with no default.")
+    abort_msg("Argument {.arg exposure} is missing, with no default.",
+              call = user_frame())
   nm_exposure <- deparse1(substitute(exposure))
   if (identical(nm_exposure, "NULL"))
     is_offset_specified <- FALSE
@@ -136,7 +163,6 @@ mod_pois <- function(formula,
   }
   if (is_offset_specified) {
     nm_offset_data <- nm_exposure
-    check_offset_formula_not_used(nm_offset_data)
     check_offset_in_data(nm_offset_data = nm_offset_data,
                          nm_offset_mod = "exposure",
                          data = data)
@@ -187,25 +213,27 @@ mod_pois <- function(formula,
 #' which depend on the type of term (eg an intercept, an age main effect,
 #' or an age-time interaction.)
 #'
+#' @inheritSection mod_pois Order of levels
+#' @inheritSection mod_pois Missing values
+#'
 #' @section Mathematical details:
 #'
 #' The likelihood is
 #' 
-#' \deqn{y_i \sim \text{binomial}(\gamma_i; w_i)}
+#' \deqn{y_i \sim \text{Binomial}(w_i, \gamma_i)}
 #'
 #' where
 #'
-#' - subscript \eqn{i} identifies some combination of the the
+#' - subscript \eqn{i} identifies some combination of the
 #'   classifying variables, such as age, sex, and time;
-#' - \eqn{y_i} is a count, such of number of births,
-#'   such as age, sex, and region;
+#' - \eqn{y_i} is a count, such as the number of births;
 #' - \eqn{\gamma_i} is a probability of 'success'; and
 #' - \eqn{w_i} is the number of trials.
 #'
-#' The probabilities \eqn{\gamma_i} are assumed to be drawn 
-#' a beta distribution
+#' The probabilities \eqn{\gamma_i} are assumed to be drawn
+#' from a beta distribution
 #'
-#' \deqn{y_i \sim \text{Beta}(\xi^{-1} \mu_i, \xi^{-1} (1 - \mu_i))}
+#' \deqn{\gamma_i \sim \text{Beta}(\xi^{-1} \mu_i, \xi^{-1} (1 - \mu_i))}
 #'
 #' where
 #'
@@ -268,7 +296,7 @@ mod_binom <- function(formula, data, size) {
   args <- mod_helper(formula = formula,
                      data = data,
                      n_draw = 1000L)
-  outcome <- args$outcome
+  outcome <- args[["outcome"]]
   is_outcome_in_data <- !is.null(outcome)
   ## input checks specific to binomial
   if (is_outcome_in_data)
@@ -277,11 +305,11 @@ mod_binom <- function(formula, data, size) {
                           nm_distn = "Binomial")
   ## process 'size'
   if (!methods::hasArg(size))
-    cli::cli_abort("Argument {.arg size} is missing, with no default.")
+    abort_msg("Argument {.arg size} is missing, with no default.",
+              call = user_frame())
   size <- deparse1(substitute(size))
   size <- gsub("^\\\"|\\\"$", "", size)
   nm_offset_data <- size
-  check_offset_formula_not_used(nm_offset_data)
   check_offset_in_data(nm_offset_data = nm_offset_data,
                        nm_offset_mod = "size",
                        data = data)
@@ -343,17 +371,12 @@ mod_binom <- function(formula, data, size) {
 #' 
 #' @section Specifying weights:
 #'
-#' There are three options for creating an unweighted
-#' model:
+#' `weights` is the name of a variable in `data`,
+#' quoted or unquoted, or `NULL`. Use `NULL` for
+#' an unweighted model.
 #'
-#' - do not supply a value for the `weights` variable;
-#' - set `weights` equal to `NULL`; or
-#' - `r lifecycle::badge("deprecated")` set weights equal
-#'   to `1`, though this option is deprecated, and will
-#'   eventually be removed.
-#'
-#' To create a weighted model, supply the name of
-#' the weighting variable in `data`, quoted or unquoted.
+#' @inheritSection mod_pois Order of levels
+#' @inheritSection mod_pois Missing values
 #'
 #' @section Mathematical details:
 #'
@@ -406,8 +429,8 @@ mod_binom <- function(formula, data, size) {
 #' specifying the outcome and predictors.
 #' @param data A data frame containing outcome,
 #' predictor, and, optionally, weights variables.
-#' @param weights Name of the weights variable,
-#' a `1`, or a formula. See below for details.
+#' @param weights The name of a variable in `data`,
+#' or `NULL`. See below for details.
 #'
 #' @returns An object of class `bage_mod_norm`.
 #'
@@ -423,7 +446,7 @@ mod_binom <- function(formula, data, size) {
 #' - [forecast()] Forecast parameters and outcomes
 #' - [report_sim()] Check model using a simulation study
 #' - [replicate_data()] Check model using replicate data
-#'   data for a model
+#'   for a model
 #' - [Mathematical Details](https://bayesiandemography.github.io/bage/articles/vig02_math.html)
 #'   Detailed description of models
 #'
@@ -443,8 +466,6 @@ mod_norm <- function(formula, data, weights = NULL) {
   args <- mod_helper(formula = formula,
                      data = data,
                      n_draw = 1000L)
-  outcome <- args$outcome
-  is_outcome_in_data <- !is.null(outcome)
   ## process 'weights'
   nm_weights <- deparse1(substitute(weights))
   if (identical(nm_weights, "NULL"))
@@ -455,7 +476,6 @@ mod_norm <- function(formula, data, weights = NULL) {
   }
   if (is_offset_specified) {
     nm_offset_data <- nm_weights
-    check_offset_formula_not_used(nm_offset_data)
     check_offset_in_data(nm_offset_data = nm_offset_data,
                          nm_offset_mod = "weights",
                          data = data)
@@ -472,33 +492,16 @@ mod_norm <- function(formula, data, weights = NULL) {
     nm_offset_data <- NULL
     offset <- make_offset_ones(data)
   }
-  offset_mean <- mean(offset, na.rm = TRUE)
-  offset <- offset / offset_mean
-  ## process outcome
-  if (is_outcome_in_data) {
-    n_obs <- sum(!is.na(outcome))
-    if (n_obs == 0L)
-      outcome_mean <- 0
-    else
-      outcome_mean <- mean(outcome, na.rm = TRUE)
-    if (n_obs <= 1L)
-      outcome_sd <- 1
-    else
-      outcome_sd <- stats::sd(outcome, na.rm = TRUE)
-    outcome <- (outcome - outcome_mean) / outcome_sd
-    args[["outcome"]] <- outcome
-  }
-  else {
-    outcome_mean <- 0
-    outcome_sd <- 1
-  }
-  ## create object and return
+  ## Outcome and weights stay on the original scale.
+  ## y-bar, s, and w-bar are calculated from the
+  ## processed cells when they are needed.
+  ## 'scale_from_estimation' distinguishes these models
+  ## from objects created by earlier versions, which
+  ## standardized the outcome in this constructor.
   ans <- c(args,
            list(offset = offset,
                 nm_offset_data = nm_offset_data,
-                offset_mean = offset_mean,
-                outcome_mean = outcome_mean,
-                outcome_sd = outcome_sd))
+                scale_from_estimation = TRUE))
   class(ans) <- c("bage_mod_norm", "bage_mod")
   ans
 }
@@ -533,7 +536,9 @@ mod_helper <- function(formula, data, n_draw) {
                                         data = data)
   outcome <- make_outcome(formula = formula,
                           data = data)
+  warn_formula_vars_na(formula = formula, data = data)
   var_age <- infer_var_age(formula)
+  warn_age_labels_not_ordered(data = data, var_age = var_age)
   var_sexgender <- infer_var_sexgender(formula)
   var_time <- infer_var_time(formula)
   lengths_effect <- make_lengths_effect(dimnames_terms)

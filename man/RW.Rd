@@ -4,11 +4,11 @@
 \alias{RW}
 \title{Random Walk Prior}
 \usage{
-RW(s = 1, sd = 1, along = NULL, con = c("none", "by"))
+RW(s = 1, sd = 1, along = NULL, con = c("none", "by"), df = NULL)
 }
 \arguments{
 \item{s}{Scale for the prior for the innovations.
-Default is \code{1}.}
+Default is \code{1}. Must be positive.}
 
 \item{sd}{Standard deviation
 of initial value. Default is \code{1}.
@@ -21,6 +21,12 @@ interactions.}
 \item{con}{Constraints on parameters.
 Current choices are \code{"none"} and \code{"by"}.
 Default is \code{"none"}. See below for details.}
+
+\item{df}{Degrees of freedom for innovations.
+If \code{NULL} (the default), innovations are
+normally distributed. If a positive number,
+possibly \code{Inf}, innovations have a t distribution
+with \code{df} degrees of freedom. See below for details.}
 }
 \value{
 An object of class \code{"bage_prior_rwrandom"}
@@ -72,6 +78,34 @@ has a half-normal prior
 where \code{s} is provided by the user.
 }
 
+\section{t-distributed innovations}{
+
+
+By default, innovations in the random walk
+are normally distributed. Supplying a value for \code{df}
+replaces the normal distribution with a t distribution:
+each term of the form \eqn{\text{N}(m, \tau^2)}
+in the model for innovations becomes
+\eqn{\text{t}_{\mathtt{df}}(m, \tau^2)}. Other parts of the
+model, such as initial values, are unaffected.
+
+With t-distributed innovations, most steps in the
+random walk are similar in size to steps with
+normal innovations, but occasional steps are much larger.
+Setting \code{df} to small values (especially
+values of 2 or less) can cause
+\link[=fit.bage_mod]{fit()} to fail.
+
+When \code{df} is supplied, \eqn{\tau} is a scale
+parameter, rather than a standard deviation, and
+is labelled \code{"scale"} rather than \code{"sd"}
+in the output of \link[=components.bage_mod]{components()}.
+When \code{df} is greater than 2, the standard deviation
+of the innovations is
+\eqn{\tau \sqrt{\mathtt{df} / (\mathtt{df} - 2)}}.
+Otherwise it is infinite.
+}
+
 \section{Constraints}{
 
 
@@ -91,7 +125,9 @@ Current options for \code{con} are:
 \item \code{"by"} Only used in interaction terms that include 'along' and
 'by' dimensions. Within each value of the 'along'
 dimension, terms across each 'by' dimension are constrained
-to sum to 0.
+to sum to 0. When the term is the sum of two series, such as a
+random walk and a seasonal effect, or a random walk and an AR
+series, each series sums to zero as well.
 }
 }
 
@@ -100,6 +136,9 @@ RW()
 RW(s = 0.5)
 RW(sd = 0)
 RW(along = "cohort")
+
+## t-distributed innovations
+RW(df = 4)
 }
 \seealso{
 \itemize{

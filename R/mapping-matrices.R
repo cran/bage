@@ -14,8 +14,8 @@
 #'
 #' @noRd
 get_labels_svd <- function(prior, dimnames_term, var_sexgender) {
-  n_comp <- prior$specific$n_comp
-  indep <- prior$specific$indep
+  n_comp <- prior[["specific"]][["n_comp"]]
+  indep <- prior[["specific"]][["indep"]]
   nm_split <- dimnames_to_nm_split(dimnames_term)
   has_sexgender <- !is.null(var_sexgender)
   if (has_sexgender) {
@@ -54,7 +54,7 @@ make_dim_svd <- function(prior,
                          var_time,
                          var_age,
                          var_sexgender) {
-  con <- prior$specific$con
+  con <- prior[["specific"]][["con"]]
   has_con <- !is.null(con)
   labels_svd <- get_labels_svd(prior = prior,
                                dimnames_term = dimnames_term,
@@ -103,15 +103,17 @@ make_i_along_agetime <- function(prior, dimnames_term, var_age, var_time, agetim
   var <- get(nm_var)
   has_var <- !is.null(var)
   if (!has_var)
-    cli::cli_abort(c(paste("Using {.var {str_nm_prior}} prior when {agetime}",
-                           "variable not identified."),
-                     i = "Use function {.fun {nm_fun}} to identify {agetime} variable?"))
+    abort_msg(c(paste("Using {.var {str_nm_prior}} prior when {agetime}",
+                      "variable not identified."),
+                i = "Use function {.fun {nm_fun}} to identify {agetime} variable?"),
+              call = user_frame())
   i_along <- match(var, nm_split, nomatch = 0L)
   if (identical(i_along, 0L))
-    cli::cli_abort(c(paste("Using {.var {str_nm_prior}} prior with a",
-                           "term that does not involve {agetime}."),
-                     i = "Term: {.var {nm_term}}.",
-                     i = "{AgeTime} variable: {.var {var}}."))
+    abort_msg(c(paste("Using {.var {str_nm_prior}} prior with a",
+                      "term that does not involve {agetime}."),
+                i = "Term: {.var {nm_term}}.",
+                i = "{AgeTime} variable: {.var {var}}."),
+              call = user_frame())
   i_along
 }
 
@@ -156,17 +158,19 @@ make_i_along_inner <- function(along, dimnames_term, var_time, var_age) {
                i = "No age variable identified. Use function {.fun set_var_age} to identify?")
     msg <- c(msg,
              i = "Choices for {.arg along}: {.val {nm_split}}.")
-    cli::cli_abort(msg)
+    abort_msg(msg,
+              call = user_frame())
   }
   else {
     if (length(along) != 1L)
-      cli::cli_abort("Internal error: {.arg along} does not have length 1.")
+      abort_msg("{.arg along} does not have length 1.", .internal = TRUE)
     i_along <- match(along, nm_split, nomatch = 0L)
     if (i_along > 0L)
       return(i_along)
-    cli::cli_abort(c("Prior for {.var {nm_term}} has invalid value for {.arg along}.",
-                     i = "Value supplied: {.val {along}}.",
-                     i = "Valid choices: {.val {nm_split}}."))
+    abort_msg(c("Prior for {.var {nm_term}} has invalid value for {.arg along}.",
+                i = "Value supplied: {.val {along}}.",
+                i = "Valid choices: {.val {nm_split}}."),
+              call = user_frame())
   }
 }
 
@@ -222,12 +226,12 @@ make_matrix_along_by <- function(i_along, dim, dimnames) {
   ans <- aperm(a, perm = perm)
   ans <- matrix(ans, nrow = prod(dim[i_along]))
   rownames <- expand.grid(dimnames[i_along])
-  rownames <- Reduce(paste_dot, rownames)
+  rownames <- paste_key(rownames)
   rownames(ans) <- rownames
   names(dimnames(ans))[[1L]] <- paste(names(dimnames)[i_along], collapse = ".")
   if (length(dim) > 1L) {
     colnames <- expand.grid(dimnames[-i_along])
-    colnames <- Reduce(paste_dot, colnames)
+    colnames <- paste_key(colnames)
     colnames(ans) <- colnames
     names(dimnames(ans))[[2L]] <- paste(names(dimnames)[-i_along], collapse = ".")
   }
@@ -289,8 +293,8 @@ make_matrix_along_by_effectfree_inner <- function(prior,
                                                   var_age,
                                                   var_sexgender,
                                                   append_zero) {
-  along <- prior$specific$along
-  con <- prior$specific$con
+  along <- prior[["specific"]][["along"]]
+  con <- prior[["specific"]][["con"]]
   i_along <- make_i_along(prior = prior,
                           dimnames_term = dimnames_term,
                           var_time = var_time,
@@ -598,7 +602,7 @@ make_matrix_effectfree_effect_inner <- function(prior,
                                                 append_zero,
                                                 con) {
   if (uses_along(prior))
-    con <- prior$specific$con
+    con <- prior[["specific"]][["con"]]
   else
     con <- "none"
   dim <- lengths(dimnames_term)
@@ -673,9 +677,14 @@ make_matrix_perm_agesex_from_front <- function(i_age, i_sexgender, dim_after) {
   perm <- c(i_agesex, s[-i_agesex])
   a_front <- aperm(a_standard, perm = perm)
   j <- match(a_standard, a_front)
+  ## Matrix 1.5-1 infers Dim from max(i) and max(j). For an
+  ## empty matrix that maximum is -Inf, which is not a valid Dim.
+  n_dim <- as.integer(n)
+  dims <- c(n_dim, n_dim)
   Matrix::sparseMatrix(i = seq_len(n),
                        j = j,
-                       x = rep(1, times = n))
+                       x = rep(1, times = n),
+                       dims = dims)
 }
   
 
@@ -703,9 +712,14 @@ make_matrix_perm_along_from_front <- function(i_along, dim_after) {
     perm_after <- match(s, perm_before)
     a0 <- array(seq_len(n), dim = dim_before)
     a1 <- aperm(a0, perm = perm_after)
+    ## Matrix 1.5-1 infers Dim from max(i) and max(j). For an
+    ## empty matrix that maximum is -Inf, which is not a valid Dim.
+    n_dim <- as.integer(n)
+    dims <- c(n_dim, n_dim)
     Matrix::sparseMatrix(i = seq_len(n),
                          j = a1,
-                         x = rep(1, times = n))
+                         x = rep(1, times = n),
+                         dims = dims)
   }
 }
 
@@ -732,9 +746,14 @@ make_matrix_perm_along_to_front <- function(i_along, dim_after) {
     dim_before <- dim_after[match(s, perm)]
     a0 <- array(seq_len(n), dim = dim_before)
     a1 <- aperm(a0, perm = perm)
+    ## Matrix 1.5-1 infers Dim from max(i) and max(j). For an
+    ## empty matrix that maximum is -Inf, which is not a valid Dim.
+    n_dim <- as.integer(n)
+    dims <- c(n_dim, n_dim)
     Matrix::sparseMatrix(i = seq_len(n),
                          j = a1,
-                         x = rep(1, times = n))
+                         x = rep(1, times = n),
+                         dims = dims)
   }
 }
 
@@ -844,7 +863,7 @@ make_matrix_unconstr_constr <- function(dim_after) {
   m_constr <- make_matrix_constraints(dim_after)
   qr <- qr(t(m_constr))
   Q <- qr.Q(qr, complete = TRUE)
-  n_constr <- qr$rank
+  n_constr <- qr[["rank"]]
   Q[, -seq_len(n_constr), drop = FALSE]
 }
 
@@ -900,8 +919,8 @@ make_matrix_val_outcome <- function(data, by_val) {
   n <- nrow(data)
   if (length(by_val) > 0L) {
     nms <- names(by_val)
-    key_data <- Reduce(paste_dot, data[nms])
-    key_val <- Reduce(paste_dot, by_val)
+    key_data <- paste_key(data[nms])
+    key_val <- paste_key(by_val)
     key_val <- intersect(key_val, key_data)
     j <- match(key_data, key_val)
   }
@@ -932,8 +951,8 @@ make_offset_effectfree_effect_svd <- function(prior,
                                               var_age,
                                               var_sexgender) {
   if (uses_along(prior)) {
-    along <- prior$specific$along
-    con <- prior$specific$con
+    along <- prior[["specific"]][["along"]]
+    con <- prior[["specific"]][["con"]]
   }
   else {
     along <- NULL
@@ -1020,9 +1039,11 @@ make_offset_sub_orig_svd <- function(prior,
     m_constr <- make_matrix_unconstr_constr(dim_agesex_unconstr)
     ans <- crossprod(m_constr, ans)
   }
+  ## supply 'dims', since Matrix 1.5-1 can't infer it when n_by is 0
   ones <- Matrix::sparseMatrix(i = seq_len(n_by),
                                j = rep.int(1L, times = n_by),
-                               x = rep.int(1L, times = n_by))
+                               x = rep.int(1L, times = n_by),
+                               dims = c(as.integer(n_by), 1L))
   ans <- Matrix::kronecker(ones, ans)
   m_agesex <- make_matrix_perm_agesex_from_front(i_age = i_age,
                                                  i_sexgender = i_sexgender,

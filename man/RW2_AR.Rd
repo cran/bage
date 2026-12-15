@@ -13,28 +13,30 @@ RW2_AR(
   shape1 = 5,
   shape2 = 5,
   along = NULL,
-  con = c("none", "by")
+  con = c("none", "by"),
+  df = NULL
 )
 }
 \arguments{
 \item{s_rw}{Scale for the innovations in the
-RW2 process. Default is \code{1}.}
+RW2 process. Default is \code{1}. Must be positive.}
 
 \item{sd}{Standard deviation for initial term
 in RW2 process. Default is \code{1}. Can be \code{0}.}
 
 \item{sd_slope}{Standard deviation in the prior for
 the initial slope of the RW2 process. Larger values imply
-steeper slopes. Default is 1.}
+steeper slopes. Default is 1. Must be positive.}
 
 \item{n_coef}{Number of lagged terms in the
 model, ie the order of the model. Default is \code{2}.}
 
-\item{s_ar}{Scale for the innovations in the
-AR process. Default is \code{1}.}
+\item{s_ar}{Scale for the prior for the marginal standard deviation
+of the AR process. Default is \code{1}. Must be positive.}
 
 \item{shape1, shape2}{Parameters for beta-distribution prior
-for coefficients. Defaults are \code{5} and \code{5}.}
+for partial autocorrelations. Defaults are \code{5} and \code{5}.
+Must be positive.}
 
 \item{along}{Name of the variable to be used
 as the 'along' variable. Only used with
@@ -43,6 +45,12 @@ interactions.}
 \item{con}{Constraints on parameters.
 Current choices are \code{"none"} and \code{"by"}.
 Default is \code{"none"}. See below for details.}
+
+\item{df}{Degrees of freedom for innovations.
+If \code{NULL} (the default), innovations are
+normally distributed. If a positive number,
+possibly \code{Inf}, innovations have a t distribution
+with \code{df} degrees of freedom. See below for details.}
 }
 \value{
 An object of class \code{"bage_prior_rw2randomar"}
@@ -60,12 +68,24 @@ separate random walks are constructed along
 the 'along' variable, within each combination
 of the 'by' variables.
 
+The 'along' dimension must have length at least
+the larger of 3 and \code{n_coef + 1}.
+
 Parameters controlling the RW2 process:
 \itemize{
 \item \code{s_rw}
 \item \code{sd}
 \item \code{sd_slope}
+\item \code{df}
 }
+
+Supplying a value for \code{df} gives the random walk
+t-distributed innovations. The AR process is not
+affected: its innovations stay normal. With \code{df},
+the scale of the random walk's innovations is
+labelled \code{"scale_rw"} rather than \code{"sd_rw"}
+in the output of \link[=components.bage_mod]{components()}.
+See the section on t-distributed innovations below.
 
 Parameters controlling the AR process:
 \itemize{
@@ -109,14 +129,53 @@ The \eqn{\tau} parameter in the random walk has prior
 
 Internally, \code{RW2_AR()} derives a value for \eqn{\omega} that
 gives \eqn{\epsilon_j} or \eqn{\epsilon_{u,v}} a marginal
-variance of \eqn{\nu^2}. Parameter \eqn{\nu}
+variance of \eqn{\tilde{\tau}^2}. Parameter \eqn{\tilde{\tau}}
 has a half-normal prior
-\deqn{\nu \sim \text{N}^+(0, \mathtt{s\_ar}^2).}
+\deqn{\tilde{\tau} \sim \text{N}^+(0, \mathtt{s\_ar}^2).}
 
-The correlation coefficients \eqn{\phi_1, \cdots, \phi_{\mathtt{n\_coef}}}
-each have prior
+The AR coefficients \eqn{\phi_1, \cdots, \phi_{\mathtt{n\_coef}}}
+are derived from partial autocorrelations
+\eqn{r_1, \cdots, r_{\mathtt{n\_coef}}}.
+Partial autocorrelation \eqn{r_k} is the correlation
+between values \eqn{k} steps apart, after removing
+the effect of the values in between.
+Any set of partial autocorrelations between
+\eqn{-1} and \eqn{1} gives a stationary AR process,
+and every stationary AR process has exactly one such set.
+Each partial autocorrelation has prior
 
-\deqn{0.5 \phi_k - 0.5 \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
+\deqn{\frac{r_k + 1}{2} \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
+
+Function \code{\link[=components]{components()}} reports the AR coefficients
+\eqn{\phi_k}, not the partial autocorrelations.
+}
+
+\section{t-distributed innovations}{
+
+
+By default, innovations in the random walk
+are normally distributed. Supplying a value for \code{df}
+replaces the normal distribution with a t distribution:
+each term of the form \eqn{\text{N}(m, \tau^2)}
+in the model for innovations becomes
+\eqn{\text{t}_{\mathtt{df}}(m, \tau^2)}. Other parts of the
+model, such as initial values, are unaffected.
+
+With t-distributed innovations, most steps in the
+random walk are similar in size to steps with
+normal innovations, but occasional steps are much larger.
+Setting \code{df} to small values (especially
+values of 2 or less) can cause
+\link[=fit.bage_mod]{fit()} to fail.
+
+When \code{df} is supplied, \eqn{\tau} is a scale
+parameter, rather than a standard deviation, and
+is labelled \code{"scale"} rather than \code{"sd"}
+in the output of \link[=components.bage_mod]{components()}.
+When \code{df} is greater than 2, the standard deviation
+of the innovations is
+\eqn{\tau \sqrt{\mathtt{df} / (\mathtt{df} - 2)}}.
+Otherwise it is infinite.
 }
 
 \section{Constraints}{
@@ -138,13 +197,18 @@ Current options for \code{con} are:
 \item \code{"by"} Only used in interaction terms that include 'along' and
 'by' dimensions. Within each value of the 'along'
 dimension, terms across each 'by' dimension are constrained
-to sum to 0.
+to sum to 0. When the term is the sum of two series, such as a
+random walk and a seasonal effect, or a random walk and an AR
+series, each series sums to zero as well.
 }
 }
 
 \examples{
 RW2_AR()
 RW2_AR(sd_slope = 2, n_coef = 3, s_ar = 0.5)
+
+## t-distributed innovations in random walk
+RW2_AR(df = 4)
 }
 \seealso{
 \itemize{

@@ -1,3 +1,260 @@
+# bage 0.11.0
+
+* Two detailed AI-assisted bug-sweeps were carried out
+  for this release - one using Cursor and one using Claude.
+  Most of the interface changes and bug fixes below
+  are the result of these sweeps.
+
+## New features
+
+* Priors built on random walks have a new argument, `df`, which
+  gives t-distributed innovations. See the help for `RW()`
+  and the Mathematical Details vignette.
+
+## Changes to priors
+
+* `AR()`, `Lin_AR()`, `RW2_AR()`, and `SVD_AR()` now guarantee that
+  the AR process is stationary. Previously, each AR coefficient had
+  its own prior on (-1, 1), which, when `n_coef` is 2 or more, allowed
+  non-stationary values, which was inconsistent with the way that
+  marginal variances and initial values were calculated.
+
+## Interface
+
+* Errors and warnings now name the function the user called, such
+  as `set_n_draw()` or `RW()`, rather than an internal helper such
+  as `check_n()`. 
+* `mod_pois()`, `mod_binom()`, and `mod_norm()` now warn when a
+  variable on the right-hand side of the formula, such as age or
+  time, has `NA`s.
+* Formulas can no longer be used for the `exposure`, `size`, or
+  `weights` arguments of `mod_pois()`, `mod_binom()`, and
+  `mod_norm()`. Use the name of a variable in `data`. Passing a
+  formula has been an error since version 0.10.6.
+* `forecast()` gives a warning when the future periods supplied
+  through `labels` or `newdata` are probably not the periods that
+  follow the data.
+* `mod_pois()`, `mod_binom()`, `mod_norm()`, and `set_var_age()`
+  give a warning when the age variable is a character vector whose
+  labels, in the order in which they first appear in `data`, are
+  not in age order.
+* `set_covariates()` gives an informative error when a categorical
+  covariate has fewer than two categories in the cells that enter
+  the likelihood.
+* Messages about numerical problems in `fit()` (Cholesky
+  factorization, and posterior means or variances that TMB returns
+  as `NA`) have been rewritten. They no longer advise simplifying
+  the model or using more informative priors, which often does not
+  help, and errors are now reported as coming from `fit()`.
+* In normal models, rows with a weight of 0 now give `NA` values in
+  `augment()` (unfitted models) and `replicate_data()`, without
+  warnings. A weight of 0 means the observation carries no
+  information, and such rows are already left out of the likelihood.
+  Previously these rows gave `NaN`, with "NAs produced" warnings.
+* When the optimizer fails inside `fit()`, the error now explains
+  what happened, and includes the optimizer's own message, in place
+  of a bare error from `stats::nlminb()` or `stats::optim()`, such as
+  "NA/NaN gradient evaluation".
+* `mod_pois()`, `mod_binom()`, and `mod_norm()` now give an error when
+  exposure, size, or weights include infinite values, as they already
+  did for the outcome. Previously the model was created, and `fit()`
+  failed with "NA/NaN gradient evaluation".
+* Printed models no longer show the message returned by the optimizer,
+  which is mostly uninformative. The message is still available through
+  computations().
+* `augment()` and `replicate_data()` no longer fail with "too few
+  positive probabilities" for models with `set_confidential_rr3()`
+  when, in some draws, the expected count is far from the reported
+  count (eg reported counts of 0 with large expected counts).
+* `forecast()` with `newdata` now accepts values of numeric
+  covariates that do not appear in `data`.
+  Categorical covariates must still use
+  categories found in `data`. 
+* The help for `fit()` now says that, in Poisson and binomial
+  models with dispersion, `method = "inner-outer"` understates
+  uncertainty about expected values and about the terms returned
+  by `components()`.
+
+
+## Bug fixes
+
+* Minor correction to the way that offsets are calculated for
+  SVD priors. SSVD objects, eg `HMD`, calculated to use the
+  corrected offsets.
+* SVD priors with `con = "by"` no longer fail with older versions
+  of Matrix, such as 1.5-1, when the term has only one 'by' level.
+* In a Poisson miscount model with positive dispersion, draws of
+  the unobserved true events now condition on the whole observed
+  count, rather than just on true counts. 
+* Bug in calculating likelihood with random rounding to multiples
+  of 3 (RR3) corrected. The bug only had a noticeable impact on
+  results with very small counts and weak priors.
+* The help for `fit()` now lists the conjugate gradient optimizer
+  as `"CG"`, the value `fit()` accepts. It was listed as `"GC"`.
+* The error from `fit()` when the outcome variable is not in `data`
+  now lists the variables in `data`. Previously the list was empty.
+* `computations()` now always has a `message` column. Previously
+  the column was missing when `fit()` used `optimizer = "BFGS"` or
+  `optimizer = "CG"` and the optimizer reported no message.
+* `forecast(quiet = TRUE)` no longer shows progress messages.
+* `set_disp()` now gives an error when dispersion is set above 0 in a
+  Poisson model with an exposure or noise data model.
+* `fit(method = "inner-outer")` now uses `max_jitter`. Previously the
+  argument was not passed on.
+* `set_covariates()` and `report_sim()` no longer fail with "no rows
+  to aggregate" when every outcome is missing and the model
+  aggregates cells (normal models, and Poisson and binomial models
+  with dispersion set to 0).
+* `components()`, `augment()`, and `report_sim()` no longer fail
+  with unfitted models that use `RW_Seas()` or `RW2_Seas()` without
+  `con = "by"`, or `Lin()`, `Lin_AR()`, or `Lin_AR1()` with
+  `con = "by"`. Unfitted models now label these hyper-parameters
+  in the same way as fitted models.
+* When a Poisson or binomial outcome is so large that bage uses a
+  deterministic approximation to generate it, the generated values
+  are now rounded to integers. Previously they could be fractions,
+  which gave `NA` values with undercount data models and errors with
+  `set_confidential_rr3()`.
+* `augment()` and `forecast()` now give estimates when the time
+  variable is a date-time (class `POSIXct` or `POSIXlt`).
+  Previously they returned `NA`. 
+* Rows where a covariate is missing no longer cause errors or
+  misaligned results outside `fit()`. Previously these rows were
+  dropped from the covariate matrix, so `augment()`,
+  `replicate_data()`, and `report_sim()` failed with
+  "non-conformable arrays" errors, or, with `augment(rows = )`,
+  silently matched later rows to the wrong covariate values. Rows
+  with missing covariates are still left out of the likelihood,
+  and now get `NA` values for `.fitted` and `.expected`.
+* With unfitted models, `components()` for `SVD_Lin()` priors now
+  reports values of `slope`, `trend`, and `error` that are
+  consistent with the SVD coefficients. Previously the SVD
+  coefficients were drawn separately.
+* `report_sim()` attached the results for the hyper-parameters of
+  `RW2_AR()` and `RW2_AR1()` priors to the wrong labels, because
+  unfitted models returned the hyper-parameters in a different
+  order from fitted models. Unfitted models now use the same order
+  as fitted models (`sd_rw`, `coef`, `sd_ar`), in `components()`
+  as well as in `report_sim()`.
+* `report_sim()` with an exposure data model
+  (`set_datamod_exposure()`) now fits each simulated data set
+  using the simulated observed exposure. Previously it used the
+  true exposure as if it were the observed exposure, so the model
+  allowed for measurement error that was not there, and intervals
+  were too wide.
+* `report_sim()` with a normal model (`mod_norm()`) now fits each
+  simulated data set on the scale used to simulate it. Previously
+  each fit standardized the simulated outcome using its own mean
+  and standard deviation, so the priors used in estimation differed
+  from the priors used in simulation, and coverage for components
+  was far too low.
+* `augment()` with a value for `rows` now lines up the parameters
+  of a data model with the selected rows. Previously the parameters
+  were taken from the first rows of `data`, so results were wrong
+  when parameters varied across rows (undercount, overcount,
+  miscount, and noise data models), or `augment()` gave an error
+  (binomial undercount, exposure, and models with RR3).
+* The levels of `Date`, `POSIXct`, and `POSIXlt` classifying
+  variables, such as time, are now sorted by value, like the levels
+  of numeric variables. Previously they followed the order in which
+  values first appeared in `data`, so, when the rows of `data` were
+  not sorted by time, priors such as `RW()` ran along time in row
+  order. Estimates change for such data.
+* `forecast()` now builds future covariate rows with the mean,
+  standard deviation, and treatment coding from the cells that
+  enter the likelihood. Previously it recalculated these from the
+  future rows alone. Forecasts with covariates
+  change. 
+* `set_prior()` now rejects priors other than `NFix()` and `Known()`
+  for the intercept. Previously `N()` was accepted. The Mathematical
+  Details vignette already described this restriction.
+* Fitting models with `RW_Seas()` and `RW2_Seas()` priors now uses the
+  model described in the help (#129). Estimates change in the
+  following cases:
+  - `RW_Seas()` with `sd > 0`, when `sd` differs from `sd_seas`:
+    the initial value of the random walk had standard deviation
+    `sd_seas`, not `sd`;
+  - `RW_Seas()` and `RW2_Seas()` with `sd > 0`, `s_seas = 0`, and an
+    interaction: the last season was attached to the wrong element
+    of the term;
+  - `RW_Seas()` and `RW2_Seas()` with `sd > 0` and `s_seas > 0`: one
+    seasonal effect in the first year had the wrong standard
+    deviation;
+  - `RW_Seas()` and `RW2_Seas()` with `sd = 0`: seasonal effects in
+    the first year were correlated, and all but the first had too
+    much variance.
+* Draws of seasonal effects from `RW_Seas()` and `RW2_Seas()` priors,
+  as used by `generate()`, `report_sim()`, and `components()` and
+  `augment()` with unfitted models, now follow the model in the help.
+  Previously, seasonal effects in the first year were correlated, and,
+  when seasonal effects varied over time (`s_seas > 0`), the first
+  season of each later year was fixed at 0, and later years did not
+  sum to zero.
+* Forecasts of seasonal effects that vary over time (`RW_Seas()` and
+  `RW2_Seas()` with `s_seas > 0`) now make each year sum to zero, as
+  in the model: the last season of each year is minus the sum of the
+  other seasons. Previously, every season was forecast as a random
+  walk.
+* When fitting models with `RW2_AR(sd = 0)` or `RW2_AR1(sd = 0)`,
+  the second value of the trend (the first being fixed at 0) had
+  the standard deviation of the innovations, rather than `sd_slope`,
+  the change from the second to the third value had standard
+  deviation `sd_slope`, and second differences started one step
+  late.  Estimates change for models with these priors.
+* `print()` showed `NULL` for some arguments of `RW2_Seas()` priors
+  with `sd = 0`: `s_seas` when `s_seas` was 0, and `sd` otherwise.
+* Error messages about invalid values for `s_ar` in `RW2_AR()` and
+  `RW2_AR1()` referred to `s_rw`, and error messages about invalid
+  values for `sd` in `SVD_DRW2()` referred to `s`.
+* Corrected the help for `RW2_Infant()` (a paragraph described a
+  nonexistent `sd` argument, and the range of the general term was
+  wrong), `DRW2()` (range of the general term), and the dynamic SVD
+  priors (`SVD_DRW2()` was listed as `SVD_RW2()`, and the `SVD_AR()`
+  equation had beta where it should have had alpha), and `RW2_Seas()`
+  (the prior for the second value of the random walk left out the
+  first value), and corrected errors in the Mathematical Details
+  vignette, including the description of forecasts of seasonal
+  effects in `RW_Seas()` and `RW2_Seas()`.
+* Forecasts for terms with AR components (`AR()`, `AR1()`,
+  `Lin_AR()`, `Lin_AR1()`, `RW2_AR()`, `RW2_AR1()`, `SVD_AR()`,
+  `SVD_AR1()`) used the marginal standard deviation of the AR process
+  as the standard deviation of the innovations. Forecasts now use the
+  innovation standard deviation implied by the AR coefficients. This
+  narrows prediction intervals for models wwhere absolute values of
+  coefficients were near 1.
+* Corrected the formula for the prior on AR coefficients in the help
+  for `AR()`, `Lin_AR()`, and `RW2_AR()`, and the formula for
+  coefficients with limits `min` and `max` in the help for `AR1()`,
+  `DRW()`, `DRW2()`, `Lin_AR1()`, and `RW2_AR1()`.
+* `set_prior()` now evaluates the prior in the environment where the
+  formula was created. Previously, it evaluated the prior inside
+  `set_prior()` itself, so variables defined inside functions were
+  not found. Prior functions are now found
+  only if bage is attached, or if called as, for example,
+  `bage::RW()`; the error message says so.
+* Fixed a segfault when fitting models with `AR(con = "by")` or
+  `AR1(con = "by")` priors (#127).
+* Fixed incorrect indexing and segfaults when fitting interaction terms
+  with `RW2_AR()`, `RW2_AR1()`, or `RW2_Seas()` priors, including cases
+  with `con = "by"`.
+* Corrected reconstruction of trend and AR-error components for
+  `RW2_AR()` and `RW2_AR1()` priors with `con = "by"`.
+* `fit()` no longer aggregates normal models across rows with
+  identical values for the variables in the formula and covariate
+  formula. 
+
+
+## Maintenance
+
+* bage now requires R 4.3.0 or later (previously 4.2.0). R 4.3.0
+  introduced the generic that lets rvecs use `%*%`, and bage now
+  uses it directly.
+* Replaced deprecated `poputils::check_n()` calls with an internal
+  validator. Count arguments now require exact whole numbers, avoiding
+  unintended truncation of nearly whole values.
+
+
+
 
 # bage 0.10.11
 

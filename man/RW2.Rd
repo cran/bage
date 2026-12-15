@@ -4,17 +4,25 @@
 \alias{RW2}
 \title{Second-Order Random Walk Prior}
 \usage{
-RW2(s = 1, sd = 1, sd_slope = 1, along = NULL, con = c("none", "by"))
+RW2(
+  s = 1,
+  sd = 1,
+  sd_slope = 1,
+  along = NULL,
+  con = c("none", "by"),
+  df = NULL
+)
 }
 \arguments{
 \item{s}{Scale for the prior for the innovations.
-Default is \code{1}.}
+Default is \code{1}. Must be positive.}
 
 \item{sd}{Standard deviation
 of initial value. Default is \code{1}. Can be \code{0}.}
 
 \item{sd_slope}{Standard deviation
-of initial slope. Default is \code{1}.}
+of initial slope. Default is \code{1}.
+Must be positive.}
 
 \item{along}{Name of the variable to be used
 as the 'along' variable. Only used with
@@ -23,6 +31,12 @@ interactions.}
 \item{con}{Constraints on parameters.
 Current choices are \code{"none"} and \code{"by"}.
 Default is \code{"none"}. See below for details.}
+
+\item{df}{Degrees of freedom for innovations.
+If \code{NULL} (the default), innovations are
+normally distributed. If a positive number,
+possibly \code{Inf}, innovations have a t distribution
+with \code{df} degrees of freedom. See below for details.}
 }
 \value{
 An object of class \code{"bage_prior_rw2random"}
@@ -62,7 +76,7 @@ When \code{RW2()} is used with a main effect,
 
 \deqn{\beta_1 \sim \text{N}(0, \mathtt{sd}^2)}
 \deqn{\beta_2 \sim \text{N}(\beta_1, \mathtt{sd\_slope}^2)}
-\deqn{\beta_j \sim \text{N}(2 \beta_{j-1} - \beta_{j-2}, \tau^2), \quad j = 2, \cdots, J}
+\deqn{\beta_j \sim \text{N}(2 \beta_{j-1} - \beta_{j-2}, \tau^2), \quad j = 3, \cdots, J}
 
 and when it is used with an interaction,
 
@@ -80,7 +94,35 @@ where
 
 Parameter \eqn{\tau}
 has a half-normal prior
-\deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2)}.
+\deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2).}
+}
+
+\section{t-distributed innovations}{
+
+
+By default, innovations in the random walk
+are normally distributed. Supplying a value for \code{df}
+replaces the normal distribution with a t distribution:
+each term of the form \eqn{\text{N}(m, \tau^2)}
+in the model for innovations becomes
+\eqn{\text{t}_{\mathtt{df}}(m, \tau^2)}. Other parts of the
+model, such as initial values, are unaffected.
+
+With t-distributed innovations, most steps in the
+random walk are similar in size to steps with
+normal innovations, but occasional steps are much larger.
+Setting \code{df} to small values (especially
+values of 2 or less) can cause
+\link[=fit.bage_mod]{fit()} to fail.
+
+When \code{df} is supplied, \eqn{\tau} is a scale
+parameter, rather than a standard deviation, and
+is labelled \code{"scale"} rather than \code{"sd"}
+in the output of \link[=components.bage_mod]{components()}.
+When \code{df} is greater than 2, the standard deviation
+of the innovations is
+\eqn{\tau \sqrt{\mathtt{df} / (\mathtt{df} - 2)}}.
+Otherwise it is infinite.
 }
 
 \section{Constraints}{
@@ -102,13 +144,18 @@ Current options for \code{con} are:
 \item \code{"by"} Only used in interaction terms that include 'along' and
 'by' dimensions. Within each value of the 'along'
 dimension, terms across each 'by' dimension are constrained
-to sum to 0.
+to sum to 0. When the term is the sum of two series, such as a
+random walk and a seasonal effect, or a random walk and an AR
+series, each series sums to zero as well.
 }
 }
 
 \examples{
 RW2()
 RW2(s = 0.5)
+
+## t-distributed innovations
+RW2(df = 4)
 }
 \seealso{
 \itemize{

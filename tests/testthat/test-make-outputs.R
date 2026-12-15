@@ -7,8 +7,8 @@ test_that("'append_implied_comp' works with no terms with implied", {
                       sex = c("F", "M"),
                       region = c("a", "b"),
                       time = 2001:2005)
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex  + region * time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -28,8 +28,8 @@ test_that("'append_implied_comp' works with term with implied", {
                       sex = c("F", "M"),
                       region = c("a", "b"),
                       time = 2001:2005)
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex  + region * time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -41,9 +41,9 @@ test_that("'append_implied_comp' works with term with implied", {
                          .fitted = rvec::rnorm_rvec(n = 10, n_draw = 10))
   ans_obtained <- append_implied_comp(components = comp, mod = mod)
   ans_expected <- vctrs::vec_rbind(comp,
-                                   make_implied_comp(prior = mod$priors[["region:time"]],
+                                   make_implied_comp(prior = mod[["priors"]][["region:time"]],
                                                      components = comp,
-                                                     dimnames_term = mod$dimnames_terms[["region:time"]],
+                                                     dimnames_term = mod[["dimnames_terms"]][["region:time"]],
                                                      var_time = "time",
                                                      var_age = "age",
                                                      var_sexgender = "sex"))
@@ -58,9 +58,9 @@ test_that("'combine_stored_draws_point_inner_outer' works with valid inputs", {
                       sex = c("F", "M"),
                       region = c("a", "b"),
                       time = 2001:2005)
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- rnorm(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- rnorm(n = nrow(data))
   formula <- deaths ~ age * sex  + region * time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -84,22 +84,22 @@ test_that("'combine_stored_draws_point_inner_outer' works with valid inputs", {
   terms <- make_terms_effectfree(mod)
   is_inner <- terms %in% c("(Intercept)", "age", "sex", "age:sex")
   is_outer <- terms %in% c("region", "time", "region:time")
-  expect_identical(mod_comb$draws_effectfree[is_inner, ],
-                   mod_inner$draws_effectfree)
-  expect_identical(mod_comb$draws_effectfree[is_outer, ],
-                   mod_outer$draws_effectfree)
-  expect_identical(ncol(mod_comb$draws_hyper),
-                   ncol(mod_outer$draws_hyper))
-  expect_identical(ncol(mod_comb$draws_hyperrand),
-                   ncol(mod_outer$draws_hyperrand))
-  expect_identical(mod_comb$point_effectfree[is_inner],
-                   mod_inner$point_effectfree)
-  expect_identical(mod_comb$point_effectfree[is_outer],
-                   mod_outer$point_effectfree)
-  expect_identical(mod_comb$draws_coef_covariates,
-                   mod_outer$draws_coef_covariates)
-  expect_identical(mod_comb$point_coef_covariates,
-                   mod_outer$point_coef_covariates)
+  expect_identical(mod_comb[["draws_effectfree"]][is_inner, ],
+                   mod_inner[["draws_effectfree"]])
+  expect_identical(mod_comb[["draws_effectfree"]][is_outer, ],
+                   mod_outer[["draws_effectfree"]])
+  expect_identical(ncol(mod_comb[["draws_hyper"]]),
+                   ncol(mod_outer[["draws_hyper"]]))
+  expect_identical(ncol(mod_comb[["draws_hyperrandfree"]]),
+                   ncol(mod_outer[["draws_hyperrandfree"]]))
+  expect_identical(mod_comb[["point_effectfree"]][is_inner],
+                   mod_inner[["point_effectfree"]])
+  expect_identical(mod_comb[["point_effectfree"]][is_outer],
+                   mod_outer[["point_effectfree"]])
+  expect_identical(mod_comb[["draws_coef_covariates"]],
+                   mod_outer[["draws_coef_covariates"]])
+  expect_identical(mod_comb[["point_coef_covariates"]],
+                   mod_outer[["point_coef_covariates"]])
 })
 
 
@@ -133,8 +133,8 @@ test_that("'draw_vals_components_fitted' works - no covariates", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2001,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -146,8 +146,8 @@ test_that("'draw_vals_components_fitted' works - no covariates", {
   set.seed(0)
   ans <- draw_vals_components_fitted(mod)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  i <- ans$term == "age:sex" & ans$component == "effect"
-  expect_true(mean(abs(as.numeric(sum(ans$.fitted[i])))) > 0)
+  i <- ans[["term"]] == "age:sex" & ans[["component"]] == "effect"
+  expect_true(mean(abs(as.numeric(sum(ans[[".fitted"]][i])))) > 0)
 })
 
 test_that("'draw_vals_components_fitted' works - has covariates, datamod", {
@@ -156,8 +156,8 @@ test_that("'draw_vals_components_fitted' works - has covariates, datamod", {
                       time = 2000:2002,
                       reg = letters[1:3],
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -171,53 +171,12 @@ test_that("'draw_vals_components_fitted' works - has covariates, datamod", {
   set.seed(0)
   ans <- draw_vals_components_fitted(mod)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  i <- ans$term == "age:sex" & ans$component == "effect"
-  expect_true(mean(abs(as.numeric(sum(ans$.fitted[i])))) > 0)
-  expect_true("covariates" %in% ans$term)
-  expect_true("datamod" %in% ans$term)
-  expect_true("prob" %in% ans$component)
-  expect_true("rate" %in% ans$component)
-})
-
-
-## 'generate_prior_helper' ----------------------------------------------------
-
-test_that("'generate_prior_helper' works with valid inputs, not along-by", {
-  x <- N()
-  ans_obtained <- generate_prior_helper(x = x, n_element = 5, n_draw = 2)
-  draw <- factor(rep(c("Draw 1", "Draw 2"), each = 5))
-  ans_expected <- list(ans = tibble::tibble(draw = draw,
-                                            element = rep(1:5, times = 2)),
-                       matrix_along_by = matrix(0:4, nc = 1, dimnames = list(seq_len(5), NULL)),
-                       levels_effect = 1:5)
-  expect_identical(ans_obtained, ans_expected)
-})
-
-test_that("'generate_prior_helper' works with valid inputs, along-by, n_by = 1", {
-  x <- AR()
-  ans_obtained <- generate_prior_helper(x = x, n_along = 5, n_by = 1, n_draw = 2)
-  draw <- factor(rep(c("Draw 1", "Draw 2"), each = 5))
-  by <- factor(rep("By 1", 10))
-  levels_effect <- paste(1, 1:5, sep = ".")
-  ans_expected <- list(ans = tibble::tibble(draw = draw,
-                                            by = by,
-                                            along = rep(1:5, times = 2)),
-                       matrix_along_by = matrix(0:4, nc = 1, dimnames = list(seq_len(5), 1L)),
-                       levels_effect = levels_effect)
-  expect_identical(ans_obtained, ans_expected)
-})
-
-test_that("'generate_prior_helper' works with valid inputs, along-by, n_by = 2", {
-  x <- AR()
-  ans_obtained <- generate_prior_helper(x = x, n_along = 5, n_by = 2, n_draw = 2)
-  draw <- factor(rep(c("Draw 1", "Draw 2"), each = 10))
-  by <- factor(rep(rep(paste("By", 1:2), each = 5), times = 2))
-  ans_expected <- list(ans = tibble::tibble(draw = draw,
-                                            by = by,
-                                            along = rep(1:5, times = 4)),
-                       matrix_along_by = matrix(0:9, nc = 2, dimnames = list(1:5, 1:2)),
-                       levels_effect = paste(rep(1:2, each = 5), 1:5, sep = "."))
-  expect_identical(ans_obtained, ans_expected)
+  i <- ans[["term"]] == "age:sex" & ans[["component"]] == "effect"
+  expect_true(mean(abs(as.numeric(sum(ans[[".fitted"]][i])))) > 0)
+  expect_true("covariates" %in% ans[["term"]])
+  expect_true("datamod" %in% ans[["term"]])
+  expect_true("prob" %in% ans[["component"]])
+  expect_true("rate" %in% ans[["component"]])
 })
 
 
@@ -255,8 +214,8 @@ test_that("'generate_ssvd_helper' works with valid inputs - indep = NA, n_elemen
                               n_comp = 2,
                               indep = NA,
                               age_labels = NULL)
-  expect_identical(nrow(ans$matrix), length(unique(ans$ans$age)))
-  expect_identical(ncol(ans$matrix), 2L)
+  expect_identical(nrow(ans[["matrix"]]), length(unique(ans[["ans"]][["age"]])))
+  expect_identical(ncol(ans[["matrix"]]), 2L)
 })
 
 test_that("'generate_ssvd_helper' works with valid inputs - indep = NULL, n_by = 1, n_along = 3", {
@@ -270,8 +229,8 @@ test_that("'generate_ssvd_helper' works with valid inputs - indep = NULL, n_by =
                               n_comp = 2,
                               indep = TRUE,
                               age_labels = NULL)
-  expect_identical(nrow(ans$matrix), 3L * nrow(unique(ans$ans[c("age", "sex")])))
-  expect_identical(ncol(ans$matrix), 12L)
+  expect_identical(nrow(ans[["matrix"]]), 3L * nrow(unique(ans[["ans"]][c("age", "sex")])))
+  expect_identical(ncol(ans[["matrix"]]), 12L)
 })
 
 test_that("'generate_ssvd_helper' works with valid inputs - indep = TRUE, n_by = 1, n_along = 3", {
@@ -285,8 +244,8 @@ test_that("'generate_ssvd_helper' works with valid inputs - indep = TRUE, n_by =
                               n_comp = NULL,
                               indep = TRUE,
                               age_labels = NULL)
-  expect_identical(nrow(ans$matrix), 3L * nrow(unique(ans$ans[c("age", "sex")])))
-  expect_identical(ncol(ans$matrix), 18L)
+  expect_identical(nrow(ans[["matrix"]]), 3L * nrow(unique(ans[["ans"]][c("age", "sex")])))
+  expect_identical(ncol(ans[["matrix"]]), 18L)
 })
 
 test_that("'generate_ssvd_helper' works with valid inputs - indep = FALSE, n_by = 1", {
@@ -300,8 +259,8 @@ test_that("'generate_ssvd_helper' works with valid inputs - indep = FALSE, n_by 
                               n_comp = 2,
                               indep = FALSE,
                               age_labels = NULL)
-  expect_identical(nrow(ans$matrix), 2L * nrow(unique(ans$ans[c("age", "sex")])))
-  expect_identical(ncol(ans$matrix), 4L)
+  expect_identical(nrow(ans[["matrix"]]), 2L * nrow(unique(ans[["ans"]][c("age", "sex")])))
+  expect_identical(ncol(ans[["matrix"]]), 4L)
 })
 
 test_that("'generate_ssvd_helper' works with valid inputs - indep = TRUE, n_by = 2", {
@@ -315,9 +274,9 @@ test_that("'generate_ssvd_helper' works with valid inputs - indep = TRUE, n_by =
                               n_comp = 2,
                               indep = TRUE,
                               age_labels = NULL)
-  expect_identical(nrow(ans$matrix), 3L * nrow(unique(ans$ans[c("by", "age", "sex")])))
-  expect_identical(ncol(ans$matrix), 24L)
-  expect_identical(nrow(ans$matrix_along_by), 3L)
+  expect_identical(nrow(ans[["matrix"]]), 3L * nrow(unique(ans[["ans"]][c("by", "age", "sex")])))
+  expect_identical(ncol(ans[["matrix"]]), 24L)
+  expect_identical(nrow(ans[["matrix_along_by"]]), 3L)
 })
 
 test_that("'generate_ssvd_helper' throws appropriate error when 'n_comp' too large", {
@@ -414,7 +373,7 @@ test_that("'get_datamod_prob' works", {
   )
   ans_obtained <- get_datamod_prob(datamod = datamod,
                                    components = components)
-  ans_expected <- rvec::rvec(as.matrix(prob_matrix_outcome) %*% as.matrix(components$.fitted[-1]))
+  ans_expected <- rvec::rvec(as.matrix(prob_matrix_outcome) %*% as.matrix(components[[".fitted"]][-1]))
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -443,8 +402,33 @@ test_that("'get_datamod_rate' works", {
   )
   ans_obtained <- get_datamod_rate(datamod = datamod,
                                    components = components)
-  ans_expected <- rvec::rvec(as.matrix(rate_matrix_outcome) %*% as.matrix(components$.fitted[-1]))
+  ans_expected <- rvec::rvec(as.matrix(rate_matrix_outcome) %*% as.matrix(components[[".fitted"]][-1]))
   expect_identical(ans_obtained, ans_expected)
+})
+
+
+## 'subset_datamod_rows' ------------------------------------------------------
+
+test_that("'subset_datamod_rows' subsets every outcome matrix", {
+  data <- expand.grid(age = 0:1, sex = c("F", "M"), time = 2001:2002)
+  data[["deaths"]] <- 10
+  data[["popn"]] <- 100
+  prob <- data.frame(sex = c("F", "M"), mean = c(0.9, 0.5), disp = 0.1)
+  rate <- data.frame(sex = c("F", "M"), mean = c(0.1, 0.2), disp = 0.1)
+  mod <- mod_pois(deaths ~ age + sex + time, data = data, exposure = popn) |>
+    set_datamod_miscount(prob = prob, rate = rate)
+  datamod <- mod[["datamod"]]
+  rows <- c(2L, 4L, 5L)
+  ans <- subset_datamod_rows(datamod = datamod, rows = rows)
+  expect_identical(ans[["prob_matrix_outcome"]], datamod[["prob_matrix_outcome"]][rows, , drop = FALSE])
+  expect_identical(ans[["rate_matrix_outcome"]], datamod[["rate_matrix_outcome"]][rows, , drop = FALSE])
+  expect_identical(ans[["prob_levels"]], datamod[["prob_levels"]])
+})
+
+test_that("'subset_datamod_rows' returns input when datamod or rows is NULL", {
+  expect_null(subset_datamod_rows(datamod = NULL, rows = 1:2))
+  datamod <- list(prob_matrix_outcome = Matrix::Matrix(1, nrow = 2, ncol = 1))
+  expect_identical(subset_datamod_rows(datamod = datamod, rows = NULL), datamod)
 })
 
 
@@ -472,8 +456,8 @@ test_that("'get_datamod_sd' works", {
 test_that("'get_disp' works - unfitted", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + sex * time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -491,8 +475,8 @@ test_that("'get_disp' works - unfitted", {
 test_that("'get_disp' works - fitted", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + sex * time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -502,7 +486,7 @@ test_that("'get_disp' works - fitted", {
   set.seed(1)
   ans_obtained <- get_disp(mod)
   set.seed(1)
-  ans_expected <- rvec::rvec(matrix(mod$draws_disp, nr = 1))
+  ans_expected <- rvec::rvec(matrix(mod[["draws_disp"]], nr = 1))
   expect_identical(ans_obtained, ans_expected)
   mod <- set_disp(mod, mean = 0)
   expect_identical(get_disp(mod), NULL)  
@@ -655,7 +639,7 @@ test_that("'impute_outcome_true' raises error with invalid nm_distn", {
                                    offset = offset,
                                    expected = expected,
                                    disp = disp),
-               "Internal error: Invalid value")
+               "Invalid value")
 })
 
 
@@ -664,8 +648,8 @@ test_that("'impute_outcome_true' raises error with invalid nm_distn", {
 test_that("'make_comp_components' works - no hyperrand", {
     set.seed(0)
     data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-    data$popn <- rpois(n = nrow(data), lambda = 100)
-    data$deaths <- rpois(n = nrow(data), lambda = 10)
+    data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+    data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
     formula <- deaths ~ age + sex + time
     mod <- mod_pois(formula = formula,
                     data = data,
@@ -681,8 +665,8 @@ test_that("'make_comp_components' works - no hyperrand", {
 test_that("'make_comp_components' works - has hyperrand", {
     set.seed(0)
     data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-    data$popn <- rpois(n = nrow(data), lambda = 100)
-    data$deaths <- rpois(n = nrow(data), lambda = 10)
+    data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+    data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
     formula <- deaths ~ age + sex * time
     mod <- mod_pois(formula = formula,
                     data = data,
@@ -701,8 +685,8 @@ test_that("'make_comp_components' works - has svd", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2005,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -723,8 +707,8 @@ test_that("'make_comp_components' works - has datamods", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2005,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -745,8 +729,8 @@ test_that("'make_comp_components' works - has datamods", {
 test_that("'make_comp_hyperrand' works", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex:time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -799,8 +783,8 @@ test_that("'make_draws_components' works - no svd, spline", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2005,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -821,8 +805,8 @@ test_that("'make_draws_components' works - has spline", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2001,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -834,7 +818,7 @@ test_that("'make_draws_components' works - has spline", {
   ans_obtained <- make_draws_components(mod)
   expect_true(rvec::is_rvec(ans_obtained))
   expect_identical(length(ans_obtained),
-                   length(make_effectfree(mod)) + length(unique(data$age)) +
+                   length(make_effectfree(mod)) + length(unique(data[["age"]])) +
                      length(make_hyper(mod)) +
                      length(make_hyperrand(mod)) + 1L)
 })
@@ -844,8 +828,8 @@ test_that("'make_draws_components' works - has svd", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2001,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -857,7 +841,7 @@ test_that("'make_draws_components' works - has svd", {
   ans_obtained <- make_draws_components(mod)
   expect_true(rvec::is_rvec(ans_obtained))
   expect_identical(length(ans_obtained),
-                   length(make_effectfree(mod)) + length(unique(data$age)) +
+                   length(make_effectfree(mod)) + length(unique(data[["age"]])) +
                      length(make_hyper(mod)) +
                      length(make_hyperrand(mod)) + 1L)
 })
@@ -867,8 +851,8 @@ test_that("'make_draws_components' works - has hyperrand", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2001,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -887,8 +871,8 @@ test_that("'make_draws_components' works - has covariates", {
                       time = 2000:2001,
                       sex = c("F", "M"),
                       reg = letters[1:3])
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -907,8 +891,8 @@ test_that("'make_draws_components' works - has datamodels", {
                       time = 2000:2001,
                       sex = c("F", "M"),
                       reg = letters[1:3])
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -977,18 +961,31 @@ test_that("'make_draws_effectfree' works", {
 
 test_that("'make_draws_hyper' works", {
   set.seed(0)
+  data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  mod <- mod_pois(deaths ~ age + sex + time,
+                  data = data,
+                  exposure = popn) |>
+    set_prior(time ~ AR(n_coef = 2))
+  ## hyper: age sd, time coef1, time coef2, time sd
+  expect_identical(as.character(make_terms_hyper(mod)),
+                   c("age", "time", "time", "time"))
   est <- list(effectfree = rnorm(10),
               hyper = runif(4),
               hyperrand = numeric(),
               log_disp = 0.5)
-  transforms_hyper <- list(identity, identity, exp, exp)
   draws_post <- matrix(rnorm(15 * 5), nrow = 15)
-  ans_obtained <- make_draws_hyper(est = est,
-                                   transforms_hyper = transforms_hyper,
+  ans_obtained <- make_draws_hyper(mod = mod,
+                                   est = est,
                                    draws_post = draws_post)
-  ans_expected <- draws_post[11:14, ]
-  ans_expected[3:4,] <- exp(ans_expected[3:4,])
-  expect_identical(unname(ans_obtained), ans_expected)
+  raw <- draws_post[11:14, ]
+  r <- 2 * plogis(raw[2:3, ]) - 1
+  ans_expected <- rbind(exp(raw[1, ]),
+                        r[1, ] * (1 - r[2, ]),
+                        r[2, ],
+                        exp(raw[4, ]))
+  expect_equal(unname(ans_obtained), unname(ans_expected))
 })
 
 
@@ -1091,8 +1088,9 @@ test_that("make_draws_post uses sparse path when precision is sparse", {
   # Build sparse SPD precision: Q = S'S + tau*I
   n   <- 60L
   k   <- 25L                     # k <= n; rectangular S encourages PSD
-  S <- rsparsematrix(n, k, density = 0.05)   # n x k, sparse
-  Q <- tcrossprod(S) + Diagonal(n) * 1e-3    # n x n, SPD, sparse
+  S <- Matrix::rsparsematrix(n, k, density = 0.05)   # n x k, sparse
+  ## 'Matrix::' needed: in R 4.3, base 'tcrossprod' does not dispatch on sparse matrices
+  Q <- Matrix::tcrossprod(S) + Matrix::Diagonal(n) * 1e-3    # n x n, SPD, sparse
   Q <- Matrix::forceSymmetric(Q) 
   # everything free
   est <- list(effectfree = rnorm(n))
@@ -1129,8 +1127,8 @@ test_that("make_draws_post uses dense path when precision is dense", {
 test_that("'make_effects' works with valid inputs - draws", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -1139,7 +1137,7 @@ test_that("'make_effects' works with valid inputs - draws", {
     fit_default(aggregate = FALSE, optimizer = "nlminb",
                 quiet = TRUE, max_jitter= 0,
                 start_oldpar = FALSE)
-  effectfree <- mod$draws_effectfree
+  effectfree <- mod[["draws_effectfree"]]
   ans_obtained <- make_effects(mod = mod,
                                effectfree = effectfree)
   ans_expected <- list("(Intercept)" = effectfree[1,,drop = F],
@@ -1155,8 +1153,8 @@ test_that("'make_effects' works with valid inputs - draws", {
 test_that("'make_effects' works with valid inputs - point", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -1165,7 +1163,7 @@ test_that("'make_effects' works with valid inputs - point", {
     fit_default(aggregate = FALSE, optimizer = "nlminb",
                 quiet = TRUE, max_jitter= 0,
                 start_oldpar = FALSE)
-  effectfree <- mod$point_effectfree
+  effectfree <- mod[["point_effectfree"]]
   ans_obtained <- make_effects(mod = mod,
                                effectfree = effectfree)
   ans_expected <- list("(Intercept)" = matrix(effectfree[1]),
@@ -1186,8 +1184,8 @@ test_that("'make_along_mod' works", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2005,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ sex * age + age * time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -1211,9 +1209,9 @@ test_that("'make_comp_covariates' works with non-covariate", {
   data <- expand.grid(age = 0:9,
                       region = c("a", "b"),
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$distance <- runif(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["distance"]] <- runif(n = nrow(data))
   mod <- mod_pois(formula = deaths ~ age * sex ,
                   data = data,
                   exposure = popn) 
@@ -1225,10 +1223,10 @@ test_that("'make_comp_covariates' works with covariates", {
   data <- expand.grid(age = 0:9,
                       region = c("a", "b"),
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- runif(n = nrow(data))
-  data$distance <- runif(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- runif(n = nrow(data))
+  data[["distance"]] <- runif(n = nrow(data))
   mod <- mod_pois(formula = deaths ~ age * sex ,
                   data = data,
                   exposure = popn) |>
@@ -1242,8 +1240,8 @@ test_that("'make_comp_covariates' works with covariates", {
 test_that("'make_comp_datamod' works", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex:time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -1262,8 +1260,8 @@ test_that("'make_comp_datamod' works", {
 test_that("'make_hyperrand' works - has hyperrand", {
     set.seed(0)
     data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-    data$popn <- rpois(n = nrow(data), lambda = 100)
-    data$deaths <- rpois(n = nrow(data), lambda = 10)
+    data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+    data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
     formula <- deaths ~ age + sex * time
     mod <- mod_pois(formula = formula,
                     data = data,
@@ -1278,8 +1276,8 @@ test_that("'make_hyperrand' works - has hyperrand", {
 test_that("'make_hyperrand' works - no hyperrand", {
     set.seed(0)
     data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-    data$popn <- rpois(n = nrow(data), lambda = 100)
-    data$deaths <- rpois(n = nrow(data), lambda = 10)
+    data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+    data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
     formula <- deaths ~ age + sex * time
     mod <- mod_pois(formula = formula,
                     data = data,
@@ -1718,9 +1716,9 @@ test_that("'make_level_covariates' works with non-covariate", {
   data <- expand.grid(age = 0:9,
                       region = c("a", "b"),
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$distance <- runif(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["distance"]] <- runif(n = nrow(data))
   mod <- mod_pois(formula = deaths ~ age * sex ,
                   data = data,
                   exposure = popn) 
@@ -1732,10 +1730,10 @@ test_that("'make_level_covariates' works with covariates", {
   data <- expand.grid(age = 0:9,
                       region = c("a", "b"),
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- runif(n = nrow(data))
-  data$distance <- runif(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- runif(n = nrow(data))
+  data[["distance"]] <- runif(n = nrow(data))
   mod <- mod_pois(formula = deaths ~ age * sex ,
                   data = data,
                   exposure = popn) |>
@@ -1751,8 +1749,8 @@ test_that("'make_levels_spline' works - unlist is FALSE", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2005,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ sex * age + age*time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -1777,8 +1775,8 @@ test_that("'make_levels_spline' works - unlist is TRUE", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2005,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ sex * age + age*time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -1846,8 +1844,8 @@ test_that("'make_levels_svd' works - unlist is FALSE", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2005,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ sex * age + age*time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -1872,8 +1870,8 @@ test_that("'make_levels_svd' works - unlist is TRUE", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2005,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ sex * age + age*time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -1963,7 +1961,7 @@ test_that("'make_levels_svd_by' throws error when prior does not have along dime
                                      var_time = var_time,
                                      var_age = var_age,
                                   var_sexgender = var_sexgender),
-               "Internal error: Prior does not")
+               "Prior does not")
 })
 
 
@@ -2075,8 +2073,8 @@ test_that("'make_lin_trend' works with valid inputs - n_by = 2, transposed", {
 test_that("'make_stored_draws' works with valid inputs - no covariates", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2094,9 +2092,9 @@ test_that("'make_stored_draws' works with valid inputs - no covariates", {
                            prec = prec,
                            map = map,
                            max_jitter = 1e-4)
-  expect_identical(ncol(ans$draws_effectfree), 10L)
-  expect_identical(ncol(ans$draws_hyper), 10L)
-  expect_identical(length(ans$draws_disp), 10L)
+  expect_identical(ncol(ans[["draws_effectfree"]]), 10L)
+  expect_identical(ncol(ans[["draws_hyper"]]), 10L)
+  expect_identical(length(ans[["draws_disp"]]), 10L)
   ans2 <- make_stored_draws(mod = mod,
                             est = est,
                             prec = prec,
@@ -2108,9 +2106,9 @@ test_that("'make_stored_draws' works with valid inputs - no covariates", {
 test_that("'make_stored_draws' works with valid inputs - has covariates, datamod", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- rnorm(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- rnorm(n = nrow(data))
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2132,20 +2130,20 @@ test_that("'make_stored_draws' works with valid inputs - has covariates, datamod
                            prec = prec,
                            map = map,
                            max_jitter = 1e-4)
-  expect_identical(ncol(ans$draws_effectfree), 10L)
-  expect_identical(ncol(ans$draws_hyper), 10L)
-  expect_identical(length(ans$draws_disp), 10L)
-  expect_identical(ncol(ans$draws_coef_covariates), 10L)
-  expect_identical(ncol(ans$draws_datamod_param), 10L)
+  expect_identical(ncol(ans[["draws_effectfree"]]), 10L)
+  expect_identical(ncol(ans[["draws_hyper"]]), 10L)
+  expect_identical(length(ans[["draws_disp"]]), 10L)
+  expect_identical(ncol(ans[["draws_coef_covariates"]]), 10L)
+  expect_identical(ncol(ans[["draws_datamod_param"]]), 10L)
   ans2 <- make_stored_draws(mod = mod,
                             est = est,
                             prec = prec,
                             map = map,
                             max_jitter = 1e-4)
   expect_identical(ans, ans2)
-  set.seed(mod$seed_components)
+  set.seed(mod[["seed_components"]])
   draws_post <- make_draws_post(est = est, prec = prec, map = map, n_draw = 10)
-  expect_identical(ans$draws_datamod_param,
+  expect_identical(ans[["draws_datamod_param"]],
                    draws_post[17,,drop = FALSE])
 })
 
@@ -2155,8 +2153,8 @@ test_that("'make_stored_draws' works with valid inputs - has covariates, datamod
 test_that("'make_stored_point' works with valid inputs - no covariates, datamod", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2168,17 +2166,17 @@ test_that("'make_stored_point' works with valid inputs - no covariates, datamod"
               log_disp = runif(1))
   ans <- make_stored_point(mod = mod,
                            est = est)
-  expect_identical(ans$point_effectfree, est$effectfree)
-  expect_identical(ans$point_hyper, exp(est$hyper))
-  expect_identical(ans$point_hyperrandfree, double())
-  expect_identical(ans$point_disp, exp(est$log_disp))
+  expect_identical(ans[["point_effectfree"]], est[["effectfree"]])
+  expect_identical(ans[["point_hyper"]], exp(est[["hyper"]]))
+  expect_identical(ans[["point_hyperrandfree"]], double())
+  expect_identical(ans[["point_disp"]], exp(est[["log_disp"]]))
 })
 
 test_that("'make_stored_point' works with valid inputs - with covariates", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"), reg = letters[1:5])
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2192,18 +2190,18 @@ test_that("'make_stored_point' works with valid inputs - with covariates", {
               coef_covariates = rnorm(4))
   ans <- make_stored_point(mod = mod,
                            est = est)
-  expect_identical(ans$point_effectfree, est$effectfree)
-  expect_identical(ans$point_hyper, exp(est$hyper))
-  expect_identical(ans$point_hyperrandfree, double())
-  expect_identical(ans$point_disp, exp(est$log_disp))
-  expect_identical(ans$point_coef_covariates, est$coef_covariates)
+  expect_identical(ans[["point_effectfree"]], est[["effectfree"]])
+  expect_identical(ans[["point_hyper"]], exp(est[["hyper"]]))
+  expect_identical(ans[["point_hyperrandfree"]], double())
+  expect_identical(ans[["point_disp"]], exp(est[["log_disp"]]))
+  expect_identical(ans[["point_coef_covariates"]], est[["coef_covariates"]])
 })
 
 test_that("'make_stored_point' works with valid inputs - with datamod", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"), reg = letters[1:5])
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2217,11 +2215,11 @@ test_that("'make_stored_point' works with valid inputs - with datamod", {
               datamod_param = rnorm(1))
   ans <- make_stored_point(mod = mod,
                            est = est)
-  expect_identical(ans$point_effectfree, est$effectfree)
-  expect_identical(ans$point_hyper, exp(est$hyper))
-  expect_identical(ans$point_hyperrandfree, double())
-  expect_identical(ans$point_disp, exp(est$log_disp))
-  expect_identical(ans$point_datamod_param, est$datamod_param)
+  expect_identical(ans[["point_effectfree"]], est[["effectfree"]])
+  expect_identical(ans[["point_hyper"]], exp(est[["hyper"]]))
+  expect_identical(ans[["point_hyperrandfree"]], double())
+  expect_identical(ans[["point_disp"]], exp(est[["log_disp"]]))
+  expect_identical(ans[["point_datamod_param"]], est[["datamod_param"]])
 })
 
 
@@ -2230,8 +2228,8 @@ test_that("'make_stored_point' works with valid inputs - with datamod", {
 test_that("'make_is_fixed' works when nothing fixed", {
     set.seed(0)
     data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-    data$popn <- rpois(n = nrow(data), lambda = 100)
-    data$deaths <- rpois(n = nrow(data), lambda = 10)
+    data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+    data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
     formula <- deaths ~ age * sex + time
     mod <- mod_pois(formula = formula,
                     data = data,
@@ -2250,8 +2248,8 @@ test_that("'make_is_fixed' works when nothing fixed", {
 test_that("'make_is_fixed' works when Known prior", {
     set.seed(0)
     data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-    data$popn <- rpois(n = nrow(data), lambda = 100)
-    data$deaths <- rpois(n = nrow(data), lambda = 10)
+    data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+    data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
     formula <- deaths ~ age * sex + time
     mod <- mod_pois(formula = formula,
                     data = data,
@@ -2267,8 +2265,8 @@ test_that("'make_is_fixed' works when Known prior", {
     ans_expected <- rep(c(FALSE, TRUE, FALSE),
                         times = c(11,
                                   2,
-                                  20 + 6 + length(est$hyper) +
-                                    + length(est$log_disp)))
+                                  20 + 6 + length(est[["hyper"]]) +
+                                    + length(est[["log_disp"]])))
     expect_identical(unname(ans_obtained), ans_expected)
 })
 
@@ -2278,8 +2276,8 @@ test_that("'make_is_fixed' works when Known prior", {
 test_that("'make_level_components' works - no hyperrand", {
     set.seed(0)
     data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-    data$popn <- rpois(n = nrow(data), lambda = 100)
-    data$deaths <- rpois(n = nrow(data), lambda = 10)
+    data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+    data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
     formula <- deaths ~ age + sex + time
     mod <- mod_pois(formula = formula,
                     data = data,
@@ -2294,8 +2292,8 @@ test_that("'make_level_components' works - no hyperrand", {
 test_that("'make_level_components' works - has hyperrand, has datamod", {
     set.seed(0)
     data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-    data$popn <- rpois(n = nrow(data), lambda = 100)
-    data$deaths <- rpois(n = nrow(data), lambda = 10)
+    data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+    data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
     formula <- deaths ~ age + sex * time
     mod <- mod_pois(formula = formula,
                     data = data,
@@ -2319,8 +2317,8 @@ test_that("'make_level_components' works - has hyperrand, has datamod", {
 test_that("'make_levels_hyper' works", {
     set.seed(0)
     data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-    data$popn <- rpois(n = nrow(data), lambda = 100)
-    data$deaths <- rpois(n = nrow(data), lambda = 10)
+    data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+    data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
     formula <- deaths ~ age * sex + time
     mod <- mod_pois(formula = formula,
                     data = data,
@@ -2338,8 +2336,8 @@ test_that("'make_levels_hyper' works", {
 test_that("'make_levels_hyperrand' works", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex:time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2384,8 +2382,8 @@ test_that("'chunk_size_linpred' bounds the temporary and respects n_draw", {
 test_that("'make_linpred_from_components' works with valid inputs - no covariates, rows is NULL", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2394,17 +2392,17 @@ test_that("'make_linpred_from_components' works with valid inputs - no covariate
   comp <- components(mod, quiet = TRUE)
   ans <- make_linpred_from_components(mod = mod,
                                       components = comp,
-                                      data = mod$data,
-                                      dimnames_terms = mod$dimnames_terms,
+                                      data = mod[["data"]],
+                                      dimnames_terms = mod[["dimnames_terms"]],
                                       rows = NULL)
-  expect_identical(length(ans), length(mod$outcome))
+  expect_identical(length(ans), length(mod[["outcome"]]))
 })
 
 test_that("'make_linpred_from_components' works with valid inputs - no covariates, rows non-NULL", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2413,13 +2411,13 @@ test_that("'make_linpred_from_components' works with valid inputs - no covariate
   comp <- components(mod, quiet = TRUE)
   ans_obtained <- make_linpred_from_components(mod = mod,
                                       components = comp,
-                                      data = mod$data,
-                                      dimnames_terms = mod$dimnames_terms,
+                                      data = mod[["data"]],
+                                      dimnames_terms = mod[["dimnames_terms"]],
                                       rows = 3:5)
   ans_expected <- make_linpred_from_components(mod = mod,
                                       components = comp,
-                                      data = mod$data,
-                                      dimnames_terms = mod$dimnames_terms,
+                                      data = mod[["data"]],
+                                      dimnames_terms = mod[["dimnames_terms"]],
                                       rows = NULL)[3:5]
   expect_identical(ans_obtained, ans_expected)  
 })
@@ -2427,9 +2425,9 @@ test_that("'make_linpred_from_components' works with valid inputs - no covariate
 test_that("'make_linpred_from_components' works with valid inputs - with covariates, rows is NULL", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- rnorm(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- rnorm(n = nrow(data))
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2439,22 +2437,22 @@ test_that("'make_linpred_from_components' works with valid inputs - with covaria
   comp <- components(mod, quiet = TRUE)
   ans_obtained <- make_linpred_from_components(mod = mod,
                                                components = comp,
-                                               data = mod$data,
-                                               dimnames_terms = mod$dimnames_terms,
+                                               data = mod[["data"]],
+                                               dimnames_terms = mod[["dimnames_terms"]],
                                                rows = NULL)
-  ans_expected <- comp$.fitted[comp$term == "(Intercept)"] +
-    rep(comp$.fitted[comp$term == "age" & comp$component == "effect"], times = 12) +
-    rep(comp$.fitted[comp$term == "sex" & comp$component == "effect"], each = 60) +
-    comp$.fitted[comp$term == "covariates" & comp$component == "coef"] * as.numeric(scale(data$income))
+  ans_expected <- comp[[".fitted"]][comp[["term"]] == "(Intercept)"] +
+    rep(comp[[".fitted"]][comp[["term"]] == "age" & comp[["component"]] == "effect"], times = 12) +
+    rep(comp[[".fitted"]][comp[["term"]] == "sex" & comp[["component"]] == "effect"], each = 60) +
+    comp[[".fitted"]][comp[["term"]] == "covariates" & comp[["component"]] == "coef"] * as.numeric(scale(data[["income"]]))
   expect_equal(ans_obtained, ans_expected)
 })
 
 test_that("'make_linpred_from_components' works with valid inputs - with covariates, rows is non-NULL", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- rnorm(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- rnorm(n = nrow(data))
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2464,15 +2462,85 @@ test_that("'make_linpred_from_components' works with valid inputs - with covaria
   comp <- components(mod, quiet = TRUE)
   ans_obtained <- make_linpred_from_components(mod = mod,
                                                components = comp,
-                                               data = mod$data,
-                                               dimnames_terms = mod$dimnames_terms,
+                                               data = mod[["data"]],
+                                               dimnames_terms = mod[["dimnames_terms"]],
                                                rows = 10:20)
   ans_expected <- make_linpred_from_components(mod = mod,
                                                components = comp,
-                                               data = mod$data,
-                                               dimnames_terms = mod$dimnames_terms,
+                                               data = mod[["data"]],
+                                               dimnames_terms = mod[["dimnames_terms"]],
                                                rows = NULL)[10:20]
   expect_equal(ans_obtained, ans_expected)
+})
+
+test_that("'make_linpred_from_components' uses estimation standardization for future covariate rows", {
+  set.seed(0)
+  data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- rnorm(n = nrow(data))
+  formula <- deaths ~ age + sex
+  mod <- mod_pois(formula = formula,
+                  data = data,
+                  exposure = popn)
+  mod <- set_covariates(mod, ~ income)
+  mod <- set_n_draw(mod, n_draw = 10L)
+  comp <- components(mod, quiet = TRUE)
+  linpred_est <- make_linpred_from_components(mod = mod,
+                                              components = comp,
+                                              data = data,
+                                              dimnames_terms = mod[["dimnames_terms"]],
+                                              rows = NULL)
+  data_future <- data[c(1L, 5L), ]
+  linpred_future <- make_linpred_from_components(mod = mod,
+                                                 components = comp,
+                                                 data = data_future,
+                                                 dimnames_terms = mod[["dimnames_terms"]],
+                                                 rows = NULL)
+  expect_equal(linpred_future, linpred_est[c(1L, 5L)])
+  data_constant <- data_future
+  data_constant[["income"]] <- data[["income"]][[1L]]
+  linpred_constant <- make_linpred_from_components(mod = mod,
+                                                   components = comp,
+                                                   data = data_constant,
+                                                   dimnames_terms = mod[["dimnames_terms"]],
+                                                   rows = NULL)
+  income_scaled <- scale(data[["income"]])
+  center <- attr(income_scaled, "scaled:center")
+  sc <- attr(income_scaled, "scaled:scale")
+  z_est <- as.numeric((data[["income"]][c(1L, 5L)] - center) / sc)
+  z_constant <- as.numeric((data_constant[["income"]] - center) / sc)
+  coef <- comp[[".fitted"]][comp[["term"]] == "covariates" & comp[["component"]] == "coef"]
+  effects <- linpred_future - coef * z_est
+  expect_equal(linpred_constant, effects + coef * z_constant)
+})
+
+test_that("'make_linpred_from_components' standardizes using cells in the likelihood", {
+  data <- data.frame(age = c(0, 1, 1),
+                     sex = c("F", "F", "M"),
+                     time = c(2000, 2000, 2001),
+                     popn = c(10, 10, 10),
+                     deaths = c(NA, 1, 2),
+                     income = c(100, 0, 10))
+  mod <- mod_pois(deaths ~ age + sex + time,
+                  data = data,
+                  exposure = popn)
+  mod <- set_covariates(mod, ~ income)
+  mod <- set_n_draw(mod, n_draw = 5L)
+  comp <- components(mod, quiet = TRUE)
+  data_future <- data[c(2L, 2L), ]
+  data_future[["income"]] <- c(0, 10)
+  linpred <- make_linpred_from_components(mod = mod,
+                                          components = comp,
+                                          data = data_future,
+                                          dimnames_terms = mod[["dimnames_terms"]],
+                                          rows = NULL)
+  coef <- comp[[".fitted"]][comp[["term"]] == "covariates" & comp[["component"]] == "coef"]
+  z_diff <- (linpred[2L] - linpred[1L]) / coef
+  sc <- stats::sd(c(0, 10))
+  n_draw <- rvec::n_draw(linpred)
+  expected <- rvec::rvec_dbl(matrix(10 / sc, nrow = 1L, ncol = n_draw))
+  expect_equal(z_diff, expected)
 })
 
 
@@ -2481,8 +2549,8 @@ test_that("'make_linpred_from_components' works with valid inputs - with covaria
 test_that("'make_linpred_from_stored_draws' works with valid inputs - point is FALSE", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2495,8 +2563,8 @@ test_that("'make_linpred_from_stored_draws' works with valid inputs - point is F
   comp <- components(mod, quiet = TRUE)
   ans_expected <- make_linpred_from_components(mod = mod,
                                                components = comp,
-                                               data = mod$data,
-                                               dimnames_terms = mod$dimnames_terms,
+                                               data = mod[["data"]],
+                                               dimnames_terms = mod[["dimnames_terms"]],
                                                rows = NULL)
   expect_equal(unname(as.matrix(ans_obtained)),
                unname(as.matrix(ans_expected)))
@@ -2505,8 +2573,8 @@ test_that("'make_linpred_from_stored_draws' works with valid inputs - point is F
 test_that("'make_linpred_from_stored_draws' works with valid inputs - point is TRUE", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2516,24 +2584,24 @@ test_that("'make_linpred_from_stored_draws' works with valid inputs - point is T
   ans_obtained <- make_linpred_from_stored_draws(mod,
                                                  point = TRUE,
                                                  rows = NULL)
-  data <- mod$data
-  dimnames_terms <- mod$dimnames_terms
+  data <- mod[["data"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
   nms_terms <- names(dimnames_terms)
   matrices_effect_outcome <- make_matrices_effect_outcome(data = data,
                                                           dimnames_terms = dimnames_terms)
   m1 <- Reduce(Matrix::cbind2, matrices_effect_outcome)
   matrices <- make_matrices_effectfree_effect(mod)
   m2 <- Matrix::.bdiag(matrices)
-  ans_expected <- as.double(m1 %*% m2 %*% mod$point_effectfree)
+  ans_expected <- as.double(m1 %*% m2 %*% mod[["point_effectfree"]])
   expect_equal(ans_obtained, ans_expected)
 })
 
 test_that("'make_linpred_from_stored_draws' works with valid inputs - has covariates", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- rnorm(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- rnorm(n = nrow(data))
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2544,8 +2612,8 @@ test_that("'make_linpred_from_stored_draws' works with valid inputs - has covari
   ans_obtained <- make_linpred_from_stored_draws(mod,
                                                  point = TRUE,
                                                  rows = NULL)
-  data <- mod$data
-  dimnames_terms <- mod$dimnames_terms
+  data <- mod[["data"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
   nms_terms <- names(dimnames_terms)
   matrices_effect_outcome <- make_matrices_effect_outcome(data = data,
                                                           dimnames_terms = dimnames_terms)
@@ -2553,17 +2621,17 @@ test_that("'make_linpred_from_stored_draws' works with valid inputs - has covari
   matrices <- make_matrices_effectfree_effect(mod)
   m2 <- Matrix::.bdiag(matrices)
   mc <- make_matrix_covariates(~income, data, rows = NULL)
-  ans_expected <- as.double(m1 %*% m2 %*% mod$point_effectfree) +
-    as.double(mod$point_coef_covariates * mc)
+  ans_expected <- as.double(m1 %*% m2 %*% mod[["point_effectfree"]]) +
+    as.double(mod[["point_coef_covariates"]] * mc)
   expect_equal(ans_obtained, ans_expected)
 })
 
 test_that("'make_linpred_from_stored_draws' works with valid inputs - has covariates and rows", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- rnorm(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- rnorm(n = nrow(data))
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2574,8 +2642,8 @@ test_that("'make_linpred_from_stored_draws' works with valid inputs - has covari
   ans_obtained <- make_linpred_from_stored_draws(mod,
                                                  point = TRUE,
                                                  rows = 11:120)
-  data <- mod$data
-  dimnames_terms <- mod$dimnames_terms
+  data <- mod[["data"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
   nms_terms <- names(dimnames_terms)
   matrices_effect_outcome <- make_matrices_effect_outcome(data = data[11:120,],
                                                           dimnames_terms = dimnames_terms)
@@ -2583,8 +2651,8 @@ test_that("'make_linpred_from_stored_draws' works with valid inputs - has covari
   matrices <- make_matrices_effectfree_effect(mod)
   m2 <- Matrix::.bdiag(matrices)
   mc <- make_matrix_covariates(~income, data, rows = NULL)[11:120,]
-  ans_expected <- as.double(m1 %*% m2 %*% mod$point_effectfree) +
-    as.double(mod$point_coef_covariates * mc)
+  ans_expected <- as.double(m1 %*% m2 %*% mod[["point_effectfree"]]) +
+    as.double(mod[["point_coef_covariates"]] * mc)
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -2594,9 +2662,9 @@ test_that("'make_linpred_from_stored_draws' works with valid inputs - has covari
 test_that("'make_linpred_from_stored_draws_covariates' works with valid inputs - point is FALSE", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- rnorm(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- rnorm(n = nrow(data))
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2607,16 +2675,16 @@ test_that("'make_linpred_from_stored_draws_covariates' works with valid inputs -
   ans_obtained <- make_linpred_from_stored_draws_covariates(mod,
                                                             point = FALSE,
                                                             rows = NULL)
-  ans_expected <- rvec::rvec(scale(data$income) %*% mod$draws_coef_covariates)
+  ans_expected <- rvec::rvec(scale(data[["income"]]) %*% mod[["draws_coef_covariates"]])
   expect_equal(ans_obtained, ans_expected)
 })
 
 test_that("'make_linpred_from_stored_draws_covariates' works with valid inputs - point is TRUE", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- rnorm(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- rnorm(n = nrow(data))
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2627,16 +2695,16 @@ test_that("'make_linpred_from_stored_draws_covariates' works with valid inputs -
   ans_obtained <- make_linpred_from_stored_draws_covariates(mod,
                                                             point = TRUE,
                                                             rows = NULL)
-  ans_expected <- scale(data$income) %*% mod$point_coef_covariates
+  ans_expected <- scale(data[["income"]]) %*% mod[["point_coef_covariates"]]
   expect_equal(as.numeric(ans_obtained), as.numeric(ans_expected))
 })
 
 test_that("'make_linpred_from_stored_draws_covariates' works with valid inputs - rows non-null", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- rnorm(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- rnorm(n = nrow(data))
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2647,8 +2715,52 @@ test_that("'make_linpred_from_stored_draws_covariates' works with valid inputs -
   ans_obtained <- make_linpred_from_stored_draws_covariates(mod,
                                                             point = TRUE,
                                                             rows = 1:80)
-  ans_expected <- (scale(data$income) %*% mod$point_coef_covariates)[1:80]
+  ans_expected <- (scale(data[["income"]]) %*% mod[["point_coef_covariates"]])[1:80]
   expect_equal(ans_obtained, ans_expected)
+})
+
+test_that("'make_linpred_from_stored_draws_covariates' standardizes using cells in the likelihood", {
+  data <- data.frame(age = c(0, 1, 1),
+                     sex = c("F", "F", "M"),
+                     time = c(2000, 2000, 2001),
+                     popn = c(10, 10, 10),
+                     deaths = c(NA, 1, 2),
+                     income = c(100, 0, 10))
+  mod <- mod_pois(deaths ~ age + sex + time,
+                  data = data,
+                  exposure = popn)
+  mod <- set_covariates(mod, ~ income)
+  mod[["point_coef_covariates"]] <- c(income = 2)
+  ans <- make_linpred_from_stored_draws_covariates(mod,
+                                                   point = TRUE,
+                                                   rows = NULL)
+  kept <- data[["income"]][-1L]
+  center <- mean(kept)
+  sc <- stats::sd(kept)
+  expected <- 2 * (data[["income"]] - center) / sc
+  expect_equal(ans, expected)
+})
+
+test_that("'make_linpred_from_stored_draws_covariates' standardizes using aggregated cells", {
+  data <- data.frame(age = c(0, 0, 1, 1),
+                     sex = c("F", "F", "M", "M"),
+                     time = c(2000, 2000, 2001, 2001),
+                     popn = c(10, 20, 10, 20),
+                     deaths = c(1, 1, 1, 1),
+                     income = c(0, 0, 10, 10))
+  mod <- mod_pois(deaths ~ age + sex + time,
+                  data = data,
+                  exposure = popn)
+  mod <- set_disp(mod, mean = 0)
+  mod <- set_covariates(mod, ~ income)
+  mod[["point_coef_covariates"]] <- c(income = 2)
+  ans <- make_linpred_from_stored_draws_covariates(mod,
+                                                   point = TRUE,
+                                                   rows = NULL)
+  center <- mean(c(0, 10))
+  sc <- stats::sd(c(0, 10))
+  expected <- 2 * (data[["income"]] - center) / sc
+  expect_equal(ans, expected)
 })
 
 
@@ -2657,8 +2769,8 @@ test_that("'make_linpred_from_stored_draws_covariates' works with valid inputs -
 test_that("'make_linpred_from_stored_draws_effects' works with valid inputs - point is FALSE", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2671,8 +2783,8 @@ test_that("'make_linpred_from_stored_draws_effects' works with valid inputs - po
   comp <- components(mod, quiet = TRUE)
   ans_expected <- make_linpred_from_components(mod = mod,
                                                components = comp,
-                                               data = mod$data,
-                                               dimnames_terms = mod$dimnames_terms,
+                                               data = mod[["data"]],
+                                               dimnames_terms = mod[["dimnames_terms"]],
                                                rows = NULL)
   expect_equal(unname(as.matrix(ans_obtained)),
                unname(as.matrix(ans_expected)))
@@ -2681,8 +2793,8 @@ test_that("'make_linpred_from_stored_draws_effects' works with valid inputs - po
 test_that("'make_linpred_from_stored_draws_effects' works with valid inputs - point is TRUE", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2692,23 +2804,23 @@ test_that("'make_linpred_from_stored_draws_effects' works with valid inputs - po
   ans_obtained <- make_linpred_from_stored_draws_effects(mod,
                                                          point = TRUE,
                                                          rows = NULL)
-  data <- mod$data
-  dimnames_terms <- mod$dimnames_terms
+  data <- mod[["data"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
   nms_terms <- names(dimnames_terms)
   matrices_effect_outcome <- make_matrices_effect_outcome(data = data,
                                                           dimnames_terms = dimnames_terms)
   m1 <- Reduce(Matrix::cbind2, matrices_effect_outcome)
   matrices <- make_matrices_effectfree_effect(mod)
   m2 <- Matrix::.bdiag(matrices)
-  ans_expected <- as.double(m1 %*% m2 %*% mod$point_effectfree)
+  ans_expected <- as.double(m1 %*% m2 %*% mod[["point_effectfree"]])
   expect_equal(as.numeric(ans_obtained), as.numeric(ans_expected))
 })
 
 test_that("'make_linpred_from_stored_draws_effects' works with valid inputs - point is TRUE - rows supplied", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2718,15 +2830,15 @@ test_that("'make_linpred_from_stored_draws_effects' works with valid inputs - po
   ans_obtained <- make_linpred_from_stored_draws_effects(mod,
                                                          point = TRUE,
                                                          rows = 1:90)
-  data <- mod$data
-  dimnames_terms <- mod$dimnames_terms
+  data <- mod[["data"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
   nms_terms <- names(dimnames_terms)
   matrices_effect_outcome <- make_matrices_effect_outcome(data = data[1:90,],
                                                           dimnames_terms = dimnames_terms)
   m1 <- Reduce(Matrix::cbind2, matrices_effect_outcome)
   matrices <- make_matrices_effectfree_effect(mod)
   m2 <- Matrix::.bdiag(matrices)
-  ans_expected <- as.double(m1 %*% m2 %*% mod$point_effectfree)
+  ans_expected <- as.double(m1 %*% m2 %*% mod[["point_effectfree"]])
   expect_equal(as.numeric(ans_obtained), as.numeric(ans_expected))
 })
 
@@ -2737,8 +2849,8 @@ test_that("'make_point_est_effects' works with valid inputs", {
   set.seed(0)
   data <- expand.grid(age = 0:9,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2747,11 +2859,11 @@ test_that("'make_point_est_effects' works with valid inputs", {
     set_prior(age:sex ~ RW(sd = 0))
   mod <- fit(mod)
   ans_obtained <- make_point_est_effects(mod)
-  int <- unname(mod$point_effectfree[1])
-  age <- c(0, unname(mod$point_effectfree[2:10]))
-  sex <- unname(mod$point_effectfree[11:12])
-  agesex <- c(0, unname(mod$point_effectfree[13:21]),
-              0, unname(mod$point_effectfree[22:30]))
+  int <- unname(mod[["point_effectfree"]][1])
+  age <- c(0, unname(mod[["point_effectfree"]][2:10]))
+  sex <- unname(mod[["point_effectfree"]][11:12])
+  agesex <- c(0, unname(mod[["point_effectfree"]][13:21]),
+              0, unname(mod[["point_effectfree"]][22:30]))
   ans_expected <- list("(Intercept)" = int,
                        age = age,
                        sex = sex,
@@ -2763,14 +2875,14 @@ test_that("'make_point_est_effects' throws correct error when not fitted", {
   set.seed(0)
   data <- expand.grid(age = 0:9,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex
   mod <- mod_pois(formula = formula,
                   data = data,
                   exposure = popn)
   expect_error(make_point_est_effects(mod),
-               "Internal error: Model not fitted.")
+               "Model not fitted.")
 })
 
 
@@ -2781,8 +2893,8 @@ test_that("'make_spline' works", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2001,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2791,7 +2903,7 @@ test_that("'make_spline' works", {
   mod <- set_prior(mod, age:sex ~ Sp(n = 5))
   mod <- set_n_draw(mod, n = 5)
   mod <- fit(mod)
-  effectfree <- mod$draws_effectfree
+  effectfree <- mod[["draws_effectfree"]]
   ans_obtained <- make_spline(mod = mod, effectfree = effectfree)
   ans_expected <- effectfree[19:28,]
   expect_equal(ans_obtained, ans_expected)
@@ -2805,8 +2917,8 @@ test_that("'make_svd' works - SVD_RW, random", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2002,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + age * time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2815,7 +2927,7 @@ test_that("'make_svd' works - SVD_RW, random", {
   mod <- set_prior(mod, age:time ~ SVD_RW(HMD, n_comp = 5))
   mod <- set_n_draw(mod, n = 5)
   mod <- fit(mod)
-  effectfree <- mod$draws_effectfree
+  effectfree <- mod[["draws_effectfree"]]
   ans_obtained <- make_svd(mod = mod, effectfree = effectfree)
   ans_expected <- effectfree[21:45,]
   expect_equal(ans_obtained, ans_expected)
@@ -2826,8 +2938,8 @@ test_that("'make_svd' works - SVD_RW, zero", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2002,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + age * time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2836,7 +2948,7 @@ test_that("'make_svd' works - SVD_RW, zero", {
   mod <- set_prior(mod, age:time ~ SVD_RW(HMD, n_comp = 5, sd = 0))
   mod <- set_n_draw(mod, n = 5)
   mod <- fit(mod)
-  effectfree <- mod$draws_effectfree
+  effectfree <- mod[["draws_effectfree"]]
   ans_obtained <- make_svd(mod = mod, effectfree = effectfree)
   ans_expected <- rbind(effectfree[21:30,],
                         matrix(0, nrow = 5, ncol = 5),
@@ -2849,8 +2961,8 @@ test_that("'make_svd' works - SVD_AR", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2002,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 20)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 20)
   formula <- deaths ~ age * time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2858,7 +2970,7 @@ test_that("'make_svd' works - SVD_AR", {
   mod <- set_prior(mod, age:time ~ SVD_AR1(HMD, n_comp = 1))
   mod <- set_n_draw(mod, n = 5)
   mod <- fit(mod)
-  effectfree <- mod$draws_effectfree
+  effectfree <- mod[["draws_effectfree"]]
   ans_obtained <- make_svd(mod = mod, effectfree = effectfree)
   ans_expected <- effectfree[19:21,]
   expect_equal(ans_obtained, ans_expected)
@@ -2870,8 +2982,8 @@ test_that("'make_svd' works - SVD_AR", {
 test_that("'make_term_components' works - no disp", {
     set.seed(0)
     data <- expand.grid(age = 0:4, time = 2000:2001, sex = c("F", "M"))
-    data$popn <- rpois(n = nrow(data), lambda = 100)
-    data$deaths <- rpois(n = nrow(data), lambda = 10)
+    data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+    data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
     formula <- deaths ~ age + sex + time
     mod <- mod_pois(formula = formula,
                     data = data,
@@ -2888,8 +3000,8 @@ test_that("'make_term_components' works - no disp", {
 test_that("'make_term_components' works - has hyperrand", {
     set.seed(0)
     data <- expand.grid(age = 0:4, time = 2000:2001, sex = c("F", "M"))
-    data$popn <- rpois(n = nrow(data), lambda = 100)
-    data$deaths <- rpois(n = nrow(data), lambda = 10)
+    data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+    data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
     formula <- deaths ~ age + sex * time
     mod <- mod_pois(formula = formula,
                     data = data,
@@ -2907,8 +3019,8 @@ test_that("'make_term_components' works - has svd", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2001,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2926,8 +3038,8 @@ test_that("'make_term_components' works - has covariates", {
                       time = 2000:2001,
                       sex = c("F", "M"),
                       reg = c("a", "b"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2946,8 +3058,8 @@ test_that("'make_term_components' works - has data model", {
                       time = 2000:2001,
                       sex = c("F", "M"),
                       reg = c("a", "b"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -2970,9 +3082,9 @@ test_that("'make_term_covariates' works with non-covariate", {
   data <- expand.grid(age = 0:9,
                       region = c("a", "b"),
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$distance <- runif(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["distance"]] <- runif(n = nrow(data))
   mod <- mod_pois(formula = deaths ~ age * sex ,
                   data = data,
                   exposure = popn) 
@@ -2984,10 +3096,10 @@ test_that("'make_term_covariates' works with covariates", {
   data <- expand.grid(age = 0:9,
                       region = c("a", "b"),
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- runif(n = nrow(data))
-  data$distance <- runif(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- runif(n = nrow(data))
+  data[["distance"]] <- runif(n = nrow(data))
   mod <- mod_pois(formula = deaths ~ age * sex ,
                   data = data,
                   exposure = popn) |>
@@ -3000,8 +3112,8 @@ test_that("'make_term_covariates' works with covariates", {
 test_that("'make_term_datamod' works - has param", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex:time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -3015,8 +3127,8 @@ test_that("'make_term_datamod' works - has param", {
 test_that("'make_term_datamod' works - no param", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex:time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -3037,8 +3149,8 @@ test_that("'make_term_spline' works - no spline", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2005,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -3054,8 +3166,8 @@ test_that("'make_term_spline' works - has spline", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2005,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -3075,8 +3187,8 @@ test_that("'make_term_svd' works - no svd", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2005,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -3092,8 +3204,8 @@ test_that("'make_term_svd' works - has svd", {
   data <- expand.grid(age = poputils::age_labels(type = "lt", max = 60),
                       time = 2000:2005,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age * sex + age * time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -3113,8 +3225,8 @@ test_that("'make_term_svd' works - has svd", {
 test_that("'make_terms_hyperrand' works", {
   set.seed(0)
   data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
   formula <- deaths ~ age + sex:time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -3138,25 +3250,6 @@ test_that("'make_unconstr_dimnames_by' works", {
 })
 
 
-## 'make_transforms_hyper' ----------------------------------------------------
-
-test_that("'make_transforms_hyper' works", {
-    set.seed(0)
-    data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
-    data$popn <- rpois(n = nrow(data), lambda = 100)
-    data$deaths <- rpois(n = nrow(data), lambda = 10)
-    formula <- deaths ~ age + sex + time
-    mod <- mod_pois(formula = formula,
-                    data = data,
-                    exposure = popn)
-    mod <- fit(mod)
-    ans_obtained <- make_transforms_hyper(mod)
-    ans_expected <- list(exp, exp)
-    expect_identical(unname(ans_obtained), ans_expected,
-                     ignore_function_env = TRUE)
-})
-
-
 ## 'rescale_components' -------------------------------------------------------
 
 test_that("'rescale_components' works", {
@@ -3165,8 +3258,8 @@ test_that("'rescale_components' works", {
                       time = 2000:2011,
                       sex = c("F", "M"),
                       region = c("a", "b"))
-  data$wt <- rpois(n = nrow(data), lambda = 10)
-  data$income <- rnorm(n = nrow(data), mean = data$age + data$time/100, sd = 5 / sqrt(data$wt))
+  data[["wt"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- rnorm(n = nrow(data), mean = data[["age"]] + data[["time"]]/100, sd = 5 / sqrt(data[["wt"]]))
   formula <- income ~ age * sex + region * time
   mod <- mod_norm(formula = formula,
                   data = data,
@@ -3179,11 +3272,12 @@ test_that("'rescale_components' works", {
   ans_obtained <- rescale_components(components = components,
                                      mod = mod)
   ans_expected <- components
-  ans_expected$.fitted[[1]] <- ans_expected$.fitted[[1]] * sd(data$income) + mean(data$income)
-  ans_expected$.fitted[ans_expected$component == "disp"] <- (ans_expected$.fitted[ans_expected$component == "disp"]
-    * sqrt(mod$offset_mean) * mod$outcome_sd)
-  is_not_hyp_int_disp <- ans_expected$component != "hyper" & ans_expected$level != "(Intercept)" & ans_expected$level != "disp"
-  ans_expected$.fitted[is_not_hyp_int_disp] <- ans_expected$.fitted[is_not_hyp_int_disp] * sd(data$income)
+  scale <- make_norm_scale(mod)
+  ans_expected[[".fitted"]][[1]] <- ans_expected[[".fitted"]][[1]] * scale[["outcome_sd"]] + scale[["outcome_mean"]]
+  ans_expected[[".fitted"]][ans_expected[["component"]] == "disp"] <- (ans_expected[[".fitted"]][ans_expected[["component"]] == "disp"]
+    * sqrt(scale[["offset_mean"]]) * scale[["outcome_sd"]])
+  is_not_hyp_int_disp <- ans_expected[["component"]] != "hyper" & ans_expected[["level"]] != "(Intercept)" & ans_expected[["level"]] != "disp"
+  ans_expected[[".fitted"]][is_not_hyp_int_disp] <- ans_expected[[".fitted"]][is_not_hyp_int_disp] * scale[["outcome_sd"]]
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -3193,8 +3287,8 @@ test_that("'rescale_components' raises correct error if mod not normal", {
                       time = 2000:2011,
                       sex = c("F", "M"),
                       region = c("a", "b"))
-  data$wt <- rpois(n = nrow(data), lambda = 10)
-  data$deaths <- rpois(n = nrow(data), lambda = 5)
+  data[["wt"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 5)
   formula <- deaths ~ age * sex + region * time
   mod <- mod_pois(formula = formula,
                   data = data,
@@ -3202,7 +3296,7 @@ test_that("'rescale_components' raises correct error if mod not normal", {
   components <- components(mod, quiet = TRUE)
   expect_error(rescale_components(components = components,
                                   mod = mod),
-               "Internal error: `mod` has class")
+               "`mod` has class")
 })  
 
 
@@ -3212,9 +3306,9 @@ test_that("'sort_components' works with valid inputs", {
   data <- expand.grid(age = 0:9,
                       time = 1:3,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- rnorm(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- rnorm(n = nrow(data))
   mod <- mod_pois(formula = deaths ~ time + sex,
                   data = data,
                   exposure = popn) |>
@@ -3245,9 +3339,9 @@ test_that("'sort_components' raises correct effor with invalid component", {
   data <- expand.grid(age = 0:9,
                       time = 1:3,
                       sex = c("F", "M"))
-  data$popn <- rpois(n = nrow(data), lambda = 100)
-  data$deaths <- rpois(n = nrow(data), lambda = 10)
-  data$income <- rnorm(n = nrow(data))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  data[["income"]] <- rnorm(n = nrow(data))
   mod <- mod_pois(formula = deaths ~ time + sex,
                   data = data,
                   exposure = popn) |>
@@ -3257,13 +3351,76 @@ test_that("'sort_components' raises correct effor with invalid component", {
                                 "time",         "season", "2000",
                                 "sex",          "wrong",    "sd")
   expect_error(sort_components(components, mod = mod),
-               "Internal error: \"wrong\" not a valid value for `component`.")
+               "\"wrong\" not a valid value for `component`.")
   components <- tibble::tribble(~term,         ~component, ~level,
                                 "(Intercept)", "effect",   "(Intercept)",
                                 "time",         "season", "2000",
                                 "wrong",          "effect",    "sd")
   expect_error(sort_components(components, mod = mod),
-               "Internal error: \"wrong\" not a valid value for `term`.")
+               "\"wrong\" not a valid value for `term`.")
+})
+
+
+## 'transfer_draws_coef' ------------------------------------------------------
+
+test_that("'transfer_draws_coef' shifts intercept draws and replaces coefficient draws", {
+  set.seed(0)
+  data <- expand.grid(age = 0:2, time = 2000:2002, sex = c("F", "M"))
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 5)
+  data[["income"]] <- rnorm(n = nrow(data))
+  mod <- mod_pois(deaths ~ age + sex + time,
+                  data = data,
+                  exposure = NULL) |>
+    set_covariates(~ income) |>
+    set_n_draw(20) |>
+    fit()
+  mod_coef <- make_mod_coef(mod) |>
+    fit()
+  ans <- transfer_draws_coef(mod = mod, mod_coef = mod_coef)
+  is_intercept <- make_terms_effectfree(mod) == "(Intercept)"
+  is_intercept_coef <- make_terms_effectfree(mod_coef) == "(Intercept)"
+  point_new <- mod_coef[["point_effectfree"]][is_intercept_coef]
+  shift <- point_new - mod[["point_effectfree"]][is_intercept]
+  expect_equal(ans[["point_effectfree"]][is_intercept], point_new)
+  expect_equal(ans[["draws_effectfree"]][is_intercept, ],
+               mod[["draws_effectfree"]][is_intercept, ] + shift)
+  expect_identical(ans[["draws_effectfree"]][!is_intercept, ],
+                   mod[["draws_effectfree"]][!is_intercept, ])
+  expect_identical(ans[["draws_coef_covariates"]], mod_coef[["draws_coef_covariates"]])
+  expect_identical(ans[["point_coef_covariates"]], mod_coef[["point_coef_covariates"]])
+})
+
+
+## 'transform_hyper_all' ------------------------------------------------------
+
+test_that("'transform_hyper_all' works with single column (point estimates)", {
+  set.seed(0)
+  data <- expand.grid(age = 0:9, time = 2000:2005, sex = c("F", "M"))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  mod <- mod_pois(deaths ~ age + sex + time,
+                  data = data,
+                  exposure = popn) |>
+    set_prior(time ~ AR(n_coef = 3)) |>
+    set_prior(sex ~ NFix())
+  x <- matrix(c(0.1, -1, 0.5, 2, -0.3), ncol = 1)
+  ans_obtained <- transform_hyper_all(mod = mod, x = x)
+  r <- 2 * plogis(x[2:4, 1]) - 1
+  ans_expected <- matrix(c(exp(0.1), pacf_to_ar(matrix(r)), exp(-0.3)), ncol = 1)
+  expect_equal(ans_obtained, ans_expected)
+})
+
+test_that("'transform_hyper_all' works when no priors have hyper-parameters", {
+  set.seed(0)
+  data <- expand.grid(age = 0:9, sex = c("F", "M"))
+  data[["popn"]] <- rpois(n = nrow(data), lambda = 100)
+  data[["deaths"]] <- rpois(n = nrow(data), lambda = 10)
+  mod <- mod_pois(deaths ~ age + sex,
+                  data = data,
+                  exposure = popn) |>
+    set_prior(age ~ NFix())
+  x <- matrix(double(), nrow = 0, ncol = 3)
+  expect_identical(transform_hyper_all(mod = mod, x = x), x)
 })
 
 
@@ -3288,6 +3445,26 @@ test_that("'transform_hyper_ar' works with 'bage_prior_svd_ar - AR'", {
   expect_equal(l[[1]](0.35), shifted_invlogit(0.35))
   expect_equal(l[[2]](0.35), shifted_invlogit(0.35))
   expect_equal(l[[3]](0.35), exp(0.35))
+})
+
+
+## 'transform_hyper_draws_ar' -------------------------------------------------
+
+test_that("'transform_hyper_draws_ar' works with AR(3)", {
+  set.seed(0)
+  x <- matrix(rnorm(4 * 5), nrow = 4)
+  ans_obtained <- transform_hyper_draws_ar(prior = AR(n_coef = 3), x = x)
+  r <- 2 * plogis(x[1:3, ]) - 1
+  ans_expected <- rbind(pacf_to_ar(r), exp(x[4, ]))
+  expect_equal(ans_obtained, ans_expected)
+})
+
+test_that("'transform_hyper_draws_ar' gives stationary coefficients", {
+  set.seed(0)
+  x <- matrix(rnorm(5 * 100, sd = 3), nrow = 5)
+  ans <- transform_hyper_draws_ar(prior = AR(n_coef = 4), x = x)
+  min_root <- apply(ans[1:4, ], 2, function(phi) min(Mod(polyroot(c(1, -phi)))))
+  expect_true(all(min_root > 1))
 })
 
 
@@ -3329,3 +3506,34 @@ test_that("'transform_hyper_ar' works with 'bage_prior_rw2zeroar - AR'", {
   expect_equal(l[[4]](0.35), exp(0.35))
 })
 
+
+
+test_that("'impute_outcome_true' leaves outcome NA, without warnings, where 'expected' is NA", {
+  set.seed(0)
+  outcome <- c(5, NA, NA, 7)
+  offset <- rep(20, 4)
+  expected <- rvec::rgamma_rvec(n = 4, shape = 1, rate = 2, n_draw = 10)
+  expected[3] <- NA
+  disp <- rvec::runif_rvec(n = 1, n_draw = 10)
+  for (nm_distn in c("pois", "norm")) {
+    expect_no_warning(ans <- impute_outcome_true(nm_distn = nm_distn,
+                                                 outcome = outcome,
+                                                 offset = offset,
+                                                 expected = expected,
+                                                 disp = disp))
+    expect_identical(rvec::draws_any(is.na(ans)), c(FALSE, FALSE, TRUE, FALSE))
+  }
+})
+
+
+test_that("'impute_outcome_true' leaves outcome NA, without warnings, for normal rows with weight 0", {
+  set.seed(0)
+  expected <- rvec::rnorm_rvec(n = 3, n_draw = 10)
+  disp <- rvec::runif_rvec(n = 1, n_draw = 10)
+  expect_no_warning(ans <- impute_outcome_true(nm_distn = "norm",
+                                               outcome = c(NA, NA, 1),
+                                               offset = c(1, 0, 1),
+                                               expected = expected,
+                                               disp = disp))
+  expect_identical(rvec::draws_any(is.na(ans)), c(FALSE, TRUE, FALSE))
+})

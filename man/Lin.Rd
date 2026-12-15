@@ -14,7 +14,7 @@ Default is \code{1}. Can be \code{0}.}
 of line. Default is 0.}
 
 \item{sd_slope}{Standard deviation in prior for slope
-of line. Default is 1.}
+of line. Default is 1. Must be positive.}
 
 \item{along}{Name of the variable to be used
 as the 'along' variable. Only used with
@@ -83,7 +83,7 @@ When \eqn{\mathtt{s} = 0}, the model reduces to
 
 or
 
-\deqn{\beta_{u,v} = (v = (V + 1)/2) \eta_u}
+\deqn{\beta_{u,v} = (v - (V + 1)/2) \eta_u}
 \deqn{\eta_u \sim \text{N}(\mathtt{mean\_slope}, \mathtt{sd\_slope}^2)}.
 }
 
@@ -106,7 +106,9 @@ Current options for \code{con} are:
 \item \code{"by"} Only used in interaction terms that include 'along' and
 'by' dimensions. Within each value of the 'along'
 dimension, terms across each 'by' dimension are constrained
-to sum to 0.
+to sum to 0. When the term is the sum of two series, such as a
+random walk and a seasonal effect, or a random walk and an AR
+series, each series sums to zero as well.
 }
 }
 

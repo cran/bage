@@ -174,8 +174,131 @@ test_that("'comp_hyperrand' works with 'bage_prior_svd_lin' - has sex", {
 test_that("'const' works with bage_prior_ar", {
   prior <- AR(n_coef = 3)
   ans_obtained <- const(prior)
-  ans_expected <- prior$const
+  ans_expected <- prior[["const"]]
   expect_identical(ans_obtained, ans_expected)
+})
+
+
+test_that("'const' works with RW priors", {
+  expect_identical(const(RW(s = 0.5, sd = 0.3)),
+                   c(scale = 0.5, df = Inf, sd = 0.3))
+  expect_identical(const(RW(df = 4)),
+                   c(scale = 1, df = 4, sd = 1))
+  expect_identical(const(RW(sd = 0)),
+                   c(scale = 1, df = Inf))
+  expect_identical(const(RW(sd = 0, df = 2)),
+                   c(scale = 1, df = 2))
+  expect_identical(const(SVD_RW(HMD, df = 4)),
+                   c(scale = 1, df = 4, sd = 1))
+  expect_identical(const(SVD_RW(HMD, sd = 0)),
+                   c(scale = 1, df = Inf))
+})
+
+test_that("'const' works with RW2 priors", {
+  expect_identical(const(RW2(s = 0.5, sd = 0.3, sd_slope = 0.2)),
+                   c(scale = 0.5, df = Inf, sd = 0.3, sd_slope = 0.2))
+  expect_identical(const(RW2(df = 4)),
+                   c(scale = 1, df = 4, sd = 1, sd_slope = 1))
+  expect_identical(const(RW2(sd = 0, sd_slope = 0.2)),
+                   c(scale = 1, df = Inf, sd_slope = 0.2))
+  expect_identical(const(SVD_RW2(HMD, df = 4)),
+                   c(scale = 1, df = 4, sd = 1, sd_slope = 1))
+  expect_identical(const(SVD_RW2(HMD, sd = 0)),
+                   c(scale = 1, df = Inf, sd_slope = 1))
+})
+
+test_that("'const' works with RW_Seas and RW2_Seas priors", {
+  expect_identical(const(RW_Seas(n_seas = 4, s_seas = 0, s = 0.5, sd = 0.3, sd_seas = 0.2)),
+                   c(n_seas = 4, sd_seas = 0.2, scale = 0.5, df = Inf, sd = 0.3))
+  expect_identical(const(RW_Seas(n_seas = 4, s_seas = 0.1, df = 4)),
+                   c(n_seas = 4, scale_seas = 0.1, sd_seas = 1, scale = 1, df = 4, sd = 1))
+  expect_identical(const(RW_Seas(n_seas = 4, s_seas = 0, sd = 0, df = 2)),
+                   c(n_seas = 4, sd_seas = 1, scale = 1, df = 2))
+  expect_identical(const(RW_Seas(n_seas = 4, s_seas = 0.1, sd = 0)),
+                   c(n_seas = 4, scale_seas = 0.1, sd_seas = 1, scale = 1, df = Inf))
+  expect_identical(const(RW2_Seas(n_seas = 4, s_seas = 0, sd_slope = 0.2, df = 4)),
+                   c(n_seas = 4, sd_seas = 1, scale = 1, df = 4, sd = 1, sd_slope = 0.2))
+  expect_identical(const(RW2_Seas(n_seas = 4, s_seas = 0.1)),
+                   c(n_seas = 4, scale_seas = 0.1, sd_seas = 1, scale = 1, df = Inf,
+                     sd = 1, sd_slope = 1))
+  expect_identical(const(RW2_Seas(n_seas = 4, s_seas = 0, sd = 0)),
+                   c(n_seas = 4, sd_seas = 1, scale = 1, df = Inf, sd_slope = 1))
+  expect_identical(const(RW2_Seas(n_seas = 4, s_seas = 0.1, sd = 0, df = 3)),
+                   c(n_seas = 4, scale_seas = 0.1, sd_seas = 1, scale = 1, df = 3, sd_slope = 1))
+})
+
+test_that("'const' works with RW2_AR and RW2_AR1 priors", {
+  expect_identical(const(RW2_AR(s_rw = 0.5, sd = 0.3, sd_slope = 0.2, s_ar = 0.4)),
+                   c(scale_rw = 0.5, df = Inf, sd = 0.3, sd_slope = 0.2,
+                     shape1 = 5, shape2 = 5, min = -1, max = 1, scale_ar = 0.4))
+  expect_identical(const(RW2_AR(df = 4)),
+                   c(scale_rw = 1, df = 4, sd = 1, sd_slope = 1,
+                     shape1 = 5, shape2 = 5, min = -1, max = 1, scale_ar = 1))
+  expect_identical(const(RW2_AR1(sd = 0)),
+                   c(scale_rw = 1, df = Inf, sd_slope = 1,
+                     shape1 = 5, shape2 = 5, min = 0.8, max = 0.98, scale_ar = 1))
+  expect_identical(const(RW2_AR1(sd = 0, df = 2)),
+                   c(scale_rw = 1, df = 2, sd_slope = 1,
+                     shape1 = 5, shape2 = 5, min = 0.8, max = 0.98, scale_ar = 1))
+})
+
+test_that("'const' works with RW2_Infant priors", {
+  expect_identical(const(RW2_Infant(s = 0.5, sd_slope = 0.2)),
+                   c(scale = 0.5, df = Inf, sd_slope = 0.2))
+  expect_identical(const(RW2_Infant(df = 4)),
+                   c(scale = 1, df = 4, sd_slope = 1))
+})
+
+test_that("'const' works with DRW and DRW2 priors", {
+  expect_identical(const(DRW(s = 0.5, sd = 0.3, min = 0)),
+                   c(scale = 0.5, df = Inf, sd = 0.3,
+                     shape1 = 5, shape2 = 5, min = 0, max = 0.98))
+  expect_identical(const(DRW(sd = 0, df = 4)),
+                   c(scale = 1, df = 4,
+                     shape1 = 5, shape2 = 5, min = 0.8, max = 0.98))
+  expect_identical(const(DRW2(sd_slope = 0.2, df = 3)),
+                   c(scale = 1, df = 3, sd = 1, sd_slope = 0.2,
+                     shape1 = 5, shape2 = 5, min = 0.8, max = 0.98))
+  expect_identical(const(DRW2(sd = 0, shape1 = 2)),
+                   c(scale = 1, df = Inf, sd_slope = 1,
+                     shape1 = 2, shape2 = 5, min = 0.8, max = 0.98))
+})
+
+test_that("'const' works with SVD_DRW and SVD_DRW2 priors", {
+  expect_identical(const(SVD_DRW(HMD, df = 4)),
+                   c(scale = 1, df = 4, sd = 1,
+                     shape1 = 5, shape2 = 5, min = 0.8, max = 0.98))
+  expect_identical(const(SVD_DRW(HMD, sd = 0)),
+                   c(scale = 1, df = Inf,
+                     shape1 = 5, shape2 = 5, min = 0.8, max = 0.98))
+  expect_identical(const(SVD_DRW2(HMD, sd = 0.5, df = 2)),
+                   c(scale = 1, df = 2, sd = 0.5, sd_slope = 1,
+                     shape1 = 5, shape2 = 5, min = 0.8, max = 0.98))
+  expect_identical(const(SVD_DRW2(HMD, sd = 0, max = 0.99)),
+                   c(scale = 1, df = Inf, sd_slope = 1,
+                     shape1 = 5, shape2 = 5, min = 0.8, max = 0.99))
+})
+
+test_that("'const' works with RW priors created by old versions of bage", {
+  for (prior in list(RW(), RW(sd = 0), SVD_RW(HMD), SVD_RW(HMD, sd = 0),
+                    RW2(), RW2(sd = 0), SVD_RW2(HMD), SVD_RW2(HMD, sd = 0),
+                    RW_Seas(n_seas = 2, s_seas = 0), RW_Seas(n_seas = 2, s_seas = 1),
+                    RW_Seas(n_seas = 2, s_seas = 0, sd = 0),
+                    RW_Seas(n_seas = 2, s_seas = 1, sd = 0),
+                    RW2_Seas(n_seas = 2, s_seas = 0), RW2_Seas(n_seas = 2, s_seas = 1),
+                    RW2_Seas(n_seas = 2, s_seas = 0, sd = 0),
+                    RW2_Seas(n_seas = 2, s_seas = 1, sd = 0),
+                    RW2_AR(), RW2_AR(sd = 0), RW2_AR1(), RW2_AR1(sd = 0),
+                    RW2_Infant(),
+                    DRW(), DRW(sd = 0), DRW2(), DRW2(sd = 0),
+                    SVD_DRW(HMD), SVD_DRW(HMD, sd = 0),
+                    SVD_DRW2(HMD), SVD_DRW2(HMD, sd = 0))) {
+    old <- prior
+    old[["specific"]][["df"]] <- NULL
+    old[["const"]] <- c(scale = 1)
+    expect_false("df" %in% names(old[["specific"]]))
+    expect_identical(const(old), const(prior))
+  }
 })
 
 
@@ -260,6 +383,41 @@ test_that("'draw_vals_effect' works with bage_prior_ar - n_by = 2, con is 'by'",
   expect_equal(as.numeric(apply(a, c(1, 3), mean)), rep(0, 130))
 })
 
+test_that("'draw_vals_effect' with AR con by maps one reduced series", {
+  prior <- AR(n_coef = 2, along = "time", con = "by")
+  n_sim <- 4
+  vals_hyper <- draw_vals_hyper(prior = prior, n_sim = n_sim)
+  dimnames_term <- list(time = 1:6, reg = 1:2)
+  var_time <- "time"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  set.seed(1)
+  ans <- draw_vals_effect(prior = prior,
+                          vals_hyper = vals_hyper,
+                          vals_hyperrand = list(),
+                          vals_spline = NULL,
+                          vals_svd = NULL,
+                          dimnames_term = dimnames_term,
+                          var_time = var_time,
+                          var_age = var_age,
+                          var_sexgender = var_sexgender,
+                          n_sim = n_sim)
+  coef <- vals_hyper[["coef"]]
+  sd <- vals_hyper[["sd"]]
+  n_along <- 6
+  set.seed(1)
+  value <- draw_vals_ar(coef = coef,
+                        sd = sd,
+                        matrix_along_by = matrix(seq_len(n_along) - 1L,
+                                                 nrow = n_along,
+                                                 ncol = 1),
+                        levels_effect = seq_len(n_along))
+  m <- make_matrix_unconstr_constr_along(c(n_along, 2))
+  expected <- Matrix::as.matrix(m %*% value)
+  dimnames(expected) <- list(dimnames_to_levels(dimnames_term), NULL)
+  expect_equal(ans, expected)
+})
+
 test_that("'draw_vals_effect' works with bage_prior_drwrandom", {
   prior <- DRW(along = "x")
   n_sim <- 10
@@ -310,6 +468,43 @@ test_that("'draw_vals_effect' works with bage_prior_drwrandom - n_by = 4, con is
   expect_identical(dim(ans), c(40L, 10L))
   a <- array(ans, dim = c(10, 4, 10))
   expect_equal(as.numeric(apply(a, c(1, 3), mean)), rep(0, 100))
+})
+
+test_that("'draw_vals_effect' with DRW con by and finite df maps the reduced walks", {
+  prior <- DRW(con = "by", df = 3)
+  n_sim <- 4
+  vals_hyper <- draw_vals_hyper(prior = prior,
+                                n_sim = n_sim)
+  dimnames_term <- list(time = 1:6, reg = 1:2)
+  var_time <- "time"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  set.seed(1)
+  ans <- draw_vals_effect(prior = prior,
+                          vals_hyper = vals_hyper,
+                          vals_hyperrand = list(),
+                          vals_spline = NULL,
+                          vals_svd = NULL,
+                          dimnames_term = dimnames_term,
+                          var_time = var_time,
+                          var_age = var_age,
+                          var_sexgender = var_sexgender,
+                          n_sim = n_sim)
+  sd <- vals_hyper[[nm_sd_innov(prior)]]
+  coef <- vals_hyper[["coef"]]
+  n_along <- 6
+  matrix_along_by <- matrix(seq_len(n_along) - 1L, nrow = n_along, ncol = 1)
+  set.seed(1)
+  value <- draw_vals_drw(sd = sd,
+                         sd_init = prior[["specific"]][["sd"]],
+                         coef = coef,
+                         matrix_along_by = matrix_along_by,
+                         levels_effect = seq_len(n_along),
+                         df = 3)
+  m <- make_matrix_unconstr_constr_along(c(n_along, 2))
+  expected <- Matrix::as.matrix(m %*% value)
+  dimnames(expected) <- list(dimnames_to_levels(dimnames_term), NULL)
+  expect_equal(ans, expected)
 })
 
 test_that("'draw_vals_effect' works with bage_prior_drwzero", {
@@ -416,6 +611,44 @@ test_that("'draw_vals_effect' works with bage_prior_drwrandom - n_by = 4, con is
   expect_identical(dim(ans), c(40L, 10L))
   a <- array(ans, dim = c(10, 4, 10))
   expect_equal(as.numeric(apply(a, c(1, 3), mean)), rep(0, 100))
+})
+
+test_that("'draw_vals_effect' with DRW2 con by and finite df maps the reduced walks", {
+  prior <- DRW2(con = "by", df = 3)
+  n_sim <- 4
+  vals_hyper <- draw_vals_hyper(prior = prior,
+                                n_sim = n_sim)
+  dimnames_term <- list(time = 1:6, reg = 1:2)
+  var_time <- "time"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  set.seed(1)
+  ans <- draw_vals_effect(prior = prior,
+                          vals_hyper = vals_hyper,
+                          vals_hyperrand = list(),
+                          vals_spline = NULL,
+                          vals_svd = NULL,
+                          dimnames_term = dimnames_term,
+                          var_time = var_time,
+                          var_age = var_age,
+                          var_sexgender = var_sexgender,
+                          n_sim = n_sim)
+  sd <- vals_hyper[[nm_sd_innov(prior)]]
+  coef <- vals_hyper[["coef"]]
+  n_along <- 6
+  matrix_along_by <- matrix(seq_len(n_along) - 1L, nrow = n_along, ncol = 1)
+  set.seed(1)
+  value <- draw_vals_drw2(sd = sd,
+                          sd_init = prior[["specific"]][["sd"]],
+                          sd_slope = prior[["specific"]][["sd_slope"]],
+                          coef = coef,
+                          matrix_along_by = matrix_along_by,
+                          levels_effect = seq_len(n_along),
+                          df = 3)
+  m <- make_matrix_unconstr_constr_along(c(n_along, 2))
+  expected <- Matrix::as.matrix(m %*% value)
+  dimnames(expected) <- list(dimnames_to_levels(dimnames_term), NULL)
+  expect_equal(ans, expected)
 })
 
 
@@ -699,6 +932,42 @@ test_that("'draw_vals_effect' works with bage_prior_linex - n_by = 2, con is 'by
   expect_equal(as.numeric(apply(a, c(1, 3), mean)), rep(0, 130))
 })
 
+test_that("'draw_vals_effect' with Lin s = 0 con by maps one reduced series", {
+  prior <- Lin(s = 0, mean_slope = 0.4, along = "x", con = "by")
+  dimnames_term <- list(x = 1:6, y = 1:2)
+  var_time <- "time"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  n_sim <- 4
+  n_along <- 6
+  set.seed(1)
+  ans <- draw_vals_effect(prior = prior,
+                          vals_hyper = NULL,
+                          vals_hyperrand = NULL,
+                          vals_spline = NULL,
+                          vals_svd = NULL,
+                          dimnames_term = dimnames_term,
+                          var_time = var_time,
+                          var_age = var_age,
+                          var_sexgender = var_sexgender,
+                          n_sim = n_sim)
+  matrix_along_by <- matrix(seq_len(n_along) - 1L,
+                            nrow = n_along,
+                            ncol = 1)
+  set.seed(1)
+  slope <- draw_vals_slope(mean_slope = prior[["specific"]][["mean_slope"]],
+                           sd_slope = prior[["specific"]][["sd_slope"]],
+                           matrix_along_by = matrix_along_by,
+                           n_sim = n_sim)
+  value <- draw_vals_lintrend(slope = slope,
+                              matrix_along_by = matrix_along_by,
+                              labels = seq_len(n_along))
+  m <- make_matrix_unconstr_constr_along(c(n_along, 2))
+  expected <- Matrix::as.matrix(m %*% value)
+  dimnames(expected) <- list(dimnames_to_levels(dimnames_term), NULL)
+  expect_equal(ans, expected)
+})
+
 test_that("'draw_vals_effect' works with bage_prior_norm", {
   prior <- N()
   n_sim <- 10
@@ -722,7 +991,7 @@ test_that("'draw_vals_effect' works with bage_prior_norm", {
                           var_sexgender = var_sexgender,
                           n_sim = n_sim)
   expect_identical(dimnames(ans), list(as.character(1:1000), NULL))
-  expect_equal(unname(apply(ans, 2, sd)), vals_hyper$sd, tolerance = 0.05)
+  expect_equal(unname(apply(ans, 2, sd)), vals_hyper[["sd"]], tolerance = 0.05)
 })
 
 test_that("'draw_vals_effect' works with bage_prior_normfixed", {
@@ -824,6 +1093,41 @@ test_that("'draw_vals_effect' works with bage_prior_rwrandom - n_by = 4, con is 
   expect_identical(dim(ans), c(40L, 10L))
   a <- array(ans, dim = c(10, 4, 10))
   expect_equal(as.numeric(apply(a, c(1, 3), mean)), rep(0, 100))
+})
+
+test_that("'draw_vals_effect' with RW con by and finite df maps the reduced walks", {
+  prior <- RW(con = "by", df = 3)
+  n_sim <- 4
+  vals_hyper <- draw_vals_hyper(prior = prior,
+                                n_sim = n_sim)
+  dimnames_term <- list(time = 1:6, reg = 1:2)
+  var_time <- "time"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  set.seed(1)
+  ans <- draw_vals_effect(prior = prior,
+                          vals_hyper = vals_hyper,
+                          vals_hyperrand = list(),
+                          vals_spline = NULL,
+                          vals_svd = NULL,
+                          dimnames_term = dimnames_term,
+                          var_time = var_time,
+                          var_age = var_age,
+                          var_sexgender = var_sexgender,
+                          n_sim = n_sim)
+  sd <- vals_hyper[[nm_sd_innov(prior)]]
+  n_along <- 6
+  matrix_along_by <- matrix(seq_len(n_along) - 1L, nrow = n_along, ncol = 1)
+  set.seed(1)
+  value <- draw_vals_rw(sd = sd,
+                        sd_init = 1,
+                        matrix_along_by = matrix_along_by,
+                        levels_effect = seq_len(n_along),
+                        df = 3)
+  m <- make_matrix_unconstr_constr_along(c(n_along, 2))
+  expected <- Matrix::as.matrix(m %*% value)
+  dimnames(expected) <- list(dimnames_to_levels(dimnames_term), NULL)
+  expect_equal(ans, expected)
 })
 
 test_that("'draw_vals_effect' works with bage_prior_rwrandomseasfix - con is 'none'", {
@@ -1027,6 +1331,41 @@ test_that("'draw_vals_effect' works with bage_prior_rwzero - n_by = 4, con is 'b
   expect_equal(as.numeric(apply(a, c(1, 3), mean)), rep(0, 100))
 })
 
+test_that("'draw_vals_effect' with RW(sd = 0) con by starts reduced walks at zero", {
+  prior <- RW(sd = 0, con = "by", df = 3)
+  n_sim <- 4
+  vals_hyper <- draw_vals_hyper(prior = prior,
+                                n_sim = n_sim)
+  dimnames_term <- list(time = 1:6, reg = 1:2)
+  var_time <- "time"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  set.seed(1)
+  ans <- draw_vals_effect(prior = prior,
+                          vals_hyper = vals_hyper,
+                          vals_hyperrand = list(),
+                          vals_spline = NULL,
+                          vals_svd = NULL,
+                          dimnames_term = dimnames_term,
+                          var_time = var_time,
+                          var_age = var_age,
+                          var_sexgender = var_sexgender,
+                          n_sim = n_sim)
+  sd <- vals_hyper[[nm_sd_innov(prior)]]
+  n_along <- 6
+  matrix_along_by <- matrix(seq_len(n_along) - 1L, nrow = n_along, ncol = 1)
+  set.seed(1)
+  value <- draw_vals_rw(sd = sd,
+                        sd_init = 0,
+                        matrix_along_by = matrix_along_by,
+                        levels_effect = seq_len(n_along),
+                        df = 3)
+  m <- make_matrix_unconstr_constr_along(c(n_along, 2))
+  expected <- Matrix::as.matrix(m %*% value)
+  dimnames(expected) <- list(dimnames_to_levels(dimnames_term), NULL)
+  expect_equal(ans, expected)
+})
+
 test_that("'draw_vals_effect' works with bage_prior_rwzeroseasfix - con is 'none'", {
   prior <- RW_Seas(n_seas = 2, s_seas = 0, sd = 0, s = 0.01)
   n_sim <- 10
@@ -1190,7 +1529,7 @@ test_that("'draw_vals_effect' works with bage_prior_rw2infant - n_by = 4, con is
                                    var_age = var_age,
                                    var_sexgender = var_sexgender,
                                    n_sim = n_sim)
-  ans_expected[c(1, 11, 21, 31)] <- rnorm(4)
+  ans_expected[c(1, 11, 21, 31), ] <- rnorm(4 * n_sim)
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -1224,6 +1563,136 @@ test_that("'draw_vals_effect' works with bage_prior_rw2infant - n_by = 4, con = 
   expect_identical(dim(ans), c(40L, 10L))
   a <- array(ans, dim = c(10, 4, 10))
   expect_equal(as.numeric(apply(a, c(1, 3), mean)), rep(0, 100))
+})
+
+test_that("'draw_vals_effect' with RW2_Infant con by maps one reduced series", {
+  prior <- RW2_Infant(con = "by", df = 3)
+  n_sim <- 4
+  dimnames_term <- list(age = 1:5, reg = 1:3)
+  var_time <- "time"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  vals_hyper <- draw_vals_hyper(prior = prior, n_sim = n_sim)
+  sd <- vals_hyper[["scale"]]
+  n_along <- 5
+  n_free <- 2
+  set.seed(1)
+  ans <- draw_vals_effect(prior = prior,
+                          vals_hyper = vals_hyper,
+                          vals_hyperrand = list(),
+                          vals_spline = NULL,
+                          vals_svd = NULL,
+                          dimnames_term = dimnames_term,
+                          var_time = var_time,
+                          var_age = var_age,
+                          var_sexgender = var_sexgender,
+                          n_sim = n_sim)
+  matrix_along_by <- matrix(seq_len(n_along * n_free) - 1L,
+                            nrow = n_along,
+                            ncol = n_free)
+  set.seed(1)
+  value <- draw_vals_rw2(sd = sd,
+                         sd_init = 0,
+                         sd_slope = prior[["specific"]][["sd_slope"]],
+                         matrix_along_by = matrix_along_by,
+                         levels_effect = seq_len(n_along * n_free),
+                         df = 3)
+  i_infant <- matrix_along_by[1L, ] + 1L
+  n_draw <- ncol(value)
+  infant <- rnorm(n = length(i_infant) * n_draw)
+  value[i_infant, ] <- infant
+  m <- make_matrix_unconstr_constr_along(c(n_along, 3))
+  expected <- Matrix::as.matrix(m %*% value)
+  dimnames(expected) <- list(dimnames_to_levels(dimnames_term), NULL)
+  expect_equal(ans, expected)
+})
+
+test_that("'generate' works with bage_prior_rw2infant", {
+  x <- RW2_Infant()
+  set.seed(0)
+  n_along <- 20
+  n_by <- 1
+  n_draw <- 25
+  ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
+  set.seed(0)
+  sd <- draw_vals_sd(x, n_sim = n_draw)
+  sd_slope <- x[["specific"]][["sd_slope"]]
+  value <- draw_vals_rw2(sd = sd,
+                         sd_init = 0,
+                         sd_slope = sd_slope,
+                         matrix_along_by = matrix(seq_len(n_along) - 1L, ncol = 1),
+                         levels_effect = seq_len(n_along),
+                         df = Inf)
+  value[1L, ] <- rnorm(n_draw)
+  draw <- rep(seq_len(n_draw), each = n_along)
+  draw <- paste("Draw", draw)
+  draw <- factor(draw, levels = unique(draw))
+  ans_expected <- tibble(draw = draw,
+                         by = factor("By 1"),
+                         along = rep(seq_len(n_along), times = n_draw),
+                         value = as.double(value))
+  expect_equal(ans_obtained, ans_expected)
+})
+
+test_that("'generate' works with bage_prior_rw2infant, n_by = 2", {
+  x <- RW2_Infant()
+  set.seed(0)
+  n_along <- 10
+  n_by <- 2
+  n_draw <- 25
+  ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
+  set.seed(0)
+  sd <- draw_vals_sd(x, n_sim = n_draw)
+  sd_slope <- x[["specific"]][["sd_slope"]]
+  matrix_along_by <- matrix(seq_len(n_along * n_by) - 1L,
+                            nrow = n_along,
+                            ncol = n_by)
+  value <- draw_vals_rw2(sd = sd,
+                         sd_init = 0,
+                         sd_slope = sd_slope,
+                         matrix_along_by = matrix_along_by,
+                         levels_effect = seq_len(n_along * n_by),
+                         df = Inf)
+  i_infant <- matrix_along_by[1L, ] + 1L
+  infant <- rnorm(n = length(i_infant) * n_draw)
+  value[i_infant, ] <- infant
+  draw <- rep(seq_len(n_draw), each = n_along * n_by)
+  draw <- paste("Draw", draw)
+  draw <- factor(draw, levels = unique(draw))
+  ans_expected <- tibble(draw = draw,
+                         by = factor(rep(rep(paste("By", 1:2), each = n_along), times = n_draw)),
+                         along = rep(seq_len(n_along), times = n_by * n_draw),
+                         value = as.double(value))
+  expect_equal(ans_obtained, ans_expected)
+})
+
+test_that("'generate' works with bage_prior_rw2infant, n_by = 2, con = 'by'", {
+  x <- RW2_Infant(con = "by", df = 3)
+  set.seed(0)
+  n_along <- 10
+  n_by <- 2
+  n_draw <- 25
+  ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
+  set.seed(0)
+  sd <- draw_vals_sd(x, n_sim = n_draw)
+  sd_slope <- x[["specific"]][["sd_slope"]]
+  value <- draw_vals_rw2(sd = sd,
+                         sd_init = 0,
+                         sd_slope = sd_slope,
+                         matrix_along_by = matrix(seq_len(n_along) - 1L, ncol = 1),
+                         levels_effect = seq_len(n_along),
+                         df = 3)
+  value[1L, ] <- rnorm(n_draw)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
+  draw <- rep(seq_len(n_draw), each = n_along * n_by)
+  draw <- paste("Draw", draw)
+  draw <- factor(draw, levels = unique(draw))
+  ans_expected <- tibble(draw = draw,
+                         by = factor(rep(rep(paste("By", 1:2), each = n_along), times = n_draw)),
+                         along = rep(seq_len(n_along), times = n_by * n_draw),
+                         value = value)
+  expect_equal(ans_obtained, ans_expected)
 })
 
 test_that("'draw_vals_effect' works with bage_prior_rw2random - n_by = 4, con is 'none'", {
@@ -1286,6 +1755,42 @@ test_that("'draw_vals_effect' works with bage_prior_rw2random - n_by = 4, con = 
   expect_identical(dim(ans), c(40L, 10L))
   a <- array(ans, dim = c(10, 4, 10))
   expect_equal(as.numeric(apply(a, c(1, 3), mean)), rep(0, 100))
+})
+
+test_that("'draw_vals_effect' with RW2 con by and finite df maps the reduced walks", {
+  prior <- RW2(con = "by", df = 3)
+  n_sim <- 4
+  vals_hyper <- draw_vals_hyper(prior = prior,
+                                n_sim = n_sim)
+  dimnames_term <- list(time = 1:6, reg = 1:2)
+  var_time <- "time"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  set.seed(1)
+  ans <- draw_vals_effect(prior = prior,
+                          vals_hyper = vals_hyper,
+                          vals_hyperrand = list(),
+                          vals_spline = NULL,
+                          vals_svd = NULL,
+                          dimnames_term = dimnames_term,
+                          var_time = var_time,
+                          var_age = var_age,
+                          var_sexgender = var_sexgender,
+                          n_sim = n_sim)
+  sd <- vals_hyper[[nm_sd_innov(prior)]]
+  n_along <- 6
+  matrix_along_by <- matrix(seq_len(n_along) - 1L, nrow = n_along, ncol = 1)
+  set.seed(1)
+  value <- draw_vals_rw2(sd = sd,
+                         sd_init = prior[["specific"]][["sd"]],
+                         sd_slope = prior[["specific"]][["sd_slope"]],
+                         matrix_along_by = matrix_along_by,
+                         levels_effect = seq_len(n_along),
+                         df = 3)
+  m <- make_matrix_unconstr_constr_along(c(n_along, 2))
+  expected <- Matrix::as.matrix(m %*% value)
+  dimnames(expected) <- list(dimnames_to_levels(dimnames_term), NULL)
+  expect_equal(ans, expected)
 })
 
 
@@ -2011,6 +2516,7 @@ test_that("'draw_vals_effect' works with bage_prior_svd_lin", {
   vals_spline <- NULL
   vals_svd <- draw_vals_svd(prior = prior,
                             vals_hyper = vals_hyper,
+                            vals_hyperrand = vals_hyperrand,
                             dimnames_term = dimnames_term,
                             var_time = var_time,
                             var_age = var_age,
@@ -2368,7 +2874,7 @@ test_that("'draw_vals_hyper' works with bage_prior_ar", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), c("coef", "sd"))
-  expect_identical(dim(ans$coef), c(3L, 10L))
+  expect_identical(dim(ans[["coef"]]), c(3L, 10L))
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_drwrandom", {
@@ -2376,7 +2882,7 @@ test_that("'draw_vals_hyper' works with bage_prior_drwrandom", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), c("sd", "coef"))
-  expect_identical(length(ans$coef), 10L)
+  expect_identical(length(ans[["coef"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_drwzero", {
@@ -2384,7 +2890,7 @@ test_that("'draw_vals_hyper' works with bage_prior_drwzero", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), c("sd", "coef"))
-  expect_identical(length(ans$coef), 10L)
+  expect_identical(length(ans[["coef"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_drw2random", {
@@ -2392,7 +2898,7 @@ test_that("'draw_vals_hyper' works with bage_prior_drw2random", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), c("sd", "coef"))
-  expect_identical(length(ans$coef), 10L)
+  expect_identical(length(ans[["coef"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_drw2zero", {
@@ -2400,7 +2906,7 @@ test_that("'draw_vals_hyper' works with bage_prior_drw2zero", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), c("sd", "coef"))
-  expect_identical(length(ans$coef), 10L)
+  expect_identical(length(ans[["coef"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_known", {
@@ -2415,7 +2921,7 @@ test_that("'draw_vals_hyper' works with bage_prior_lin", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), "sd")
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_linar", {
@@ -2423,7 +2929,7 @@ test_that("'draw_vals_hyper' works with bage_prior_linar", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), c("coef", "sd"))
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_linex", {
@@ -2438,7 +2944,7 @@ test_that("'draw_vals_hyper' works with bage_prior_norm", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), "sd")
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_normfixed", {
@@ -2453,7 +2959,7 @@ test_that("'draw_vals_hyper' works with bage_prior_rwrandom", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), "sd")
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rwrandomseasfix", {
@@ -2461,7 +2967,7 @@ test_that("'draw_vals_hyper' works with bage_prior_rwrandomseasfix", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), "sd")
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rwrandomseasvary", {
@@ -2469,8 +2975,8 @@ test_that("'draw_vals_hyper' works with bage_prior_rwrandomseasvary", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), c("sd_seas", "sd"))
-  expect_identical(length(ans$sd_seas), 10L)
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd_seas"]]), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rwzero", {
@@ -2478,7 +2984,7 @@ test_that("'draw_vals_hyper' works with bage_prior_rwzero", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), "sd")
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rwzeroseasfix", {
@@ -2486,7 +2992,7 @@ test_that("'draw_vals_hyper' works with bage_prior_rwzeroseasfix", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), "sd")
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rwzeroseasvary", {
@@ -2494,8 +3000,8 @@ test_that("'draw_vals_hyper' works with bage_prior_rwzeroseasvary", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), c("sd_seas", "sd"))
-  expect_identical(length(ans$sd_seas), 10L)
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd_seas"]]), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rw2infant", {
@@ -2503,7 +3009,7 @@ test_that("'draw_vals_hyper' works with bage_prior_rw2infant", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), "sd")
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rw2random", {
@@ -2511,15 +3017,15 @@ test_that("'draw_vals_hyper' works with bage_prior_rw2random", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), "sd")
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rw2randomar", {
   prior <- RW2_AR1()
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
-  expect_identical(names(ans), c("coef", "sd_rw", "sd_ar"))
-  expect_identical(length(ans$sd_ar), 10L)
+  expect_identical(names(ans), c("sd_rw", "coef", "sd_ar"))
+  expect_identical(length(ans[["sd_ar"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rw2randomseasfix", {
@@ -2527,7 +3033,7 @@ test_that("'draw_vals_hyper' works with bage_prior_rw2randomseasfix", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), "sd")
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rw2randomseasvary", {
@@ -2535,8 +3041,8 @@ test_that("'draw_vals_hyper' works with bage_prior_rw2randomseasvary", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), c("sd_seas", "sd"))
-  expect_identical(length(ans$sd_seas), 10L)
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd_seas"]]), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rw2zero", {
@@ -2544,15 +3050,15 @@ test_that("'draw_vals_hyper' works with bage_prior_rw2zero", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), "sd")
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rw2zeroar", {
   prior <- RW2_AR()
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
-  expect_identical(names(ans), c("coef", "sd_rw", "sd_ar"))
-  expect_identical(length(ans$sd_ar), 10L)
+  expect_identical(names(ans), c("sd_rw", "coef", "sd_ar"))
+  expect_identical(length(ans[["sd_ar"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rw2zeroseasfix", {
@@ -2560,7 +3066,7 @@ test_that("'draw_vals_hyper' works with bage_prior_rw2zeroseasfix", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), "sd")
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_rw2zeroseasvary", {
@@ -2568,8 +3074,8 @@ test_that("'draw_vals_hyper' works with bage_prior_rw2zeroseasvary", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), c("sd_seas", "sd"))
-  expect_identical(length(ans$sd_seas), 10L)
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd_seas"]]), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_spline", {
@@ -2577,7 +3083,7 @@ test_that("'draw_vals_hyper' works with bage_prior_spline", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), "sd")
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_svd", {
@@ -2652,7 +3158,7 @@ test_that("'draw_vals_hyper' works with bage_prior_svd_lin", {
   ans <- draw_vals_hyper(prior = prior,
                          n_sim = 10)
   expect_identical(names(ans), "sd")
-  expect_identical(length(ans$sd), 10L)
+  expect_identical(length(ans[["sd"]]), 10L)
 })
 
 test_that("'draw_vals_hyper' works with bage_prior_linex", {
@@ -2711,6 +3217,178 @@ test_that("'draw_vals_hyper' works with bage_prior_svd_rw2zero", {
 })
 
 
+test_that("'draw_vals_hyper' names scale hyper-parameter according to df", {
+  set.seed(0)
+  expect_identical(names(draw_vals_hyper(RW(), n_sim = 2)), "sd")
+  expect_identical(names(draw_vals_hyper(RW(df = 4), n_sim = 2)), "scale")
+  expect_identical(names(draw_vals_hyper(RW(sd = 0, df = Inf), n_sim = 2)), "scale")
+  expect_identical(names(draw_vals_hyper(SVD_RW(HMD, df = 4), n_sim = 2)), "scale")
+  expect_identical(names(draw_vals_hyper(SVD_RW(HMD, sd = 0), n_sim = 2)), "sd")
+  expect_identical(names(draw_vals_hyper(RW2(), n_sim = 2)), "sd")
+  expect_identical(names(draw_vals_hyper(RW2(sd = 0, df = 4), n_sim = 2)), "scale")
+  expect_identical(names(draw_vals_hyper(SVD_RW2(HMD, df = 4), n_sim = 2)), "scale")
+  expect_identical(names(draw_vals_hyper(SVD_RW2(HMD, sd = 0), n_sim = 2)), "sd")
+})
+
+test_that("'draw_vals_hyper' names scale hyper-parameter according to df - seasonal", {
+  set.seed(0)
+  expect_identical(names(draw_vals_hyper(RW_Seas(n_seas = 2, s_seas = 0), n_sim = 2)), "sd")
+  expect_identical(names(draw_vals_hyper(RW_Seas(n_seas = 2, s_seas = 0, df = 4), n_sim = 2)),
+                   "scale")
+  expect_identical(names(draw_vals_hyper(RW_Seas(n_seas = 2, s_seas = 1, sd = 0, df = 4),
+                                         n_sim = 2)),
+                   c("sd_seas", "scale"))
+  expect_identical(names(draw_vals_hyper(RW2_Seas(n_seas = 2, s_seas = 1), n_sim = 2)),
+                   c("sd_seas", "sd"))
+  expect_identical(names(draw_vals_hyper(RW2_Seas(n_seas = 2, s_seas = 0, sd = 0, df = Inf),
+                                         n_sim = 2)),
+                   "scale")
+  expect_identical(names(draw_vals_hyper(RW2_Seas(n_seas = 2, s_seas = 1, df = 4), n_sim = 2)),
+                   c("sd_seas", "scale"))
+})
+
+test_that("'draw_vals_hyper' returns hyper-parameters in the order given by 'levels_hyper'", {
+  priors <- list(N(), NFix(), RW(), RW(sd = 0), RW(df = 4), RW2(), RW2(sd = 0),
+                 DRW(), DRW2(), AR(), AR(n_coef = 2), AR1(), Lin(), Lin(s = 0),
+                 Lin_AR(), Lin_AR1(), RW_Seas(n_seas = 2, s_seas = 1), RW_Seas(n_seas = 2, s_seas = 0),
+                 RW2_Seas(n_seas = 2, s_seas = 1), RW2_Seas(n_seas = 2, s_seas = 0),
+                 RW2_AR(), RW2_AR(sd = 0), RW2_AR1(), RW2_AR1(sd = 0, df = 4),
+                 RW2_AR(n_coef = 2), Sp())
+  for (prior in priors) {
+    levels <- levels_hyper(prior)
+    if (length(levels) == 0L)
+      next
+    nms_levels <- unique(sub("[0-9]+$", "", levels))
+    nms_draws <- names(draw_vals_hyper(prior = prior, n_sim = 2))
+    expect_identical(nms_draws, nms_levels, label = str_call_prior(prior))
+  }
+})
+
+test_that("'draw_vals_hyper' names scale hyper-parameter according to df - RW2_AR", {
+  set.seed(0)
+  expect_identical(names(draw_vals_hyper(RW2_AR(), n_sim = 2)),
+                   c("sd_rw", "coef", "sd_ar"))
+  expect_identical(names(draw_vals_hyper(RW2_AR(df = 4), n_sim = 2)),
+                   c("scale_rw", "coef", "sd_ar"))
+  expect_identical(names(draw_vals_hyper(RW2_AR1(sd = 0, df = 4), n_sim = 2)),
+                   c("scale_rw", "coef", "sd_ar"))
+})
+
+test_that("'draw_vals_hyper' names scale hyper-parameter according to df - RW2_Infant", {
+  set.seed(0)
+  expect_identical(names(draw_vals_hyper(RW2_Infant(), n_sim = 2)), "sd")
+  expect_identical(names(draw_vals_hyper(RW2_Infant(df = 4), n_sim = 2)), "scale")
+})
+
+test_that("'draw_vals_hyper' names scale hyper-parameter according to df - DRW", {
+  set.seed(0)
+  for (prior in list(DRW(), DRW(sd = 0), DRW2(), DRW2(sd = 0),
+                     SVD_DRW(HMD), SVD_DRW(HMD, sd = 0),
+                     SVD_DRW2(HMD), SVD_DRW2(HMD, sd = 0)))
+    expect_identical(names(draw_vals_hyper(prior, n_sim = 2)), c("sd", "coef"))
+  for (prior in list(DRW(df = 4), DRW(sd = 0, df = 4), DRW2(df = 4), DRW2(sd = 0, df = Inf),
+                     SVD_DRW(HMD, df = 4), SVD_DRW(HMD, sd = 0, df = 4),
+                     SVD_DRW2(HMD, df = 4), SVD_DRW2(HMD, sd = 0, df = 4)))
+    expect_identical(names(draw_vals_hyper(prior, n_sim = 2)), c("scale", "coef"))
+})
+
+test_that("'draw_vals_effect' uses t innovations with DRW and DRW2 priors with df", {
+  dimnames_term <- list(time = 2001:2010)
+  for (prior in list(DRW(df = 3), DRW(sd = 0, df = 3),
+                     DRW2(df = 3), DRW2(sd = 0, df = 3))) {
+    set.seed(0)
+    vals_hyper <- draw_vals_hyper(prior = prior, n_sim = 5)
+    set.seed(1)
+    ans_obtained <- draw_vals_effect(prior = prior,
+                                     vals_hyper = vals_hyper,
+                                     vals_hyperrand = list(),
+                                     vals_spline = NULL,
+                                     vals_svd = NULL,
+                                     dimnames_term = dimnames_term,
+                                     var_time = "time",
+                                     var_age = "age",
+                                     var_sexgender = "sex",
+                                     n_sim = 5)
+    sd_init <- prior[["specific"]][["sd"]]
+    if (is.null(sd_init))
+      sd_init <- 0
+    matrix_along_by <- matrix(0:9, ncol = 1L)
+    set.seed(1)
+    if (inherits(prior, c("bage_prior_drwrandom", "bage_prior_drwzero")))
+      ans_expected <- draw_vals_drw(sd = vals_hyper[["scale"]],
+                                    sd_init = sd_init,
+                                    coef = vals_hyper[["coef"]],
+                                    matrix_along_by = matrix_along_by,
+                                    levels_effect = as.character(2001:2010),
+                                    df = 3)
+    else
+      ans_expected <- draw_vals_drw2(sd = vals_hyper[["scale"]],
+                                     sd_init = sd_init,
+                                     sd_slope = prior[["specific"]][["sd_slope"]],
+                                     coef = vals_hyper[["coef"]],
+                                     matrix_along_by = matrix_along_by,
+                                     levels_effect = as.character(2001:2010),
+                                     df = 3)
+    expect_identical(ans_obtained, ans_expected)
+  }
+})
+
+test_that("'draw_vals_effect' works with RW2_Infant prior with df", {
+  set.seed(0)
+  prior <- RW2_Infant(df = 4)
+  dimnames_term <- list(age = poputils::age_labels(type = "lt", max = 60))
+  vals_hyper <- draw_vals_hyper(prior = prior, n_sim = 5)
+  ans <- draw_vals_effect(prior = prior,
+                          vals_hyper = vals_hyper,
+                          vals_hyperrand = list(),
+                          vals_spline = NULL,
+                          vals_svd = NULL,
+                          dimnames_term = dimnames_term,
+                          var_time = "time",
+                          var_age = "age",
+                          var_sexgender = "sex",
+                          n_sim = 5)
+  expect_identical(dim(ans), c(14L, 5L))
+  expect_true(all(is.finite(ans)))
+})
+
+test_that("'draw_vals_hyperrand' works with RW2_AR priors with df", {
+  set.seed(0)
+  dimnames_term <- list(time = 2001:2010)
+  for (prior in list(RW2_AR(df = 4), RW2_AR1(sd = 0, df = 4))) {
+    vals_hyper <- draw_vals_hyper(prior = prior, n_sim = 5)
+    ans <- draw_vals_hyperrand(prior = prior,
+                               vals_hyper = vals_hyper,
+                               dimnames_term = dimnames_term,
+                               var_time = "time",
+                               var_age = "age",
+                               var_sexgender = "sex",
+                               n_sim = 5)
+    expect_identical(names(ans), c("trend", "error"))
+    expect_true(all(is.finite(ans[["trend"]])))
+  }
+})
+
+test_that("'draw_vals_hyperrand' works with seasonal priors with df", {
+  set.seed(0)
+  dimnames_term <- list(time = 2001:2010)
+  for (prior in list(RW_Seas(n_seas = 2, s_seas = 0, df = 4),
+                     RW_Seas(n_seas = 2, s_seas = 1, sd = 0, df = 4),
+                     RW2_Seas(n_seas = 2, s_seas = 1, df = 4),
+                     RW2_Seas(n_seas = 2, s_seas = 0, sd = 0, df = 4))) {
+    vals_hyper <- draw_vals_hyper(prior = prior, n_sim = 5)
+    ans <- draw_vals_hyperrand(prior = prior,
+                               vals_hyper = vals_hyper,
+                               dimnames_term = dimnames_term,
+                               var_time = "time",
+                               var_age = "age",
+                               var_sexgender = "sex",
+                               n_sim = 5)
+    expect_identical(names(ans), c("trend", "season"))
+    expect_true(all(is.finite(ans[["trend"]])))
+  }
+})
+
 ## 'draw_vals_hyperrand' ------------------------------------------------------
 
 test_that("'draw_vals_hyperrand' works with bage_prior_lin - con is 'none'", {
@@ -2730,7 +3408,7 @@ test_that("'draw_vals_hyperrand' works with bage_prior_lin - con is 'none'", {
                              var_time = var_time,
                              n_sim = n_sim)
   expect_identical(names(ans), c("slope", "trend", "error"))
-  expect_equal(ans$slope[1,], ans$trend[2,] - ans$trend[1,])
+  expect_equal(ans[["slope"]][1,], ans[["trend"]][2,] - ans[["trend"]][1,])
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_lin - con is 'by'", {
@@ -2749,9 +3427,47 @@ test_that("'draw_vals_hyperrand' works with bage_prior_lin - con is 'by'", {
                              var_time = var_time,
                              n_sim = n_sim)
   expect_identical(names(ans), c("slope", "trend", "error"))
-  expect_equal(ans$slope[1,], ans$trend[2,] - ans$trend[1,])
-  expect_equal(rowSums(matrix(ans$trend[,1], nr = 3)), rep(0, 3))
-  expect_equal(rowSums(matrix(ans$error[,10], nr = 3)), rep(0, 3))
+  expect_equal(ans[["slope"]][1,], ans[["trend"]][2,] - ans[["trend"]][1,])
+  expect_equal(rowSums(matrix(ans[["trend"]][,1], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["error"]][,10], nr = 3)), rep(0, 3))
+})
+
+test_that("'draw_vals_hyperrand' with Lin con by maps one reduced series", {
+  prior <- Lin(mean_slope = 0.4, con = "by", along = "age")
+  n_sim <- 5
+  vals_hyper <- draw_vals_hyper(prior = prior, n_sim = n_sim)
+  dimnames_term <- list(age = 1:4, region = 1:2)
+  var_time <- "time"
+  var_age <- "age"
+  n_along <- 4
+  set.seed(1)
+  ans <- draw_vals_hyperrand(prior = prior,
+                             vals_hyper = vals_hyper,
+                             dimnames_term = dimnames_term,
+                             var_age = var_age,
+                             var_time = var_time,
+                             n_sim = n_sim)
+  sd <- vals_hyper[["sd"]]
+  matrix_along_by <- matrix(seq_len(n_along) - 1L,
+                            nrow = n_along,
+                            ncol = 1)
+  set.seed(1)
+  slope <- draw_vals_slope(mean_slope = prior[["specific"]][["mean_slope"]],
+                           sd_slope = prior[["specific"]][["sd_slope"]],
+                           matrix_along_by = matrix_along_by,
+                           n_sim = n_sim)
+  trend <- draw_vals_lintrend(slope = slope,
+                              matrix_along_by = matrix_along_by,
+                              labels = seq_len(n_along))
+  error <- draw_vals_norm(sd = sd, labels = seq_len(n_along))
+  m <- make_matrix_unconstr_constr_along(c(n_along, 2))
+  trend <- Matrix::as.matrix(m %*% trend)
+  error <- Matrix::as.matrix(m %*% error)
+  dimnames(trend) <- list(dimnames_to_levels(dimnames_term), NULL)
+  dimnames(error) <- list(dimnames_to_levels(dimnames_term), NULL)
+  expect_equal(ans[["trend"]], trend)
+  expect_equal(ans[["error"]], error)
+  expect_equal(ans[["slope"]][1, ], trend[2, ] - trend[1, ])
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_linar - con is 'none'", {
@@ -2770,7 +3486,7 @@ test_that("'draw_vals_hyperrand' works with bage_prior_linar - con is 'none'", {
                              var_time = var_time,
                              n_sim = n_sim)
   expect_identical(names(ans), c("slope", "trend", "error"))
-  expect_equal(ans$slope[1,], ans$trend[2,] - ans$trend[1,])
+  expect_equal(ans[["slope"]][1,], ans[["trend"]][2,] - ans[["trend"]][1,])
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_linar - con = 'by'", {
@@ -2789,9 +3505,72 @@ test_that("'draw_vals_hyperrand' works with bage_prior_linar - con = 'by'", {
                              var_time = var_time,
                              n_sim = n_sim)
   expect_identical(names(ans), c("slope", "trend", "error"))
-  expect_equal(ans$slope[1,], ans$trend[2,] - ans$trend[1,])
-  expect_equal(rowSums(matrix(ans$trend[,1], nr = 3)), rep(0, 3))
-  expect_equal(rowSums(matrix(ans$error[,10], nr = 3)), rep(0, 3))
+  expect_equal(ans[["slope"]][1,], ans[["trend"]][2,] - ans[["trend"]][1,])
+  expect_equal(rowSums(matrix(ans[["trend"]][,1], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["error"]][,10], nr = 3)), rep(0, 3))
+})
+
+test_that("'draw_vals_hyperrand' with Lin_AR con by maps the reduced series", {
+  priors <- list(Lin_AR(con = "by", mean_slope = 1),
+                 Lin_AR1(con = "by", mean_slope = 1))
+  dimnames_term <- list(region = 1:3, time = 1:6)
+  var_time <- "time"
+  var_age <- "age"
+  n_sim <- 10
+  n_along <- 6
+  dim <- c(3L, 6L)
+  i_along <- 2L
+  for (prior in priors) {
+    set.seed(0)
+    vals_hyper <- draw_vals_hyper(prior = prior, n_sim = n_sim)
+    set.seed(1)
+    ans <- draw_vals_hyperrand(prior = prior,
+                               vals_hyper = vals_hyper,
+                               dimnames_term = dimnames_term,
+                               var_age = var_age,
+                               var_time = var_time,
+                               n_sim = n_sim)
+    set.seed(1)
+    dim_by <- dim[-i_along]
+    Z <- make_matrix_unconstr_constr(dim_by)
+    n_free <- ncol(Z)
+    matrix_free <- matrix(seq_len(n_along * n_free) - 1L,
+                          nrow = n_along,
+                          ncol = n_free)
+    levels_free <- seq_len(n_along * n_free)
+    mean_slope <- prior[["specific"]][["mean_slope"]]
+    sd_slope <- prior[["specific"]][["sd_slope"]]
+    slope <- draw_vals_slope(mean_slope = mean_slope,
+                             sd_slope = sd_slope,
+                             matrix_along_by = matrix_free,
+                             n_sim = n_sim)
+    trend <- draw_vals_lintrend(slope = slope,
+                                matrix_along_by = matrix_free,
+                                labels = levels_free)
+    error <- draw_vals_ar(coef = vals_hyper[["coef"]],
+                          sd = vals_hyper[["sd"]],
+                          matrix_along_by = matrix_free,
+                          levels_effect = levels_free)
+    s <- seq_along(dim)
+    dim_along_first <- dim[c(i_along, s[-i_along])]
+    m_z <- make_matrix_unconstr_constr_along(dim_along_first)
+    m_from <- make_matrix_perm_along_from_front(i_along = i_along,
+                                                dim_after = dim)
+    m <- m_from %*% m_z
+    trend <- Matrix::as.matrix(m %*% trend)
+    error <- Matrix::as.matrix(m %*% error)
+    levels_effect <- dimnames_to_levels(dimnames_term)
+    dimnames(trend) <- list(levels_effect, NULL)
+    dimnames(error) <- list(levels_effect, NULL)
+    expect_equal(ans[["trend"]], trend, info = prior[["specific"]][["nm"]])
+    expect_equal(ans[["error"]], error, info = prior[["specific"]][["nm"]])
+    matrix_along_by_effect <- make_matrix_along_by_inner(i_along = i_along,
+                                                         dim = dim)
+    i_1 <- matrix_along_by_effect[1L, 1L] + 1L
+    i_2 <- matrix_along_by_effect[2L, 1L] + 1L
+    expect_equal(ans[["slope"]][1, ], ans[["trend"]][i_2, ] - ans[["trend"]][i_1, ],
+                 info = prior[["specific"]][["nm"]])
+  }
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_rwrandomseasfix - con is 'none'", {
@@ -2830,8 +3609,8 @@ test_that("'draw_vals_hyperrand' works with bage_prior_rwrandomseasfix - con = '
                              var_time = var_time,
                              n_sim = 10)
   expect_identical(names(ans), c("trend", "season"))
-  expect_equal(rowSums(matrix(ans$trend[,1], nr = 3)), rep(0, 3))
-  expect_equal(rowSums(matrix(ans$season[,10], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["trend"]][,1], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["season"]][,10], nr = 3)), rep(0, 3))
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_rwrandomseasvary - con is 'none'", {
@@ -2870,8 +3649,8 @@ test_that("'draw_vals_hyperrand' works with bage_prior_rwrandomseasvary - con is
                                       var_time = var_time,
                                       n_sim = n_sim)
   expect_identical(names(ans), c("trend", "season"))
-  expect_equal(rowSums(matrix(ans$trend[,1], nr = 3)), rep(0, 3))
-  expect_equal(rowSums(matrix(ans$season[,10], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["trend"]][,1], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["season"]][,10], nr = 3)), rep(0, 3))
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_rwzeroseasfix - con is 'none'", {
@@ -2910,8 +3689,8 @@ test_that("'draw_vals_hyperrand' works with bage_prior_rwzeroseasfix - con = 'by
                              var_time = var_time,
                              n_sim = 10)
   expect_identical(names(ans), c("trend", "season"))
-  expect_equal(rowSums(matrix(ans$trend[,1], nr = 3)), rep(0, 3))
-  expect_equal(rowSums(matrix(ans$season[,10], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["trend"]][,1], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["season"]][,10], nr = 3)), rep(0, 3))
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_rwzeroseasvary - con is 'none'", {
@@ -2950,8 +3729,64 @@ test_that("'draw_vals_hyperrand' works with bage_prior_rwzeroseasvary - con is '
                                       var_time = var_time,
                                       n_sim = n_sim)
   expect_identical(names(ans), c("trend", "season"))
-  expect_equal(rowSums(matrix(ans$trend[,1], nr = 3)), rep(0, 3))
-  expect_equal(rowSums(matrix(ans$season[,10], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["trend"]][,1], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["season"]][,10], nr = 3)), rep(0, 3))
+})
+
+test_that("'draw_vals_hyperrand' with RW_Seas con by and finite df maps the reduced series", {
+  priors <- list(RW_Seas(n_seas = 4, s_seas = 0, sd_seas = 0.4, con = "by", df = 3),
+                 RW_Seas(n_seas = 4, s_seas = 0.3, sd_seas = 0.4, con = "by", df = 3),
+                 RW_Seas(n_seas = 4, s_seas = 0, sd_seas = 0.4, sd = 0, con = "by", df = 3),
+                 RW_Seas(n_seas = 4, s_seas = 0.3, sd_seas = 0.4, sd = 0, con = "by", df = 3))
+  dimnames_term <- list(time = 1:8, region = c("a", "b"))
+  var_time <- "time"
+  var_age <- "age"
+  n_sim <- 5
+  n_along <- 8
+  n_by <- 2
+  matrix_along_by <- matrix(seq_len(n_along) - 1L, ncol = 1)
+  levels_free <- seq_len(n_along)
+  m <- make_matrix_unconstr_constr_along(c(n_along, n_by))
+  labels <- dimnames_to_levels(dimnames_term)
+  for (prior in priors) {
+    vary <- inherits(prior, "bage_prior_rwrandomseasvary") ||
+      inherits(prior, "bage_prior_rwzeroseasvary")
+    zero <- inherits(prior, "bage_prior_rwzeroseasfix") ||
+      inherits(prior, "bage_prior_rwzeroseasvary")
+    sd_init <- if (zero) 0 else prior[["specific"]][["sd"]]
+    set.seed(0)
+    vals_hyper <- draw_vals_hyper(prior = prior, n_sim = n_sim)
+    set.seed(1)
+    ans <- draw_vals_hyperrand(prior = prior,
+                               vals_hyper = vals_hyper,
+                               dimnames_term = dimnames_term,
+                               var_age = var_age,
+                               var_time = var_time,
+                               n_sim = n_sim)
+    sd <- vals_hyper[[nm_sd_innov(prior)]]
+    set.seed(1)
+    trend <- draw_vals_rw(sd = sd,
+                          sd_init = sd_init,
+                          matrix_along_by = matrix_along_by,
+                          levels_effect = levels_free,
+                          df = 3)
+    if (vary)
+      season <- draw_vals_seasvary(n_seas = 4,
+                                   sd_init = prior[["specific"]][["sd_seas"]],
+                                   sd_innov = vals_hyper[["sd_seas"]],
+                                   matrix_along_by = matrix_along_by)
+    else
+      season <- draw_vals_seasfix(n_seas = 4,
+                                  sd_init = prior[["specific"]][["sd_seas"]],
+                                  matrix_along_by = matrix_along_by,
+                                  n_sim = n_sim)
+    trend <- Matrix::as.matrix(m %*% trend)
+    season <- Matrix::as.matrix(m %*% season)
+    dimnames(trend) <- list(labels, NULL)
+    dimnames(season) <- list(labels, NULL)
+    expect_equal(ans[["trend"]], trend, info = class(prior)[[1L]])
+    expect_equal(ans[["season"]], season, info = class(prior)[[1L]])
+  }
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_rw2randomar - con is 'none'", {
@@ -2970,7 +3805,7 @@ test_that("'draw_vals_hyperrand' works with bage_prior_rw2randomar - con is 'non
                              var_time = var_time,
                              n_sim = n_sim)
   expect_identical(names(ans), c("trend", "error"))
-  expect_identical(nrow(ans$error), 40L)
+  expect_identical(nrow(ans[["error"]]), 40L)
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_rw2randomar - con = 'by'", {
@@ -2989,8 +3824,57 @@ test_that("'draw_vals_hyperrand' works with bage_prior_rw2randomar - con = 'by'"
                              var_time = var_time,
                              n_sim = n_sim)
   expect_identical(names(ans), c("trend", "error"))
-  expect_identical(nrow(ans$error), 40L)
-  expect_equal(rowSums(matrix(ans$trend[,1], nr = 10)), rep(0, 10))
+  expect_identical(nrow(ans[["error"]]), 40L)
+  expect_equal(rowSums(matrix(ans[["trend"]][,1], nr = 10)), rep(0, 10))
+})
+
+test_that("'draw_vals_hyperrand' with RW2_AR con by and finite df maps the reduced series", {
+  prior <- RW2_AR(con = "by", df = 3)
+  n_sim <- 10
+  set.seed(0)
+  vals_hyper <- draw_vals_hyper(prior = prior,
+                                n_sim = n_sim)
+  dimnames_term <- list(time = 1:10, region = 1:4)
+  var_time <- "time"
+  var_age <- "age"
+  set.seed(1)
+  ans <- draw_vals_hyperrand(prior = prior,
+                             vals_hyper = vals_hyper,
+                             dimnames_term = dimnames_term,
+                             var_age = var_age,
+                             var_time = var_time,
+                             n_sim = n_sim)
+  set.seed(1)
+  n_along <- 10
+  n_by <- 4
+  n_free <- n_by - 1L
+  matrix_free <- matrix(seq_len(n_along * n_free) - 1L,
+                        nrow = n_along,
+                        ncol = n_free)
+  levels_free <- seq_len(n_along * n_free)
+  sd_rw <- vals_hyper[["scale_rw"]]
+  sd_init <- prior[["specific"]][["sd"]]
+  sd_slope <- prior[["specific"]][["sd_slope"]]
+  trend <- draw_vals_rw2(sd = sd_rw,
+                         sd_init = sd_init,
+                         sd_slope = sd_slope,
+                         matrix_along_by = matrix_free,
+                         levels_effect = levels_free,
+                         df = 3)
+  coef <- vals_hyper[["coef"]]
+  sd_ar <- vals_hyper[["sd_ar"]]
+  error <- draw_vals_ar(coef = coef,
+                        sd = sd_ar,
+                        matrix_along_by = matrix_free,
+                        levels_effect = levels_free)
+  m <- make_matrix_unconstr_constr_along(c(n_along, n_by))
+  trend <- Matrix::as.matrix(m %*% trend)
+  error <- Matrix::as.matrix(m %*% error)
+  levels_effect <- dimnames_to_levels(dimnames_term)
+  dimnames(trend) <- list(levels_effect, NULL)
+  dimnames(error) <- list(levels_effect, NULL)
+  expect_equal(ans[["trend"]], trend)
+  expect_equal(ans[["error"]], error)
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_rw2randomseasfix - con is 'none'", {
@@ -3029,8 +3913,8 @@ test_that("'draw_vals_hyperrand' works with bage_prior_rw2randomseasfix - con = 
                              var_time = var_time,
                              n_sim = 10)
   expect_identical(names(ans), c("trend", "season"))
-  expect_equal(rowSums(matrix(ans$trend[,1], nr = 3)), rep(0, 3))
-  expect_equal(rowSums(matrix(ans$season[,10], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["trend"]][,1], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["season"]][,10], nr = 3)), rep(0, 3))
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_rw2randomseasvary - con is 'none'", {
@@ -3069,8 +3953,8 @@ test_that("'draw_vals_hyperrand' works with bage_prior_rw2randomseasvary - con i
                                       var_time = var_time,
                                       n_sim = n_sim)
   expect_identical(names(ans), c("trend", "season"))
-  expect_equal(rowSums(matrix(ans$trend[,1], nr = 3)), rep(0, 3))
-  expect_equal(rowSums(matrix(ans$season[,10], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["trend"]][,1], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["season"]][,10], nr = 3)), rep(0, 3))
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_rw2zeroar - con is 'none'", {
@@ -3089,7 +3973,7 @@ test_that("'draw_vals_hyperrand' works with bage_prior_rw2zeroar - con is 'none'
                              var_time = var_time,
                              n_sim = n_sim)
   expect_identical(names(ans), c("trend", "error"))
-  expect_identical(nrow(ans$error), 40L)
+  expect_identical(nrow(ans[["error"]]), 40L)
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_rw2zeroar - con = 'by'", {
@@ -3108,8 +3992,57 @@ test_that("'draw_vals_hyperrand' works with bage_prior_rw2zeroar - con = 'by'", 
                              var_time = var_time,
                              n_sim = n_sim)
   expect_identical(names(ans), c("trend", "error"))
-  expect_identical(nrow(ans$error), 40L)
-  expect_equal(rowSums(matrix(ans$trend[,1], nr = 10)), rep(0, 10))
+  expect_identical(nrow(ans[["error"]]), 40L)
+  expect_equal(rowSums(matrix(ans[["trend"]][,1], nr = 10)), rep(0, 10))
+})
+
+test_that("'draw_vals_hyperrand' with RW2_AR sd 0 con by and finite df maps the reduced series", {
+  prior <- RW2_AR(con = "by", sd = 0, df = 3)
+  n_sim <- 10
+  set.seed(0)
+  vals_hyper <- draw_vals_hyper(prior = prior,
+                                n_sim = n_sim)
+  dimnames_term <- list(time = 1:10, region = 1:4)
+  var_time <- "time"
+  var_age <- "age"
+  set.seed(1)
+  ans <- draw_vals_hyperrand(prior = prior,
+                             vals_hyper = vals_hyper,
+                             dimnames_term = dimnames_term,
+                             var_age = var_age,
+                             var_time = var_time,
+                             n_sim = n_sim)
+  set.seed(1)
+  n_along <- 10
+  n_by <- 4
+  n_free <- n_by - 1L
+  matrix_free <- matrix(seq_len(n_along * n_free) - 1L,
+                        nrow = n_along,
+                        ncol = n_free)
+  levels_free <- seq_len(n_along * n_free)
+  sd_rw <- vals_hyper[["scale_rw"]]
+  sd_init <- 0
+  sd_slope <- prior[["specific"]][["sd_slope"]]
+  trend <- draw_vals_rw2(sd = sd_rw,
+                         sd_init = sd_init,
+                         sd_slope = sd_slope,
+                         matrix_along_by = matrix_free,
+                         levels_effect = levels_free,
+                         df = 3)
+  coef <- vals_hyper[["coef"]]
+  sd_ar <- vals_hyper[["sd_ar"]]
+  error <- draw_vals_ar(coef = coef,
+                        sd = sd_ar,
+                        matrix_along_by = matrix_free,
+                        levels_effect = levels_free)
+  m <- make_matrix_unconstr_constr_along(c(n_along, n_by))
+  trend <- Matrix::as.matrix(m %*% trend)
+  error <- Matrix::as.matrix(m %*% error)
+  levels_effect <- dimnames_to_levels(dimnames_term)
+  dimnames(trend) <- list(levels_effect, NULL)
+  dimnames(error) <- list(levels_effect, NULL)
+  expect_equal(ans[["trend"]], trend)
+  expect_equal(ans[["error"]], error)
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_rw2zeroseasfix - con is 'none'", {
@@ -3148,8 +4081,8 @@ test_that("'draw_vals_hyperrand' works with bage_prior_rw2zeroseasfix - con = 'b
                              var_time = var_time,
                              n_sim = 10)
   expect_identical(names(ans), c("trend", "season"))
-  expect_equal(rowSums(matrix(ans$trend[,1], nr = 3)), rep(0, 3))
-  expect_equal(rowSums(matrix(ans$season[,10], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["trend"]][,1], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["season"]][,10], nr = 3)), rep(0, 3))
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_rw2zeroseasvary - con is 'none'", {
@@ -3188,8 +4121,66 @@ test_that("'draw_vals_hyperrand' works with bage_prior_rw2zeroseasvary - con is 
                                       var_time = var_time,
                                       n_sim = n_sim)
   expect_identical(names(ans), c("trend", "season"))
-  expect_equal(rowSums(matrix(ans$trend[,1], nr = 3)), rep(0, 3))
-  expect_equal(rowSums(matrix(ans$season[,10], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["trend"]][,1], nr = 3)), rep(0, 3))
+  expect_equal(rowSums(matrix(ans[["season"]][,10], nr = 3)), rep(0, 3))
+})
+
+test_that("'draw_vals_hyperrand' with RW2_Seas con by and finite df maps the reduced series", {
+  priors <- list(RW2_Seas(n_seas = 4, s_seas = 0, sd_seas = 0.4, con = "by", df = 3),
+                 RW2_Seas(n_seas = 4, s_seas = 0.3, sd_seas = 0.4, con = "by", df = 3),
+                 RW2_Seas(n_seas = 4, s_seas = 0, sd_seas = 0.4, sd = 0, con = "by", df = 3),
+                 RW2_Seas(n_seas = 4, s_seas = 0.3, sd_seas = 0.4, sd = 0, con = "by", df = 3))
+  dimnames_term <- list(time = 1:8, region = c("a", "b"))
+  var_time <- "time"
+  var_age <- "age"
+  n_sim <- 5
+  n_along <- 8
+  n_by <- 2
+  matrix_along_by <- matrix(seq_len(n_along) - 1L, ncol = 1)
+  levels_free <- seq_len(n_along)
+  m <- make_matrix_unconstr_constr_along(c(n_along, n_by))
+  labels <- dimnames_to_levels(dimnames_term)
+  for (prior in priors) {
+    vary <- inherits(prior, "bage_prior_rw2randomseasvary") ||
+      inherits(prior, "bage_prior_rw2zeroseasvary")
+    zero <- inherits(prior, "bage_prior_rw2zeroseasfix") ||
+      inherits(prior, "bage_prior_rw2zeroseasvary")
+    sd_init <- if (zero) 0 else prior[["specific"]][["sd"]]
+    sd_slope <- prior[["specific"]][["sd_slope"]]
+    set.seed(0)
+    vals_hyper <- draw_vals_hyper(prior = prior, n_sim = n_sim)
+    set.seed(1)
+    ans <- draw_vals_hyperrand(prior = prior,
+                               vals_hyper = vals_hyper,
+                               dimnames_term = dimnames_term,
+                               var_age = var_age,
+                               var_time = var_time,
+                               n_sim = n_sim)
+    sd <- vals_hyper[[nm_sd_innov(prior)]]
+    set.seed(1)
+    trend <- draw_vals_rw2(sd = sd,
+                           sd_init = sd_init,
+                           sd_slope = sd_slope,
+                           matrix_along_by = matrix_along_by,
+                           levels_effect = levels_free,
+                           df = 3)
+    if (vary)
+      season <- draw_vals_seasvary(n_seas = 4,
+                                   sd_init = prior[["specific"]][["sd_seas"]],
+                                   sd_innov = vals_hyper[["sd_seas"]],
+                                   matrix_along_by = matrix_along_by)
+    else
+      season <- draw_vals_seasfix(n_seas = 4,
+                                  sd_init = prior[["specific"]][["sd_seas"]],
+                                  matrix_along_by = matrix_along_by,
+                                  n_sim = n_sim)
+    trend <- Matrix::as.matrix(m %*% trend)
+    season <- Matrix::as.matrix(m %*% season)
+    dimnames(trend) <- list(labels, NULL)
+    dimnames(season) <- list(labels, NULL)
+    expect_equal(ans[["trend"]], trend, info = class(prior)[[1L]])
+    expect_equal(ans[["season"]], season, info = class(prior)[[1L]])
+  }
 })
 
 test_that("'draw_vals_hyperrand' works with bage_prior_svd_lin", {
@@ -3223,8 +4214,8 @@ test_that("'draw_vals_hyperrand' works with bage_prior_svd_lin", {
                                                            var_age = var_age,
                                                            var_sexgender = var_sexgender,
                                                            append_zero = FALSE)
-  slope <- draw_vals_slope(mean_slope = prior$specific$mean_slope,
-                           sd_slope = prior$specifi$sd_slope,
+  slope <- draw_vals_slope(mean_slope = prior[["specific"]][["mean_slope"]],
+                           sd_slope = prior[["specific"]][["sd_slope"]],
                            matrix_along_by = matrix_along_by,
                            n_sim = n_sim)
   rownames(slope) <- paste0("slope.comp", 1:3, ".", rep(1:3, each = 3))
@@ -3232,7 +4223,7 @@ test_that("'draw_vals_hyperrand' works with bage_prior_svd_lin", {
   trend <- draw_vals_lintrend(slope = slope,
                               matrix_along_by = matrix_along_by,
                               labels = labels)
-  error <- draw_vals_norm(sd = vals_hyper$sd,
+  error <- draw_vals_norm(sd = vals_hyper[["sd"]],
                           labels = labels)
   ans_expected <- list(slope = slope, trend = trend, error = error)
   expect_identical(ans_obtained, ans_expected)
@@ -3281,11 +4272,12 @@ test_that("'draw_vals_spline' works with 'bage_prior_spline' - con is 'none'", {
                                    n_sim = n_sim)
   set.seed(0)
   matrix_along_by <- matrix(0:27, nr = 7)
-  ans_expected <- draw_vals_rw2(sd = vals_hyper$sd,
-                                sd_init <- prior$specific$sd,
-                                sd_slope = prior$specific$sd_slope,
+  ans_expected <- draw_vals_rw2(sd = vals_hyper[["sd"]],
+                                sd_init <- prior[["specific"]][["sd"]],
+                                sd_slope = prior[["specific"]][["sd_slope"]],
                                 matrix_along_by = matrix_along_by,
-                                levels_effect = levels_spline)
+                                levels_effect = levels_spline,
+                                df = Inf)
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -3309,11 +4301,12 @@ test_that("'draw_vals_spline' works with 'bage_prior_spline' - con is 'by'", {
                                    n_sim = n_sim)
   set.seed(0)
   matrix_along_by <- matrix(0:20, nr = 7)
-  ans_expected <- draw_vals_rw2(sd = vals_hyper$sd,
-                                sd_init <- prior$specific$sd,
-                                sd_slope = prior$specific$sd_slope,
+  ans_expected <- draw_vals_rw2(sd = vals_hyper[["sd"]],
+                                sd_init <- prior[["specific"]][["sd"]],
+                                sd_slope = prior[["specific"]][["sd_slope"]],
                                 matrix_along_by = matrix_along_by,
-                                levels_effect = levels_spline)
+                                levels_effect = levels_spline,
+                                df = Inf)
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -3388,8 +4381,8 @@ test_that("'draw_vals_svd' works with 'bage_prior_svd_ar' - con is 'none'", {
                                 n_sim = n_sim)
   set.seed(0)
   matrix_along_by_free <- t(matrix(0:8, nr = 3))
-  ans_expected <- draw_vals_ar(coef = vals_hyper$coef,
-                               sd = vals_hyper$sd,
+  ans_expected <- draw_vals_ar(coef = vals_hyper[["coef"]],
+                               sd = vals_hyper[["sd"]],
                                matrix_along_by = matrix_along_by_free,
                                levels_effect = levels_svd)
   expect_identical(ans_obtained, ans_expected)
@@ -3422,11 +4415,54 @@ test_that("'draw_vals_svd' works with 'bage_prior_svd_ar' - con is 'by'", {
                                 n_sim = n_sim)
   set.seed(0)
   matrix_along_by_free <- matrix(aperm(array(0:17, dim = c(3, 3, 2)), perm = c(2, 1, 3)), nr = 3)
-  ans_expected <- draw_vals_ar(coef = vals_hyper$coef,
-                               sd = vals_hyper$sd,
+  ans_expected <- draw_vals_ar(coef = vals_hyper[["coef"]],
+                               sd = vals_hyper[["sd"]],
                                matrix_along_by = matrix_along_by_free,
                                levels_effect = levels_svd)
   expect_identical(ans_obtained, ans_expected)
+})
+
+test_that("'draw_vals_svd' uses t innovations with SVD_DRW and SVD_DRW2 priors with df", {
+  dimnames_term <- list(time = 2001:2005,
+                        age = c(0:79, "80+"))
+  levels_svd <- paste(paste0("comp", 1:3),
+                      rep(2001:2005, each = 3),
+                      sep = ".")
+  matrix_along_by_free <- t(matrix(0:14, nr = 3))
+  for (prior in list(SVD_DRW(HMD, df = 3), SVD_DRW(HMD, sd = 0, df = 3),
+                     SVD_DRW2(HMD, df = 3), SVD_DRW2(HMD, sd = 0, df = 3))) {
+    set.seed(0)
+    vals_hyper <- draw_vals_hyper(prior = prior, n_sim = 4)
+    set.seed(1)
+    ans_obtained <- draw_vals_svd(prior = prior,
+                                  vals_hyper = vals_hyper,
+                                  dimnames_term = dimnames_term,
+                                  var_time = "time",
+                                  var_age = "age",
+                                  var_sexgender = "sex",
+                                  levels_svd = levels_svd,
+                                  n_sim = 4)
+    sd_init <- prior[["specific"]][["sd"]]
+    if (is.null(sd_init))
+      sd_init <- 0
+    set.seed(1)
+    if (inherits(prior, c("bage_prior_svd_drwrandom", "bage_prior_svd_drwzero")))
+      ans_expected <- draw_vals_drw(sd = vals_hyper[["scale"]],
+                                    sd_init = sd_init,
+                                    coef = vals_hyper[["coef"]],
+                                    matrix_along_by = matrix_along_by_free,
+                                    levels_effect = levels_svd,
+                                    df = 3)
+    else
+      ans_expected <- draw_vals_drw2(sd = vals_hyper[["scale"]],
+                                     sd_init = sd_init,
+                                     sd_slope = prior[["specific"]][["sd_slope"]],
+                                     coef = vals_hyper[["coef"]],
+                                     matrix_along_by = matrix_along_by_free,
+                                     levels_effect = levels_svd,
+                                     df = 3)
+    expect_identical(ans_obtained, ans_expected)
+  }
 })
 
 test_that("'draw_vals_svd' works with 'bage_prior_svd_drwrandom'", {
@@ -3454,11 +4490,12 @@ test_that("'draw_vals_svd' works with 'bage_prior_svd_drwrandom'", {
                                 n_sim = n_sim)
   set.seed(0)
   matrix_along_by_free <- t(matrix(0:14, nr = 3))
-  ans_expected <- draw_vals_drw(sd = vals_hyper$sd,
-                                sd_init = prior$specific$sd,
-                                coef = vals_hyper$coef,
+  ans_expected <- draw_vals_drw(sd = vals_hyper[["sd"]],
+                                sd_init = prior[["specific"]][["sd"]],
+                                coef = vals_hyper[["coef"]],
                                 matrix_along_by = matrix_along_by_free,
-                                levels_effect = levels_svd)
+                                levels_effect = levels_svd,
+                                df = Inf)
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -3487,11 +4524,12 @@ test_that("'draw_vals_svd' works with 'bage_prior_svd_drwzero'", {
                                 n_sim = n_sim)
   set.seed(0)
   matrix_along_by_free <- t(matrix(0:14, nr = 3))
-  ans_expected <- draw_vals_drw(sd = vals_hyper$sd,
+  ans_expected <- draw_vals_drw(sd = vals_hyper[["sd"]],
                                 sd_init = 0,
-                                coef = vals_hyper$coef,
+                                coef = vals_hyper[["coef"]],
                                 matrix_along_by = matrix_along_by_free,
-                                levels_effect = levels_svd)
+                                levels_effect = levels_svd,
+                                df = Inf)
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -3520,12 +4558,13 @@ test_that("'draw_vals_svd' works with 'bage_prior_svd_drw2random'", {
                                 n_sim = n_sim)
   set.seed(0)
   matrix_along_by_free <- t(matrix(0:14, nr = 3))
-  ans_expected <- draw_vals_drw2(sd = vals_hyper$sd,
-                                 sd_init = prior$specific$sd,
-                                 sd_slope = prior$specific$sd_slope,
-                                 coef = vals_hyper$coef,
+  ans_expected <- draw_vals_drw2(sd = vals_hyper[["sd"]],
+                                 sd_init = prior[["specific"]][["sd"]],
+                                 sd_slope = prior[["specific"]][["sd_slope"]],
+                                 coef = vals_hyper[["coef"]],
                                  matrix_along_by = matrix_along_by_free,
-                                 levels_effect = levels_svd)
+                                 levels_effect = levels_svd,
+                                 df = Inf)
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -3554,12 +4593,13 @@ test_that("'draw_vals_svd' works with 'bage_prior_svd_drw2zero'", {
                                 n_sim = n_sim)
   set.seed(0)
   matrix_along_by_free <- t(matrix(0:14, nr = 3))
-  ans_expected <- draw_vals_drw2(sd = vals_hyper$sd,
+  ans_expected <- draw_vals_drw2(sd = vals_hyper[["sd"]],
                                  sd_init = 0,
-                                 sd_slope = prior$specific$sd_slope,
-                                 coef = vals_hyper$coef,
+                                 sd_slope = prior[["specific"]][["sd_slope"]],
+                                 coef = vals_hyper[["coef"]],
                                  matrix_along_by = matrix_along_by_free,
-                                 levels_effect = levels_svd)
+                                 levels_effect = levels_svd,
+                                 df = Inf)
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -3575,30 +4615,31 @@ test_that("'draw_vals_svd' works with 'bage_prior_svd_lin'", {
   var_time <- "time"
   var_age <- "age"
   var_sexgender <- "sex"
-  levels_svd <- paste(paste0("comp", 1:3),
-                      rep(1:3, each = 3),
-                      rep(2001:2005, each = 9),
-                      sep = ".")
-  set.seed(0)
+  levels_svd <- make_levels_svd_term(prior = prior,
+                                     dimnames_term = dimnames_term,
+                                     var_time = var_time,
+                                     var_age = var_age,
+                                     var_sexgender = var_sexgender)
+  vals_hyperrand <- draw_vals_hyperrand(prior = prior,
+                                        vals_hyper = vals_hyper,
+                                        dimnames_term = dimnames_term,
+                                        var_time = var_time,
+                                        var_age = var_age,
+                                        var_sexgender = var_sexgender,
+                                        n_sim = n_sim)
   ans_obtained <- draw_vals_svd(prior = prior,
                                 vals_hyper = vals_hyper,
+                                vals_hyperrand = vals_hyperrand,
                                 dimnames_term = dimnames_term,
                                 var_time = var_time,
                                 var_age = var_age,
                                 var_sexgender = var_sexgender,
                                 levels_svd = levels_svd,
                                 n_sim = n_sim)
-  set.seed(0)
-  matrix_along_by_free <- matrix(aperm(array(0:44, c(3, 3, 5)), c(3, 1, 2)), nr = 5)
-  slope <- draw_vals_slope(mean_slope = prior$specifi$mean_slope,
-                           sd_slope = prior$specific$sd_slope,
-                           matrix_along_by = matrix_along_by_free,
-                           n_sim = n_sim)
-  ans_expected <- draw_vals_lin(slope = slope,
-                                sd = vals_hyper$sd,
-                                matrix_along_by = matrix_along_by_free,
-                                labels = levels_svd)
-  expect_identical(ans_obtained, ans_expected)
+  ans_expected <- vals_hyperrand[["trend"]] + vals_hyperrand[["error"]]
+  dimnames(ans_expected) <- list(levels_svd, NULL)
+  expect_equal(ans_obtained, ans_expected)
+  expect_identical(rownames(vals_hyperrand[["trend"]]), levels_svd)
 })
 
 test_that("'draw_vals_svd' works with 'bage_prior_svd_linex'", {
@@ -3628,8 +4669,8 @@ test_that("'draw_vals_svd' works with 'bage_prior_svd_linex'", {
                                 n_sim = n_sim)
   set.seed(0)
   matrix_along_by_free <- matrix(aperm(array(0:44, c(3, 3, 5)), c(3, 1, 2)), nr = 5)
-  slope <- draw_vals_slope(mean_slope = prior$specifi$mean_slope,
-                           sd_slope = prior$specific$sd_slope,
+  slope <- draw_vals_slope(mean_slope = prior[["specific"]][["mean_slope"]],
+                           sd_slope = prior[["specific"]][["sd_slope"]],
                            matrix_along_by = matrix_along_by_free,
                            n_sim = n_sim)
   ans <- draw_vals_lintrend(slope = slope,
@@ -3668,10 +4709,11 @@ test_that("'draw_vals_svd' works with 'bage_prior_svd_rwrandom'", {
                                 n_sim = n_sim)
   set.seed(0)
   matrix_along_by_free <- matrix(aperm(array(0:44, c(3, 3, 5)), c(3, 1, 2)), nr = 5)
-  ans_expected <- draw_vals_rw(sd = vals_hyper$sd,
-                               sd_init = prior$specific$sd,
+  ans_expected <- draw_vals_rw(sd = vals_hyper[["sd"]],
+                               sd_init = prior[["specific"]][["sd"]],
                                matrix_along_by = matrix_along_by_free,
-                               levels_effect = levels_svd)
+                               levels_effect = levels_svd,
+                               df = Inf)
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -3700,10 +4742,11 @@ test_that("'draw_vals_svd' works with 'bage_prior_svd_rwzero'", {
                                 n_sim = n_sim)
   set.seed(0)
   matrix_along_by_free <- t(matrix(0:14, nr = 3))
-  ans_expected <- draw_vals_rw(sd = vals_hyper$sd,
+  ans_expected <- draw_vals_rw(sd = vals_hyper[["sd"]],
                                sd_init = 0,
                                matrix_along_by = matrix_along_by_free,
-                               levels_effect = levels_svd)
+                               levels_effect = levels_svd,
+                               df = Inf)
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -3732,11 +4775,12 @@ test_that("'draw_vals_svd' works with 'bage_prior_svd_rw2random'", {
                                 n_sim = n_sim)
   set.seed(0)
   matrix_along_by_free <- t(matrix(0:14, nr = 3))
-  ans_expected <- draw_vals_rw2(sd = vals_hyper$sd,
-                                sd_init = prior$specific$sd,
-                                sd_slope = prior$specific$sd_slope,
+  ans_expected <- draw_vals_rw2(sd = vals_hyper[["sd"]],
+                                sd_init = prior[["specific"]][["sd"]],
+                                sd_slope = prior[["specific"]][["sd_slope"]],
                                 matrix_along_by = matrix_along_by_free,
-                                levels_effect = levels_svd)
+                                levels_effect = levels_svd,
+                                df = Inf)
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -3765,11 +4809,12 @@ test_that("'draw_vals_svd' works with 'bage_prior_svd_rw2zero'", {
                                 n_sim = n_sim)
   set.seed(0)
   matrix_along_by_free <- t(matrix(0:14, nr = 3))
-  ans_expected <- draw_vals_rw2(sd = vals_hyper$sd,
+  ans_expected <- draw_vals_rw2(sd = vals_hyper[["sd"]],
                                 sd_init = 0,
-                                sd_slope = prior$specific$sd_slope,
+                                sd_slope = prior[["specific"]][["sd_slope"]],
                                 matrix_along_by = matrix_along_by_free,
-                                levels_effect = levels_svd)
+                                levels_effect = levels_svd,
+                                df = Inf)
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -3809,7 +4854,7 @@ test_that("'forecast_term' works with bage_prior_ar", {
   components <- vctrs::vec_rbind(tibble::tibble(term = "year",
                                                 component = "hyper",
                                                 level = c("coef", "coef", "coef", "sd"),
-                                                .fitted = rvec::runif_rvec(n = 4, n_draw = 10)),
+                                                .fitted = vctrs::vec_c(rvec_ar_coef(n_coef = 3, n_draw = 10), rvec::runif_rvec(n = 1, n_draw = 10))),
                                  tibble::tibble(term = "year",
                                                 component = "effect",
                                                 level = letters[1:5],
@@ -3825,30 +4870,33 @@ test_that("'forecast_term' works with bage_prior_ar", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = "effect",
                                  level = letters[6:11])
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  coef <- components$.fitted[components$level == "coef"]
-  sd <- components$.fitted[components$level == "sd"]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 6, n_draw = 10)
+  coef <- components[[".fitted"]][components[["level"]] == "coef"]
+  sd <- components[[".fitted"]][components[["level"]] == "sd"]
+  psi_sq <- function(phi) sum(stats::ARMAtoMA(ar = phi, lag.max = 1000)^2)
+  ratio <- apply(as.matrix(coef), 2, function(phi) 1 / sqrt(1 + psi_sq(phi)))
+  sd_innov <- sd * rvec::rvec_dbl(matrix(ratio, nrow = 1))
   set.seed(1)
-  ans_expected$.fitted[1] <- rvec::rnorm_rvec(n = 1,
-                                              mean = sum(rev(coef) * components$.fitted[4 + 3:5]),
-                                              sd = sd)
-  ans_expected$.fitted[2] <- rvec::rnorm_rvec(n = 1,
-                                              mean = sum(rev(coef) * c(components$.fitted[4 + 4:5],
-                                                                  ans_expected$.fitted[1])),
-                                              sd = sd)
-  ans_expected$.fitted[3] <- rvec::rnorm_rvec(n = 1,
-                                              mean = sum(rev(coef) * c(components$.fitted[4 + 5],
-                                                                  ans_expected$.fitted[1:2])),
-                                              sd = sd)
-  ans_expected$.fitted[4] <- rvec::rnorm_rvec(n = 1,
-                                              mean = sum(rev(coef) * ans_expected$.fitted[1:3]),
-                                              sd = sd)
-  ans_expected$.fitted[5] <- rvec::rnorm_rvec(n = 1,
-                                              mean = sum(rev(coef) * ans_expected$.fitted[2:4]),
-                                              sd = sd)
-  ans_expected$.fitted[6] <- rvec::rnorm_rvec(n = 1,
-                                              mean = sum(rev(coef) * ans_expected$.fitted[3:5]),
-                                              sd = sd)
+  ans_expected[[".fitted"]][1] <- rvec::rnorm_rvec(n = 1,
+                                              mean = sum(rev(coef) * components[[".fitted"]][4 + 3:5]),
+                                              sd = sd_innov)
+  ans_expected[[".fitted"]][2] <- rvec::rnorm_rvec(n = 1,
+                                              mean = sum(rev(coef) * c(components[[".fitted"]][4 + 4:5],
+                                                                  ans_expected[[".fitted"]][1])),
+                                              sd = sd_innov)
+  ans_expected[[".fitted"]][3] <- rvec::rnorm_rvec(n = 1,
+                                              mean = sum(rev(coef) * c(components[[".fitted"]][4 + 5],
+                                                                  ans_expected[[".fitted"]][1:2])),
+                                              sd = sd_innov)
+  ans_expected[[".fitted"]][4] <- rvec::rnorm_rvec(n = 1,
+                                              mean = sum(rev(coef) * ans_expected[[".fitted"]][1:3]),
+                                              sd = sd_innov)
+  ans_expected[[".fitted"]][5] <- rvec::rnorm_rvec(n = 1,
+                                              mean = sum(rev(coef) * ans_expected[[".fitted"]][2:4]),
+                                              sd = sd_innov)
+  ans_expected[[".fitted"]][6] <- rvec::rnorm_rvec(n = 1,
+                                              mean = sum(rev(coef) * ans_expected[[".fitted"]][3:5]),
+                                              sd = sd_innov)
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -3865,7 +4913,7 @@ test_that("'forecast_term' works with bage_prior_ar - con is 'by'", {
     tibble::tibble(term = "year:reg",
                    component = "hyper",
                    level = c("coef", "coef", "coef", "sd"),
-                   .fitted = rvec::runif_rvec(n = 4, n_draw = 10)),
+                   .fitted = vctrs::vec_c(rvec_ar_coef(n_coef = 3, n_draw = 10), rvec::runif_rvec(n = 1, n_draw = 10))),
     tibble::tibble(term = "year:reg", component = "effect",
                    level = paste(2001:2005, rep(1:2, each = 5), sep = "."),
                    .fitted = rvec::rnorm_rvec(n = 10, n_draw = 10))
@@ -3878,7 +4926,57 @@ test_that("'forecast_term' works with bage_prior_ar - con is 'by'", {
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[1:6], -ans$.fitted[7:12])  
+  expect_equal(ans[[".fitted"]][1:6], -ans[[".fitted"]][7:12])  
+})
+
+test_that("'forecast_term' with AR con by continues one reduced series", {
+  set.seed(0)
+  prior <- AR(n_coef = 2, con = "by")
+  dimnames_term <- list(year = 2001:2005,
+                        reg = 1:2)
+  var_time <- "year"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  labels_forecast <- as.character(2006:2011)
+  components <- vctrs::vec_rbind(
+    tibble::tibble(term = "year:reg",
+                   component = "hyper",
+                   level = c("coef", "coef", "sd"),
+                   .fitted = vctrs::vec_c(rvec_ar_coef(n_coef = 2, n_draw = 10),
+                                          rvec::runif_rvec(n = 1, n_draw = 10))),
+    tibble::tibble(term = "year:reg",
+                   component = "effect",
+                   level = paste(2001:2005, rep(1:2, each = 5), sep = "."),
+                   .fitted = rvec::rnorm_rvec(n = 10, n_draw = 10))
+  )
+  set.seed(1)
+  ans <- forecast_term(prior = prior,
+                       dimnames_term = dimnames_term,
+                       var_time = var_time,
+                       var_age = var_age,
+                       var_sexgender = var_sexgender,
+                       components = components,
+                       labels_forecast = labels_forecast)
+  Z <- make_matrix_unconstr_constr(2)
+  beta_second_last <- components[[".fitted"]][c(7, 12)]
+  beta_last <- components[[".fitted"]][c(8, 13)]
+  alpha_second_last <- t(Z) %*% beta_second_last
+  alpha_last <- t(Z) %*% beta_last
+  n_along_est <- 5
+  n_free <- 1
+  ar_est_free <- rep(alpha_last[[1]], times = n_along_est * n_free)
+  ar_est_free[n_along_est - 1L] <- alpha_second_last
+  ar_est_free[n_along_est] <- alpha_last
+  coef <- components[[".fitted"]][1:2]
+  sd <- components[[".fitted"]][3]
+  set.seed(1)
+  alpha_forecast <- forecast_ar(ar_est = ar_est_free,
+                                coef = coef,
+                                sd = sd,
+                                matrix_along_by_est = matrix(0:4, ncol = 1),
+                                matrix_along_by_forecast = matrix(0:5, ncol = 1))
+  m <- make_matrix_unconstr_constr_along(c(6, 2))
+  expect_equal(ans[[".fitted"]], m %*% alpha_forecast)
 })
 
 test_that("'forecast_term' works with bage_prior_drwrandom", {
@@ -3906,10 +5004,88 @@ test_that("'forecast_term' works with bage_prior_drwrandom", {
                        components = components,
                        labels_forecast = labels_forecast)
   set.seed(1)
-  expect_equal(ans$.fitted[[1]],
+  expect_equal(ans[[".fitted"]][[1]],
                rvec::rnorm_rvec(n = 1,
-                                mean = components$.fitted[7] * components$.fitted[1],
-                                sd = components$.fitted[2]))
+                                mean = components[[".fitted"]][7] * components[[".fitted"]][1],
+                                sd = components[[".fitted"]][2]))
+})
+
+test_that("'forecast_term' uses t innovations with DRW and DRW2 priors with df", {
+  dimnames_term <- list(year = letters[1:5])
+  labels_forecast <- letters[6:7]
+  for (prior in list(DRW(df = 4), DRW(sd = 0, df = 4), DRW2(df = 4), DRW2(sd = 0, df = 4))) {
+    set.seed(0)
+    components <- vctrs::vec_rbind(tibble::tibble(term = "year",
+                                                  component = "hyper",
+                                                  level = c("scale", "coef"),
+                                                  .fitted = rvec::runif_rvec(n = 2, n_draw = 10)),
+                                   tibble::tibble(term = "year",
+                                                  component = "effect",
+                                                  level = letters[1:5],
+                                                  .fitted = rvec::rnorm_rvec(n = 5, n_draw = 10)))
+    fitted <- components[[".fitted"]]
+    set.seed(1)
+    ans <- forecast_term(prior = prior,
+                         dimnames_term = dimnames_term,
+                         var_time = "year",
+                         var_age = "age",
+                         var_sexgender = "sex",
+                         components = components,
+                         labels_forecast = labels_forecast)
+    is_drw2 <- inherits(prior, c("bage_prior_drw2random", "bage_prior_drw2zero"))
+    forecast_fun <- if (is_drw2) forecast_drw2 else forecast_drw
+    set.seed(1)
+    expected <- forecast_fun(rw_est = fitted[3:7],
+                             sd = fitted[1],
+                             coef = fitted[2],
+                             matrix_along_by_est = matrix(0:4, nc = 1),
+                             matrix_along_by_forecast = matrix(0:1, nc = 1),
+                             df = 4)
+    expect_equal(ans[[".fitted"]], expected)
+  }
+})
+
+test_that("'forecast_term' with DRW con by and finite df continues one reduced walk", {
+  set.seed(0)
+  prior <- DRW(con = "by", df = 3)
+  dimnames_term <- list(year = 2001:2005,
+                        reg = 1:2)
+  var_time <- "year"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  labels_forecast <- as.character(2006:2011)
+  components <- vctrs::vec_rbind(tibble::tibble(term = "year:reg",
+                                                component = "hyper",
+                                                level = c("sd", "coef"),
+                                                .fitted = rvec::runif_rvec(n = 2, n_draw = 10)),
+                                 tibble::tibble(term = "year:reg",
+                                                component = "effect",
+                                                level = paste(2001:2005,
+                                                              rep(1:2, each = 5),
+                                                              sep = "."),
+                                                .fitted = rvec::rnorm_rvec(n = 10, n_draw = 10)))
+  set.seed(1)
+  ans <- forecast_term(prior = prior,
+                       dimnames_term = dimnames_term,
+                       var_time = var_time,
+                       var_age = var_age,
+                       var_sexgender = var_sexgender,
+                       components = components,
+                       labels_forecast = labels_forecast)
+  Z <- make_matrix_unconstr_constr(2)
+  beta_last <- components[[".fitted"]][c(7, 12)]
+  alpha_last <- t(Z) %*% beta_last
+  sd <- components[[".fitted"]][1]
+  coef <- components[[".fitted"]][2]
+  set.seed(1)
+  alpha_forecast <- rep(alpha_last, times = 6)
+  state <- alpha_last
+  for (j in seq_len(6)) {
+    state <- coef * state + draw_innov_rvec(n = 1L, sd = sd, df = 3)
+    alpha_forecast[j] <- state
+  }
+  m <- make_matrix_unconstr_constr_along(c(6, 2))
+  expect_equal(ans[[".fitted"]], m %*% alpha_forecast)
 })
 
 test_that("'forecast_term' works with bage_prior_drwzero", {
@@ -3937,10 +5113,10 @@ test_that("'forecast_term' works with bage_prior_drwzero", {
                        components = components,
                        labels_forecast = labels_forecast)
   set.seed(1)
-  expect_equal(ans$.fitted[[1]],
+  expect_equal(ans[[".fitted"]][[1]],
                rvec::rnorm_rvec(n = 1,
-                                mean = components$.fitted[7] * components$.fitted[1],
-                                sd = components$.fitted[2]))
+                                mean = components[[".fitted"]][7] * components[[".fitted"]][1],
+                                sd = components[[".fitted"]][2]))
 })
 
 test_that("'forecast_term' works with bage_prior_drw2random", {
@@ -3968,11 +5144,11 @@ test_that("'forecast_term' works with bage_prior_drw2random", {
                        components = components,
                        labels_forecast = labels_forecast)
   set.seed(1)
-  expect_equal(ans$.fitted[[1]],
+  expect_equal(ans[[".fitted"]][[1]],
                rvec::rnorm_rvec(n = 1,
-                                mean = components$.fitted[7] +
-                                  components$.fitted[1] * (components$.fitted[7] - components$.fitted[6]),
-                                sd = components$.fitted[2]))
+                                mean = components[[".fitted"]][7] +
+                                  components[[".fitted"]][1] * (components[[".fitted"]][7] - components[[".fitted"]][6]),
+                                sd = components[[".fitted"]][2]))
 })
 
 test_that("'forecast_term' works with bage_prior_drw2zero", {
@@ -4000,11 +5176,60 @@ test_that("'forecast_term' works with bage_prior_drw2zero", {
                        components = components,
                        labels_forecast = labels_forecast)
   set.seed(1)
-  expect_equal(ans$.fitted[[1]],
+  expect_equal(ans[[".fitted"]][[1]],
                rvec::rnorm_rvec(n = 1,
-                                mean = components$.fitted[7] +
-                                  components$.fitted[1] * (components$.fitted[7] - components$.fitted[6]),
-                                sd = components$.fitted[2]))
+                                mean = components[[".fitted"]][7] +
+                                  components[[".fitted"]][1] * (components[[".fitted"]][7] - components[[".fitted"]][6]),
+                                sd = components[[".fitted"]][2]))
+})
+
+test_that("'forecast_term' with DRW2 con by and finite df continues one reduced walk", {
+  set.seed(0)
+  prior <- DRW2(con = "by", df = 3)
+  dimnames_term <- list(year = 2001:2005,
+                        reg = 1:2)
+  var_time <- "year"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  labels_forecast <- as.character(2006:2011)
+  components <- vctrs::vec_rbind(tibble::tibble(term = "year:reg",
+                                                component = "hyper",
+                                                level = c("sd", "coef"),
+                                                .fitted = rvec::runif_rvec(n = 2, n_draw = 10)),
+                                 tibble::tibble(term = "year:reg",
+                                                component = "effect",
+                                                level = paste(2001:2005,
+                                                              rep(1:2, each = 5),
+                                                              sep = "."),
+                                                .fitted = rvec::rnorm_rvec(n = 10, n_draw = 10)))
+  set.seed(1)
+  ans <- forecast_term(prior = prior,
+                       dimnames_term = dimnames_term,
+                       var_time = var_time,
+                       var_age = var_age,
+                       var_sexgender = var_sexgender,
+                       components = components,
+                       labels_forecast = labels_forecast)
+  Z <- make_matrix_unconstr_constr(2)
+  beta_second_last <- components[[".fitted"]][c(6, 11)]
+  beta_last <- components[[".fitted"]][c(7, 12)]
+  alpha_second_last <- t(Z) %*% beta_second_last
+  alpha_last <- t(Z) %*% beta_last
+  sd <- components[[".fitted"]][1]
+  coef <- components[[".fitted"]][2]
+  set.seed(1)
+  alpha_forecast <- rep(alpha_last, times = 6)
+  state_prev <- alpha_second_last
+  state <- alpha_last
+  for (j in seq_len(6)) {
+    state_new <- state + coef * (state - state_prev) +
+      draw_innov_rvec(n = 1L, sd = sd, df = 3)
+    state_prev <- state
+    state <- state_new
+    alpha_forecast[j] <- state
+  }
+  m <- make_matrix_unconstr_constr_along(c(6, 2))
+  expect_equal(ans[[".fitted"]], m %*% alpha_forecast)
 })
 
 test_that("'forecast_term' works with bage_prior_lin - con is 'none'", {
@@ -4040,11 +5265,11 @@ test_that("'forecast_term' works with bage_prior_lin - con is 'none'", {
                                  level = paste(2006:2011,
                                                rep(1:2, each = 6),
                                                sep = "."))
-  slope <- components$.fitted[components$level == "slope"]
-  sd <- components$.fitted[components$level == "sd"]
+  slope <- components[[".fitted"]][components[["level"]] == "slope"]
+  sd <- components[[".fitted"]][components[["level"]] == "sd"]
   set.seed(1)
   intercept <- -0.5 * 6 * slope
-  ans_expected$.fitted <- c(rvec::rnorm_rvec(n = 6,
+  ans_expected[[".fitted"]] <- c(rvec::rnorm_rvec(n = 6,
                                              mean = intercept[1] + (6:11) * slope[1],
                                              sd = sd),
                             rvec::rnorm_rvec(n = 6,
@@ -4081,7 +5306,7 @@ test_that("'forecast_term' works with bage_prior_lin - con is 'by'", {
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[4], -ans$.fitted[10])
+  expect_equal(ans[[".fitted"]][4], -ans[[".fitted"]][10])
 })
 
 test_that("'forecast_term' works with bage_prior_linar - n_by = 1", {
@@ -4094,7 +5319,7 @@ test_that("'forecast_term' works with bage_prior_linar - n_by = 1", {
   components <- vctrs::vec_rbind(tibble::tibble(term = "year",
                                                 component = "hyper",
                                                 level = c("slope", "sd", "coef1", "coef2"),
-                                                .fitted = rvec::runif_rvec(n = 4, n_draw = 10)),
+                                                .fitted = vctrs::vec_c(rvec::runif_rvec(n = 2, n_draw = 10), rvec_ar_coef(n_coef = 2, n_draw = 10))),
                                  tibble::tibble(term = "year",
                                                 component = "effect",
                                                 level = as.character(2001:2005),
@@ -4108,34 +5333,37 @@ test_that("'forecast_term' works with bage_prior_linar - n_by = 1", {
                                 var_sexgender = var_sexgender,
                                 components = components,
                                 labels_forecast = labels_forecast)
-  effect <- components$.fitted[components$component == "effect"]
-  slope <- components$.fitted[components$level == "slope"]
+  effect <- components[[".fitted"]][components[["component"]] == "effect"]
+  slope <- components[[".fitted"]][components[["level"]] == "slope"]
   intercept <- -0.5 * 6 * slope
-  sd <- components$.fitted[components$level == "sd"]
-  coef <- components$.fitted[components$level %in% c("coef1", "coef2")]
+  sd <- components[[".fitted"]][components[["level"]] == "sd"]
+  coef <- components[[".fitted"]][components[["level"]] %in% c("coef1", "coef2")]
+  psi_sq <- function(phi) sum(stats::ARMAtoMA(ar = phi, lag.max = 1000)^2)
+  ratio <- apply(as.matrix(coef), 2, function(phi) 1 / sqrt(1 + psi_sq(phi)))
+  sd_innov <- sd * rvec::rvec_dbl(matrix(ratio, nrow = 1))
   error_forecast <- rep(effect[[1]], 6)
   set.seed(1)
   trend_forecast <- intercept + slope * (6:11)
   error_forecast[1] <- rvec::rnorm_rvec(n = 1,
-                               mean = sum(rev(coef) * (components$.fitted[4 + 4:5] -
+                               mean = sum(rev(coef) * (components[[".fitted"]][4 + 4:5] -
                                                     (intercept + slope * (4:5)))),
-                               sd = sd)
+                               sd = sd_innov)
   error_forecast[2] <- rvec::rnorm_rvec(n = 1,
-                               mean = sum(rev(coef) * c(components$.fitted[4 + 5] - (intercept + slope * 5),
+                               mean = sum(rev(coef) * c(components[[".fitted"]][4 + 5] - (intercept + slope * 5),
                                                    error_forecast[1])),
-                               sd = sd)
+                               sd = sd_innov)
   error_forecast[3] <- rvec::rnorm_rvec(n = 1,
                                mean = sum(rev(coef) * (error_forecast[1:2])),
-                               sd = sd)
+                               sd = sd_innov)
   error_forecast[4] <- rvec::rnorm_rvec(n = 1,
                                mean = sum(rev(coef) * (error_forecast[2:3])),
-                               sd = sd)
+                               sd = sd_innov)
   error_forecast[5] <- rvec::rnorm_rvec(n = 1,
                                mean = sum(rev(coef) * (error_forecast[3:4])),
-                               sd = sd)
+                               sd = sd_innov)
   error_forecast[6] <- rvec::rnorm_rvec(n = 1,
                                mean = sum(rev(coef) * (error_forecast[4:5])),
-                               sd = sd)
+                               sd = sd_innov)
   effect_forecast <- trend_forecast + error_forecast
   ans_expected <- tibble::tibble(term = "year",
                                  component = rep(c("effect", "trend", "error"), each = 6),
@@ -4145,33 +5373,100 @@ test_that("'forecast_term' works with bage_prior_linar - n_by = 1", {
 })
 
 test_that("'forecast_term' works with bage_prior_linar - con is 'by'", {
-  set.seed(0)
-  prior <- Lin_AR1(con = 'by')
-  dimnames_term <- list(year = 2001:2005,
-                        reg = 1:2)
+  priors <- list(Lin_AR(con = "by"),
+                 Lin_AR1(con = "by"))
+  dimnames_term <- list(year = 2001:2005, reg = 1:2)
   var_time <- "year"
   var_age <- "age"
   var_sexgender <- "sex"
-  components <- vctrs::vec_rbind(tibble::tibble(term = "year:reg",
-                                                component = "hyper",
-                                                level = c("slope", "slope", "sd", "coef"),
-                                                .fitted = rvec::runif_rvec(n = 4, n_draw = 10)),
-                                 tibble::tibble(term = "year:reg",
-                                                component = "effect",
-                                                level = paste(2001:2005,
-                                                              rep(1:2, each = 5),
-                                                              sep = "."),
-                                                .fitted = rvec::rnorm_rvec(n = 10, n_draw = 10)))
   labels_forecast <- 2006:2011
-  set.seed(1)
-  ans <- forecast_term(prior = prior,
-                       dimnames_term = dimnames_term,
-                       var_time = var_time,
-                       var_age = var_age,
-                       var_sexgender = var_sexgender,
-                       components = components,
-                       labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[4], -ans$.fitted[10])
+  dimnames_forecast <- replace(dimnames_term, var_time, list(labels_forecast))
+  n_draw <- 10
+  n_along_est <- 5
+  n_along_forecast <- 6
+  n_by <- 2
+  levels_est <- paste(2001:2005, rep(1:2, each = 5), sep = ".")
+  for (prior in priors) {
+    n_coef <- prior[["specific"]][["n_coef"]]
+    coef_level <- if (n_coef == 1L) "coef" else paste0("coef", seq_len(n_coef))
+    hyper_level <- c("slope", "slope", "sd", coef_level)
+    hyper_fitted <- vctrs::vec_c(rvec::runif_rvec(n = 3, n_draw = n_draw),
+                                 rvec_ar_coef(n_coef = n_coef, n_draw = n_draw))
+    components <- vctrs::vec_rbind(tibble::tibble(term = "year:reg",
+                                                  component = "hyper",
+                                                  level = hyper_level,
+                                                  .fitted = hyper_fitted),
+                                   tibble::tibble(term = "year:reg",
+                                                  component = "effect",
+                                                  level = levels_est,
+                                                  .fitted = rvec::rnorm_rvec(n = length(levels_est),
+                                                                              n_draw = n_draw)))
+    set.seed(1)
+    ans <- forecast_term(prior = prior,
+                         dimnames_term = dimnames_term,
+                         var_time = var_time,
+                         var_age = var_age,
+                         var_sexgender = var_sexgender,
+                         components = components,
+                         labels_forecast = labels_forecast)
+    set.seed(1)
+    term <- "year:reg"
+    slope <- get_from_comp_slope(components = components, term = term)
+    coef <- get_from_comp_coef(components = components, term = term)
+    sd <- get_from_comp_sd(components = components, term = term)
+    effect_est <- get_from_comp_effect(components = components, term = term)
+    matrix_est <- make_matrix_along_by_effect(prior = prior,
+                                              dimnames_term = dimnames_term,
+                                              var_time = var_time,
+                                              var_age = var_age)
+    matrix_forecast <- make_matrix_along_by_effect(prior = prior,
+                                                   dimnames_term = dimnames_forecast,
+                                                   var_time = var_time,
+                                                   var_age = var_age)
+    trend_est <- make_lin_trend(slope = slope,
+                                matrix_along_by = matrix_est)
+    trend_forecast <- forecast_lin_trend(slope = slope,
+                                         matrix_along_by_est = matrix_est,
+                                         matrix_along_by_forecast = matrix_forecast)
+    error_est <- effect_est - trend_est
+    Z <- make_matrix_unconstr_constr(n_by)
+    n_free <- ncol(Z)
+    matrix_est_free <- matrix(seq_len(n_along_est * n_free) - 1L,
+                              nrow = n_along_est,
+                              ncol = n_free)
+    matrix_forecast_free <- matrix(seq_len(n_along_forecast * n_free) - 1L,
+                                   nrow = n_along_forecast,
+                                   ncol = n_free)
+    s_tail <- seq(to = n_along_est, length.out = n_coef)
+    beta_last <- error_est[matrix_est[n_along_est, ] + 1L]
+    alpha_last <- t(Z) %*% beta_last
+    error_free <- rep(alpha_last[[1L]], times = n_along_est * n_free)
+    for (j in seq_len(n_coef)) {
+      i_time <- s_tail[[j]]
+      beta <- error_est[matrix_est[i_time, ] + 1L]
+      alpha <- t(Z) %*% beta
+      i_free <- matrix_est_free[i_time, ] + 1L
+      error_free[i_free] <- alpha
+    }
+    error_forecast_free <- forecast_ar(ar_est = error_free,
+                                       coef = coef,
+                                       sd = sd,
+                                       matrix_along_by_est = matrix_est_free,
+                                       matrix_along_by_forecast = matrix_forecast_free)
+    m <- make_matrix_unconstr_constr_along(c(n_along_forecast, n_by))
+    error_forecast <- m %*% error_forecast_free
+    effect_forecast <- trend_forecast + error_forecast
+    n_level <- n_along_forecast * n_by
+    expect_equal(ans[[".fitted"]][seq_len(n_level)],
+                 effect_forecast,
+                 info = prior[["specific"]][["nm"]])
+    expect_equal(ans[[".fitted"]][seq_len(n_level) + n_level],
+                 trend_forecast,
+                 info = prior[["specific"]][["nm"]])
+    expect_equal(ans[[".fitted"]][seq_len(n_level) + 2L * n_level],
+                 error_forecast,
+                 info = prior[["specific"]][["nm"]])
+  }
 })
 
 
@@ -4207,10 +5502,10 @@ test_that("'forecast_term' works with bage_prior_linex - con is 'none'", {
                                  level = paste(2006:2011,
                                                rep(1:2, each = 6),
                                                sep = "."))
-  slope <- components$.fitted[components$component == "hyper"]
-  effect <- components$.fitted[components$component == "effect"]
+  slope <- components[[".fitted"]][components[["component"]] == "hyper"]
+  effect <- components[[".fitted"]][components[["component"]] == "effect"]
   intercept <- -0.5 * 6 * slope
-  ans_expected$.fitted <- c(intercept[1] + (6:11) * slope[1],
+  ans_expected[[".fitted"]] <- c(intercept[1] + (6:11) * slope[1],
                             intercept[2] + (6:11) * slope[2])
   expect_equal(ans_obtained, ans_expected)
 })
@@ -4246,7 +5541,7 @@ test_that("'forecast_term' works with bage_prior_linex - con is 'by'", {
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[4], -ans$.fitted[10])
+  expect_equal(ans[[".fitted"]][4], -ans[[".fitted"]][10])
 })
 
 test_that("'forecast_term' works with bage_prior_norm", {
@@ -4276,9 +5571,9 @@ test_that("'forecast_term' works with bage_prior_norm", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = "effect",
                                  level = as.character(2006:2011))
-  sd <- components$.fitted[components$level == "sd"]
+  sd <- components[[".fitted"]][components[["level"]] == "sd"]
   set.seed(1)
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 6, mean = 0, sd = sd)
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 6, mean = 0, sd = sd)
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -4306,7 +5601,7 @@ test_that("'forecast_term' works with bage_prior_normfixed", {
                                  component = "effect",
                                  level = as.character(2006:2011))
   set.seed(1)
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 6, mean = 0, sd = 1, n_draw = 10)
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 6, mean = 0, sd = 1, n_draw = 10)
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -4337,15 +5632,15 @@ test_that("'forecast_term' works with bage_prior_rwrandom - n_by = 1", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = "effect",
                                  level = as.character(2006:2011))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd <- components$.fitted[components$level == "sd"]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 6, n_draw = 10)
+  sd <- components[[".fitted"]][components[["level"]] == "sd"]
   set.seed(1)
-  ans_expected$.fitted[1] <- rvec::rnorm_rvec(n = 1,
-                                              mean = components$.fitted[6],
+  ans_expected[[".fitted"]][1] <- rvec::rnorm_rvec(n = 1,
+                                              mean = components[[".fitted"]][6],
                                               sd = sd)
   for (i in 2:6)
-    ans_expected$.fitted[i] <- rvec::rnorm_rvec(n = 1,
-                                                mean = ans_expected$.fitted[i-1],
+    ans_expected[[".fitted"]][i] <- rvec::rnorm_rvec(n = 1,
+                                                mean = ans_expected[[".fitted"]][i-1],
                                                 sd = sd)
   expect_equal(ans_obtained, ans_expected)
 })
@@ -4382,22 +5677,22 @@ test_that("'forecast_term' works with bage_prior_rwrandom - n_by = 2, con is 'no
                                  level = paste(2006:2011,
                                                rep(1:2, each = 6),
                                                sep = "."))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 12, n_draw = 10)
-  sd <- components$.fitted[components$level == "sd"]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 12, n_draw = 10)
+  sd <- components[[".fitted"]][components[["level"]] == "sd"]
   set.seed(1)
-  ans_expected$.fitted[1] <- rvec::rnorm_rvec(n = 1,
-                                              mean = components$.fitted[1 + 5],
+  ans_expected[[".fitted"]][1] <- rvec::rnorm_rvec(n = 1,
+                                              mean = components[[".fitted"]][1 + 5],
                                               sd = sd)
   for (i in 2:6)
-    ans_expected$.fitted[i] <- rvec::rnorm_rvec(n = 1,
-                                                mean = ans_expected$.fitted[i-1],
+    ans_expected[[".fitted"]][i] <- rvec::rnorm_rvec(n = 1,
+                                                mean = ans_expected[[".fitted"]][i-1],
                                                 sd = sd)
-  ans_expected$.fitted[7] <- rvec::rnorm_rvec(n = 1,
-                                              mean = components$.fitted[1 + 10],
+  ans_expected[[".fitted"]][7] <- rvec::rnorm_rvec(n = 1,
+                                              mean = components[[".fitted"]][1 + 10],
                                               sd = sd)
   for (i in 8:12)
-    ans_expected$.fitted[i] <- rvec::rnorm_rvec(n = 1,
-                                                mean = ans_expected$.fitted[i-1],
+    ans_expected[[".fitted"]][i] <- rvec::rnorm_rvec(n = 1,
+                                                mean = ans_expected[[".fitted"]][i-1],
                                                 sd = sd)
   expect_equal(ans_obtained, ans_expected)
 })
@@ -4429,7 +5724,91 @@ test_that("'forecast_term' works with bage_prior_rwrandom - n_by = 2, con is 'by
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[6], -ans$.fitted[12])
+  expect_equal(ans[[".fitted"]][6], -ans[[".fitted"]][12])
+})
+
+test_that("'forecast_term' with RW con by and finite df continues one reduced walk", {
+  set.seed(0)
+  prior <- RW(con = "by", df = 3)
+  dimnames_term <- list(year = 2001:2005,
+                        reg = 1:2)
+  var_time <- "year"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  labels_forecast <- as.character(2006:2011)
+  components <- vctrs::vec_rbind(tibble::tibble(term = "year:reg",
+                                                component = "hyper",
+                                                level = "sd",
+                                                .fitted = rvec::runif_rvec(n = 1, n_draw = 10)),
+                                 tibble::tibble(term = "year:reg",
+                                                component = "effect",
+                                                level = paste(2001:2005,
+                                                              rep(1:2, each = 5),
+                                                              sep = "."),
+                                                .fitted = rvec::rnorm_rvec(n = 10, n_draw = 10)))
+  set.seed(1)
+  ans <- forecast_term(prior = prior,
+                       dimnames_term = dimnames_term,
+                       var_time = var_time,
+                       var_age = var_age,
+                       var_sexgender = var_sexgender,
+                       components = components,
+                       labels_forecast = labels_forecast)
+  Z <- make_matrix_unconstr_constr(2)
+  beta_last <- components[[".fitted"]][c(6, 11)]
+  alpha <- t(Z) %*% beta_last
+  sd <- components[[".fitted"]][1]
+  set.seed(1)
+  alpha_forecast <- rep(alpha, times = 6)
+  for (j in seq_len(6)) {
+    alpha <- alpha + draw_innov_rvec(n = 1L, sd = sd, df = 3)
+    alpha_forecast[j] <- alpha
+  }
+  m <- make_matrix_unconstr_constr_along(c(6, 2))
+  expect_equal(ans[[".fitted"]], m %*% alpha_forecast)
+})
+
+test_that("'forecast_term' with RW con by continues the reduced walk when time is not first", {
+  set.seed(0)
+  prior <- RW(con = "by", df = 3)
+  dimnames_term <- list(reg = 1:2,
+                        year = 2001:2005)
+  var_time <- "year"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  labels_forecast <- as.character(2006:2008)
+  components <- vctrs::vec_rbind(tibble::tibble(term = "reg:year",
+                                                component = "hyper",
+                                                level = "sd",
+                                                .fitted = rvec::runif_rvec(n = 1, n_draw = 4)),
+                                 tibble::tibble(term = "reg:year",
+                                                component = "effect",
+                                                level = paste(rep(1:2, times = 5),
+                                                              rep(2001:2005, each = 2),
+                                                              sep = "."),
+                                                .fitted = rvec::rnorm_rvec(n = 10, n_draw = 4)))
+  set.seed(1)
+  ans <- forecast_term(prior = prior,
+                       dimnames_term = dimnames_term,
+                       var_time = var_time,
+                       var_age = var_age,
+                       var_sexgender = var_sexgender,
+                       components = components,
+                       labels_forecast = labels_forecast)
+  Z <- make_matrix_unconstr_constr(2)
+  beta_last <- components[[".fitted"]][c(10, 11)]
+  alpha <- t(Z) %*% beta_last
+  sd <- components[[".fitted"]][1]
+  set.seed(1)
+  alpha_forecast <- rep(alpha, times = 3)
+  for (j in seq_len(3)) {
+    alpha <- alpha + draw_innov_rvec(n = 1L, sd = sd, df = 3)
+    alpha_forecast[j] <- alpha
+  }
+  m_z <- make_matrix_unconstr_constr_along(c(3, 2))
+  m_from <- make_matrix_perm_along_from_front(i_along = 2L,
+                                              dim_after = c(2, 3))
+  expect_equal(ans[[".fitted"]], (m_from %*% m_z) %*% alpha_forecast)
 })
 
 test_that("'forecast_term' works with bage_prior_rwrandomseasfix", {
@@ -4453,7 +5832,7 @@ test_that("'forecast_term' works with bage_prior_rwrandomseasfix", {
                                                 level = as.character(2001:2005),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 5)))
-  trend <- components$.fitted[2:6] - components$.fitted[7:11]
+  trend <- components[[".fitted"]][2:6] - components[[".fitted"]][7:11]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year",
                                                 component = "trend",
@@ -4470,23 +5849,23 @@ test_that("'forecast_term' works with bage_prior_rwrandomseasfix", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = rep(c("effect", "trend", "season"), each = 6),
                                  level = rep(as.character(2006:2011), 3))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 18, n_draw = 10)
-  rw_est <- components$.fitted[12:16]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 18, n_draw = 10)
+  rw_est <- components[[".fitted"]][12:16]
   rw_forecast <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd <- components$.fitted[[1]]
+  sd <- components[[".fitted"]][[1]]
   set.seed(1)
   rw_forecast[1] <- rvec::rnorm_rvec(n = 1, mean = rw_est[5], sd = sd)
   for (i in 2:6)
     rw_forecast[i] <- rvec::rnorm_rvec(n = 1, mean = rw_forecast[i-1], sd = sd)
-  ans_expected$.fitted[13] <- components$.fitted[8]
-  ans_expected$.fitted[14] <- components$.fitted[7]
-  ans_expected$.fitted[15] <- components$.fitted[8]
-  ans_expected$.fitted[16] <- components$.fitted[7]
-  ans_expected$.fitted[17] <- components$.fitted[8]
-  ans_expected$.fitted[18] <- components$.fitted[7]
-  effect_forecast <- ans_expected$.fitted[13:18] + rw_forecast
-  ans_expected$.fitted[1:6] <- effect_forecast
-  ans_expected$.fitted[7:12] <- rw_forecast
+  ans_expected[[".fitted"]][13] <- components[[".fitted"]][8]
+  ans_expected[[".fitted"]][14] <- components[[".fitted"]][7]
+  ans_expected[[".fitted"]][15] <- components[[".fitted"]][8]
+  ans_expected[[".fitted"]][16] <- components[[".fitted"]][7]
+  ans_expected[[".fitted"]][17] <- components[[".fitted"]][8]
+  ans_expected[[".fitted"]][18] <- components[[".fitted"]][7]
+  effect_forecast <- ans_expected[[".fitted"]][13:18] + rw_forecast
+  ans_expected[[".fitted"]][1:6] <- effect_forecast
+  ans_expected[[".fitted"]][7:12] <- rw_forecast
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -4516,7 +5895,7 @@ test_that("'forecast_term' works with bage_prior_rwrandomseasfix - con is 'by'",
                                                               sep = "."),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 10)))
-  trend <- components$.fitted[2:11] - components$.fitted[12:21]
+  trend <- components[[".fitted"]][2:11] - components[[".fitted"]][12:21]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year:sex",
                                                 component = "trend",
@@ -4532,9 +5911,125 @@ test_that("'forecast_term' works with bage_prior_rwrandomseasfix - con is 'by'",
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[2], -ans$.fitted[8])
-  expect_equal(ans$.fitted[15], -ans$.fitted[21])
-  expect_equal(ans$.fitted[29], -ans$.fitted[35])
+  expect_equal(ans[[".fitted"]][2], -ans[[".fitted"]][8])
+  expect_equal(ans[[".fitted"]][15], -ans[[".fitted"]][21])
+  expect_equal(ans[[".fitted"]][29], -ans[[".fitted"]][35])
+})
+
+test_that("'forecast_term' with RW_Seas con by and finite df continues the reduced series", {
+  priors <- list(RW_Seas(n_seas = 2, s_seas = 0, con = "by", df = 3),
+                 RW_Seas(n_seas = 2, s_seas = 1, con = "by", df = 3),
+                 RW_Seas(n_seas = 2, s_seas = 0, sd = 0, con = "by", df = 3),
+                 RW_Seas(n_seas = 2, s_seas = 1, sd = 0, con = "by", df = 3))
+  dimnames_term <- list(year = 2001:2005, sex = c("f", "m"))
+  var_time <- "year"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  labels_forecast <- as.character(2006:2008)
+  n_draw <- 4
+  n_along_est <- 5
+  n_along_forecast <- 3
+  n_by <- 2
+  n_seas <- 2
+  levels_est <- dimnames_to_levels(dimnames_term)
+  dimnames_forecast <- replace(dimnames_term, var_time, list(labels_forecast))
+  for (prior in priors) {
+    vary <- inherits(prior, "bage_prior_rwrandomseasvary") ||
+      inherits(prior, "bage_prior_rwzeroseasvary")
+    if (vary)
+      hyper <- tibble::tibble(term = "year:sex",
+                              component = "hyper",
+                              level = c("sd_seas", "scale"),
+                              .fitted = rvec::runif_rvec(n = 2, n_draw = n_draw))
+    else
+      hyper <- tibble::tibble(term = "year:sex",
+                              component = "hyper",
+                              level = "scale",
+                              .fitted = rvec::runif_rvec(n = 1, n_draw = n_draw))
+    components <- vctrs::vec_rbind(hyper,
+                                   tibble::tibble(term = "year:sex",
+                                                  component = "trend",
+                                                  level = levels_est,
+                                                  .fitted = rvec::rnorm_rvec(n = length(levels_est),
+                                                                              n_draw = n_draw)),
+                                   tibble::tibble(term = "year:sex",
+                                                  component = "season",
+                                                  level = levels_est,
+                                                  .fitted = rvec::rnorm_rvec(n = length(levels_est),
+                                                                              n_draw = n_draw)))
+    matrix_along_by_est <- make_matrix_along_by_effect(prior = prior,
+                                                       dimnames_term = dimnames_term,
+                                                       var_time = var_time,
+                                                       var_age = var_age)
+    matrix_along_by_forecast <- make_matrix_along_by_effect(prior = prior,
+                                                            dimnames_term = dimnames_forecast,
+                                                            var_time = var_time,
+                                                            var_age = var_age)
+    set.seed(1)
+    ans <- forecast_term(prior = prior,
+                         dimnames_term = dimnames_term,
+                         var_time = var_time,
+                         var_age = var_age,
+                         var_sexgender = var_sexgender,
+                         components = components,
+                         labels_forecast = labels_forecast)
+    rw_est <- get_from_comp_trend(components = components, term = "year:sex")
+    seas_est <- get_from_comp_season(components = components, term = "year:sex")
+    sd <- get_from_comp_sd(components = components, term = "year:sex")
+    Z <- make_matrix_unconstr_constr(n_by)
+    n_free <- ncol(Z)
+    matrix_est_free <- matrix(seq_len(n_along_est * n_free) - 1L,
+                              nrow = n_along_est,
+                              ncol = n_free)
+    matrix_forecast_free <- matrix(seq_len(n_along_forecast * n_free) - 1L,
+                                   nrow = n_along_forecast,
+                                   ncol = n_free)
+    i_last <- matrix_along_by_est[n_along_est, ] + 1L
+    alpha_last <- t(Z) %*% rw_est[i_last]
+    rw_est_free <- rep(alpha_last[[1L]], times = n_along_est * n_free)
+    i_last_free <- matrix_est_free[n_along_est, ] + 1L
+    rw_est_free[i_last_free] <- alpha_last
+    s_tail <- seq.int(to = n_along_est, length.out = n_seas)
+    seas_est_free <- rep(seas_est[[1L]], times = n_along_est * n_free)
+    for (i_tail in s_tail) {
+      i_beta <- matrix_along_by_est[i_tail, ] + 1L
+      alpha <- t(Z) %*% seas_est[i_beta]
+      i_alpha <- matrix_est_free[i_tail, ] + 1L
+      seas_est_free[i_alpha] <- alpha
+    }
+    set.seed(1)
+    rw_free <- forecast_rw(rw_est = rw_est_free,
+                           sd = sd,
+                           matrix_along_by_est = matrix_est_free,
+                           matrix_along_by_forecast = matrix_forecast_free,
+                           df = 3)
+    if (vary) {
+      sd_seas <- get_from_comp_sd_seas(components = components, term = "year:sex")
+      seas_free <- forecast_seasvary(n_seas = n_seas,
+                                     seas_est = seas_est_free,
+                                     sd = sd_seas,
+                                     matrix_along_by_est = matrix_est_free,
+                                     matrix_along_by_forecast = matrix_forecast_free)
+    }
+    else
+      seas_free <- forecast_seasfix(n_seas = n_seas,
+                                    seas_est = seas_est_free,
+                                    matrix_along_by_est = matrix_est_free,
+                                    matrix_along_by_forecast = matrix_forecast_free)
+    m <- make_matrix_unconstr_constr_along(c(n_along_forecast, n_by))
+    rw_forecast <- m %*% rw_free
+    seas_forecast <- m %*% seas_free
+    n_level <- n_along_forecast * n_by
+    expect_equal(ans[[".fitted"]][seq_len(n_level)],
+                 rw_forecast + seas_forecast,
+                 info = class(prior)[[1L]])
+    expect_equal(ans[[".fitted"]][seq_len(n_level) + n_level],
+                 rw_forecast,
+                 info = class(prior)[[1L]])
+    expect_equal(ans[[".fitted"]][seq_len(n_level) + 2L * n_level],
+                 seas_forecast,
+                 info = class(prior)[[1L]])
+  }
 })
 
 test_that("'forecast_term' works with bage_prior_rwrandomseasvary", {
@@ -4558,7 +6053,7 @@ test_that("'forecast_term' works with bage_prior_rwrandomseasvary", {
                                                 level = as.character(2001:2005),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 5)))
-  trend <- components$.fitted[3:7] - components$.fitted[8:12]
+  trend <- components[[".fitted"]][3:7] - components[[".fitted"]][8:12]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year",
                                                 component = "trend",
@@ -4575,28 +6070,30 @@ test_that("'forecast_term' works with bage_prior_rwrandomseasvary", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = rep(c("effect", "trend", "season"), each = 6),
                                  level = rep(as.character(2006:2011), 3))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 18, n_draw = 10)
-  rw_est <- components$.fitted[13:17]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 18, n_draw = 10)
+  rw_est <- components[[".fitted"]][13:17]
   rw_forecast <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd_seas <- components$.fitted[[1]]
-  sd <- components$.fitted[[2]]
+  sd_seas <- components[[".fitted"]][[1]]
+  sd <- components[[".fitted"]][[2]]
   set.seed(1)
   rw_forecast[1] <- rvec::rnorm_rvec(n = 1, mean = rw_est[5], sd = sd)
   for (i in 2:6)
     rw_forecast[i] <- rvec::rnorm_rvec(n = 1, mean = rw_forecast[i-1], sd = sd)
-  ans_expected$.fitted[13] <- rvec::rnorm_rvec(n = 1,
-                                               components$.fitted[11],
+  ## forecast periods 6-11; with 2 seasons, periods 6, 8, 10 are
+  ## the last season of their year, so equal minus the other season
+  ans_expected[[".fitted"]][13] <- -components[[".fitted"]][12]
+  ans_expected[[".fitted"]][14] <- rvec::rnorm_rvec(n = 1,
+                                               components[[".fitted"]][12],
                                                sd = sd_seas)
-  ans_expected$.fitted[14] <- rvec::rnorm_rvec(n = 1,
-                                               components$.fitted[12],
-                                               sd = sd_seas)
-  for (i in 3:6)
-    ans_expected$.fitted[12 + i] <- rvec::rnorm_rvec(n = 1,
-                                                     ans_expected$.fitted[10 + i],
+  for (i in c(4, 6)) {
+    ans_expected[[".fitted"]][11 + i] <- -ans_expected[[".fitted"]][10 + i]
+    ans_expected[[".fitted"]][12 + i] <- rvec::rnorm_rvec(n = 1,
+                                                     ans_expected[[".fitted"]][10 + i],
                                                      sd = sd_seas)
-  effect_forecast <- ans_expected$.fitted[13:18] + rw_forecast
-  ans_expected$.fitted[1:6] <- effect_forecast
-  ans_expected$.fitted[7:12] <- rw_forecast
+  }
+  effect_forecast <- ans_expected[[".fitted"]][13:18] + rw_forecast
+  ans_expected[[".fitted"]][1:6] <- effect_forecast
+  ans_expected[[".fitted"]][7:12] <- rw_forecast
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -4626,7 +6123,7 @@ test_that("'forecast_term' works with bage_prior_rwrandomseasvary - con is 'by'"
                                                               sep = "."),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 10)))
-  trend <- components$.fitted[3:12] - components$.fitted[13:22]
+  trend <- components[[".fitted"]][3:12] - components[[".fitted"]][13:22]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year:sex",
                                                 component = "trend",
@@ -4642,9 +6139,9 @@ test_that("'forecast_term' works with bage_prior_rwrandomseasvary - con is 'by'"
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[2], -ans$.fitted[8])
-  expect_equal(ans$.fitted[15], -ans$.fitted[21])
-  expect_equal(ans$.fitted[29], -ans$.fitted[35])
+  expect_equal(ans[[".fitted"]][2], -ans[[".fitted"]][8])
+  expect_equal(ans[[".fitted"]][15], -ans[[".fitted"]][21])
+  expect_equal(ans[[".fitted"]][29], -ans[[".fitted"]][35])
 })
 
 
@@ -4676,15 +6173,15 @@ test_that("'forecast_term' works with bage_prior_rwzero - n_by = 1", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = "effect",
                                  level = as.character(2006:2011))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd <- components$.fitted[components$level == "sd"]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 6, n_draw = 10)
+  sd <- components[[".fitted"]][components[["level"]] == "sd"]
   set.seed(1)
-  ans_expected$.fitted[1] <- rvec::rnorm_rvec(n = 1,
-                                              mean = components$.fitted[6],
+  ans_expected[[".fitted"]][1] <- rvec::rnorm_rvec(n = 1,
+                                              mean = components[[".fitted"]][6],
                                               sd = sd)
   for (i in 2:6)
-    ans_expected$.fitted[i] <- rvec::rnorm_rvec(n = 1,
-                                                mean = ans_expected$.fitted[i-1],
+    ans_expected[[".fitted"]][i] <- rvec::rnorm_rvec(n = 1,
+                                                mean = ans_expected[[".fitted"]][i-1],
                                                 sd = sd)
   expect_equal(ans_obtained, ans_expected)
 })
@@ -4721,22 +6218,22 @@ test_that("'forecast_term' works with bage_prior_rwzero - n_by = 2, con is 'none
                                  level = paste(2006:2011,
                                                rep(1:2, each = 6),
                                                sep = "."))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 12, n_draw = 10)
-  sd <- components$.fitted[components$level == "sd"]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 12, n_draw = 10)
+  sd <- components[[".fitted"]][components[["level"]] == "sd"]
   set.seed(1)
-  ans_expected$.fitted[1] <- rvec::rnorm_rvec(n = 1,
-                                              mean = components$.fitted[1 + 5],
+  ans_expected[[".fitted"]][1] <- rvec::rnorm_rvec(n = 1,
+                                              mean = components[[".fitted"]][1 + 5],
                                               sd = sd)
   for (i in 2:6)
-    ans_expected$.fitted[i] <- rvec::rnorm_rvec(n = 1,
-                                                mean = ans_expected$.fitted[i-1],
+    ans_expected[[".fitted"]][i] <- rvec::rnorm_rvec(n = 1,
+                                                mean = ans_expected[[".fitted"]][i-1],
                                                 sd = sd)
-  ans_expected$.fitted[7] <- rvec::rnorm_rvec(n = 1,
-                                              mean = components$.fitted[1 + 10],
+  ans_expected[[".fitted"]][7] <- rvec::rnorm_rvec(n = 1,
+                                              mean = components[[".fitted"]][1 + 10],
                                               sd = sd)
   for (i in 8:12)
-    ans_expected$.fitted[i] <- rvec::rnorm_rvec(n = 1,
-                                                mean = ans_expected$.fitted[i-1],
+    ans_expected[[".fitted"]][i] <- rvec::rnorm_rvec(n = 1,
+                                                mean = ans_expected[[".fitted"]][i-1],
                                                 sd = sd)
   expect_equal(ans_obtained, ans_expected)
 })
@@ -4768,7 +6265,7 @@ test_that("'forecast_term' works with bage_prior_rwzero - n_by = 2, con is 'by'"
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[6], -ans$.fitted[12])
+  expect_equal(ans[[".fitted"]][6], -ans[[".fitted"]][12])
 })
 
 test_that("'forecast_term' works with bage_prior_rwzeroseasfix", {
@@ -4792,7 +6289,7 @@ test_that("'forecast_term' works with bage_prior_rwzeroseasfix", {
                                                 level = as.character(2001:2005),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 5)))
-  trend <- components$.fitted[2:6] - components$.fitted[7:11]
+  trend <- components[[".fitted"]][2:6] - components[[".fitted"]][7:11]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year",
                                                 component = "trend",
@@ -4809,23 +6306,23 @@ test_that("'forecast_term' works with bage_prior_rwzeroseasfix", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = rep(c("effect", "trend", "season"), each = 6),
                                  level = rep(as.character(2006:2011), 3))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 18, n_draw = 10)
-  rw_est <- components$.fitted[12:16]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 18, n_draw = 10)
+  rw_est <- components[[".fitted"]][12:16]
   rw_forecast <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd <- components$.fitted[[1]]
+  sd <- components[[".fitted"]][[1]]
   set.seed(1)
   rw_forecast[1] <- rvec::rnorm_rvec(n = 1, mean = rw_est[5], sd = sd)
   for (i in 2:6)
     rw_forecast[i] <- rvec::rnorm_rvec(n = 1, mean = rw_forecast[i-1], sd = sd)
-  ans_expected$.fitted[13] <- components$.fitted[8]
-  ans_expected$.fitted[14] <- components$.fitted[7]
-  ans_expected$.fitted[15] <- components$.fitted[8]
-  ans_expected$.fitted[16] <- components$.fitted[7]
-  ans_expected$.fitted[17] <- components$.fitted[8]
-  ans_expected$.fitted[18] <- components$.fitted[7]
-  effect_forecast <- ans_expected$.fitted[13:18] + rw_forecast
-  ans_expected$.fitted[1:6] <- effect_forecast
-  ans_expected$.fitted[7:12] <- rw_forecast
+  ans_expected[[".fitted"]][13] <- components[[".fitted"]][8]
+  ans_expected[[".fitted"]][14] <- components[[".fitted"]][7]
+  ans_expected[[".fitted"]][15] <- components[[".fitted"]][8]
+  ans_expected[[".fitted"]][16] <- components[[".fitted"]][7]
+  ans_expected[[".fitted"]][17] <- components[[".fitted"]][8]
+  ans_expected[[".fitted"]][18] <- components[[".fitted"]][7]
+  effect_forecast <- ans_expected[[".fitted"]][13:18] + rw_forecast
+  ans_expected[[".fitted"]][1:6] <- effect_forecast
+  ans_expected[[".fitted"]][7:12] <- rw_forecast
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -4855,7 +6352,7 @@ test_that("'forecast_term' works with bage_prior_rwzeroseasfix - con is 'by'", {
                                                               sep = "."),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 10)))
-  trend <- components$.fitted[2:11] - components$.fitted[12:21]
+  trend <- components[[".fitted"]][2:11] - components[[".fitted"]][12:21]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year:sex",
                                                 component = "trend",
@@ -4871,9 +6368,9 @@ test_that("'forecast_term' works with bage_prior_rwzeroseasfix - con is 'by'", {
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[2], -ans$.fitted[8])
-  expect_equal(ans$.fitted[15], -ans$.fitted[21])
-  expect_equal(ans$.fitted[29], -ans$.fitted[35])
+  expect_equal(ans[[".fitted"]][2], -ans[[".fitted"]][8])
+  expect_equal(ans[[".fitted"]][15], -ans[[".fitted"]][21])
+  expect_equal(ans[[".fitted"]][29], -ans[[".fitted"]][35])
 })
 
 test_that("'forecast_term' works with bage_prior_rwzeroseasvary", {
@@ -4897,7 +6394,7 @@ test_that("'forecast_term' works with bage_prior_rwzeroseasvary", {
                                                 level = as.character(2001:2005),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 5)))
-  trend <- components$.fitted[3:7] - components$.fitted[8:12]
+  trend <- components[[".fitted"]][3:7] - components[[".fitted"]][8:12]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year",
                                                 component = "trend",
@@ -4914,28 +6411,30 @@ test_that("'forecast_term' works with bage_prior_rwzeroseasvary", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = rep(c("effect", "trend", "season"), each = 6),
                                  level = rep(as.character(2006:2011), 3))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 18, n_draw = 10)
-  rw_est <- components$.fitted[13:17]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 18, n_draw = 10)
+  rw_est <- components[[".fitted"]][13:17]
   rw_forecast <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd_seas <- components$.fitted[[1]]
-  sd <- components$.fitted[[2]]
+  sd_seas <- components[[".fitted"]][[1]]
+  sd <- components[[".fitted"]][[2]]
   set.seed(1)
   rw_forecast[1] <- rvec::rnorm_rvec(n = 1, mean = rw_est[5], sd = sd)
   for (i in 2:6)
     rw_forecast[i] <- rvec::rnorm_rvec(n = 1, mean = rw_forecast[i-1], sd = sd)
-  ans_expected$.fitted[13] <- rvec::rnorm_rvec(n = 1,
-                                               components$.fitted[11],
+  ## forecast periods 6-11; with 2 seasons, periods 6, 8, 10 are
+  ## the last season of their year, so equal minus the other season
+  ans_expected[[".fitted"]][13] <- -components[[".fitted"]][12]
+  ans_expected[[".fitted"]][14] <- rvec::rnorm_rvec(n = 1,
+                                               components[[".fitted"]][12],
                                                sd = sd_seas)
-  ans_expected$.fitted[14] <- rvec::rnorm_rvec(n = 1,
-                                               components$.fitted[12],
-                                               sd = sd_seas)
-  for (i in 3:6)
-    ans_expected$.fitted[12 + i] <- rvec::rnorm_rvec(n = 1,
-                                                     ans_expected$.fitted[10 + i],
+  for (i in c(4, 6)) {
+    ans_expected[[".fitted"]][11 + i] <- -ans_expected[[".fitted"]][10 + i]
+    ans_expected[[".fitted"]][12 + i] <- rvec::rnorm_rvec(n = 1,
+                                                     ans_expected[[".fitted"]][10 + i],
                                                      sd = sd_seas)
-  effect_forecast <- ans_expected$.fitted[13:18] + rw_forecast
-  ans_expected$.fitted[1:6] <- effect_forecast
-  ans_expected$.fitted[7:12] <- rw_forecast
+  }
+  effect_forecast <- ans_expected[[".fitted"]][13:18] + rw_forecast
+  ans_expected[[".fitted"]][1:6] <- effect_forecast
+  ans_expected[[".fitted"]][7:12] <- rw_forecast
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -4965,7 +6464,7 @@ test_that("'forecast_term' works with bage_prior_rwzeroseasvary - con is 'by'", 
                                                               sep = "."),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 10)))
-  trend <- components$.fitted[3:12] - components$.fitted[13:22]
+  trend <- components[[".fitted"]][3:12] - components[[".fitted"]][13:22]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year:sex",
                                                 component = "trend",
@@ -4981,9 +6480,9 @@ test_that("'forecast_term' works with bage_prior_rwzeroseasvary - con is 'by'", 
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[2], -ans$.fitted[8])
-  expect_equal(ans$.fitted[15], -ans$.fitted[21])
-  expect_equal(ans$.fitted[29], -ans$.fitted[35])
+  expect_equal(ans[[".fitted"]][2], -ans[[".fitted"]][8])
+  expect_equal(ans[[".fitted"]][15], -ans[[".fitted"]][21])
+  expect_equal(ans[[".fitted"]][29], -ans[[".fitted"]][35])
 })
 
 test_that("'forecast_term' works with bage_prior_rw2random - n_by = 1", {
@@ -5013,20 +6512,20 @@ test_that("'forecast_term' works with bage_prior_rw2random - n_by = 1", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = "effect",
                                  level = as.character(2006:2011))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd <- components$.fitted[components$level == "sd"]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 6, n_draw = 10)
+  sd <- components[[".fitted"]][components[["level"]] == "sd"]
   set.seed(1)
-  ans_expected$.fitted[1] <- rvec::rnorm_rvec(n = 1,
-                                              mean = 2 * components$.fitted[6] - components$.fitted[5],
+  ans_expected[[".fitted"]][1] <- rvec::rnorm_rvec(n = 1,
+                                              mean = 2 * components[[".fitted"]][6] - components[[".fitted"]][5],
                                               sd = sd)
-  ans_expected$.fitted[2] <- rvec::rnorm_rvec(n = 1,
-                                              mean = 2 * ans_expected$.fitted[1] -
-                                                components$.fitted[6],
+  ans_expected[[".fitted"]][2] <- rvec::rnorm_rvec(n = 1,
+                                              mean = 2 * ans_expected[[".fitted"]][1] -
+                                                components[[".fitted"]][6],
                                               sd = sd)
   for (i in 3:6)
-    ans_expected$.fitted[i] <- rvec::rnorm_rvec(n = 1,
-                                                mean = 2 * ans_expected$.fitted[i-1] -
-                                                  ans_expected$.fitted[i-2],
+    ans_expected[[".fitted"]][i] <- rvec::rnorm_rvec(n = 1,
+                                                mean = 2 * ans_expected[[".fitted"]][i-1] -
+                                                  ans_expected[[".fitted"]][i-2],
                                                 sd = sd)
   expect_equal(ans_obtained, ans_expected)
 })
@@ -5063,33 +6562,33 @@ test_that("'forecast_term' works with bage_prior_rw2random - n_by = 2, con is 'n
                                  level = paste(2006:2011,
                                                rep(1:2, each = 6),
                                                sep = "."))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 12, n_draw = 10)
-  sd <- components$.fitted[components$level == "sd"]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 12, n_draw = 10)
+  sd <- components[[".fitted"]][components[["level"]] == "sd"]
   set.seed(1)
-  ans_expected$.fitted[1] <- rvec::rnorm_rvec(n = 1,
-                                              mean = 2 * components$.fitted[6] - components$.fitted[5],
+  ans_expected[[".fitted"]][1] <- rvec::rnorm_rvec(n = 1,
+                                              mean = 2 * components[[".fitted"]][6] - components[[".fitted"]][5],
                                               sd = sd)
-  ans_expected$.fitted[2] <- rvec::rnorm_rvec(n = 1,
-                                              mean = 2 * ans_expected$.fitted[1] -
-                                                components$.fitted[6],
+  ans_expected[[".fitted"]][2] <- rvec::rnorm_rvec(n = 1,
+                                              mean = 2 * ans_expected[[".fitted"]][1] -
+                                                components[[".fitted"]][6],
                                               sd = sd)
   for (i in 3:6)
-    ans_expected$.fitted[i] <- rvec::rnorm_rvec(n = 1,
-                                                mean = 2 * ans_expected$.fitted[i-1] -
-                                                  ans_expected$.fitted[i-2],
+    ans_expected[[".fitted"]][i] <- rvec::rnorm_rvec(n = 1,
+                                                mean = 2 * ans_expected[[".fitted"]][i-1] -
+                                                  ans_expected[[".fitted"]][i-2],
                                                 sd = sd)
-  ans_expected$.fitted[7] <- rvec::rnorm_rvec(n = 1,
-                                              mean = 2 * components$.fitted[11] -
-                                                components$.fitted[10],
+  ans_expected[[".fitted"]][7] <- rvec::rnorm_rvec(n = 1,
+                                              mean = 2 * components[[".fitted"]][11] -
+                                                components[[".fitted"]][10],
                                               sd = sd)
-  ans_expected$.fitted[8] <- rvec::rnorm_rvec(n = 1,
-                                              mean = 2 * ans_expected$.fitted[7] -
-                                                components$.fitted[11],
+  ans_expected[[".fitted"]][8] <- rvec::rnorm_rvec(n = 1,
+                                              mean = 2 * ans_expected[[".fitted"]][7] -
+                                                components[[".fitted"]][11],
                                               sd = sd)
   for (i in 9:12)
-    ans_expected$.fitted[i] <- rvec::rnorm_rvec(n = 1,
-                                                mean = 2 * ans_expected$.fitted[i-1] -
-                                                  ans_expected$.fitted[i-2],
+    ans_expected[[".fitted"]][i] <- rvec::rnorm_rvec(n = 1,
+                                                mean = 2 * ans_expected[[".fitted"]][i-1] -
+                                                  ans_expected[[".fitted"]][i-2],
                                                 sd = sd)
   expect_equal(ans_obtained, ans_expected)
 })
@@ -5121,7 +6620,54 @@ test_that("'forecast_term' works with bage_prior_rw2random - n_by = 2, con is 'b
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[3], -ans$.fitted[9])  
+  expect_equal(ans[[".fitted"]][3], -ans[[".fitted"]][9])  
+})
+
+test_that("'forecast_term' with RW2 con by and finite df continues one reduced walk", {
+  set.seed(0)
+  prior <- RW2(con = "by", df = 3)
+  dimnames_term <- list(year = 2001:2005,
+                        reg = 1:2)
+  var_time <- "year"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  labels_forecast <- as.character(2006:2011)
+  components <- vctrs::vec_rbind(tibble::tibble(term = "year:reg",
+                                                component = "hyper",
+                                                level = "sd",
+                                                .fitted = rvec::runif_rvec(n = 1, n_draw = 10)),
+                                 tibble::tibble(term = "year:reg",
+                                                component = "effect",
+                                                level = paste(2001:2005,
+                                                              rep(1:2, each = 5),
+                                                              sep = "."),
+                                                .fitted = rvec::rnorm_rvec(n = 10, n_draw = 10)))
+  set.seed(1)
+  ans <- forecast_term(prior = prior,
+                       dimnames_term = dimnames_term,
+                       var_time = var_time,
+                       var_age = var_age,
+                       var_sexgender = var_sexgender,
+                       components = components,
+                       labels_forecast = labels_forecast)
+  Z <- make_matrix_unconstr_constr(2)
+  beta_second_last <- components[[".fitted"]][c(5, 10)]
+  beta_last <- components[[".fitted"]][c(6, 11)]
+  alpha_second_last <- t(Z) %*% beta_second_last
+  alpha_last <- t(Z) %*% beta_last
+  sd <- components[[".fitted"]][1]
+  set.seed(1)
+  alpha_forecast <- rep(alpha_last, times = 6)
+  state_prev <- alpha_second_last
+  state <- alpha_last
+  for (j in seq_len(6)) {
+    state_new <- 2 * state - state_prev + draw_innov_rvec(n = 1L, sd = sd, df = 3)
+    state_prev <- state
+    state <- state_new
+    alpha_forecast[j] <- state
+  }
+  m <- make_matrix_unconstr_constr_along(c(6, 2))
+  expect_equal(ans[[".fitted"]], m %*% alpha_forecast)
 })
 
 test_that("'forecast_term' works with bage_prior_rw2randomar - n_by = 1", {
@@ -5134,7 +6680,7 @@ test_that("'forecast_term' works with bage_prior_rw2randomar - n_by = 1", {
   labels_forecast <- as.character(2006:2011)
   components <- vctrs::vec_rbind(tibble::tibble(term = "year",
                                                 component = "hyper",
-                                                level = c("coef", "sd_rw", "sd_ar"),
+                                                level = c("sd_rw", "coef", "sd_ar"),
                                                 .fitted = rvec::runif_rvec(n = 3, n_draw = 10)),
                                  tibble::tibble(term = "year",
                                                 component = rep(c("effect", "trend", "error"), each = 5),
@@ -5153,29 +6699,30 @@ test_that("'forecast_term' works with bage_prior_rw2randomar - n_by = 1", {
                                                  each = 6),
                                  level = rep(as.character(2006:2011), 3))
   rw <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd_rw <- components$.fitted[components$level == "sd_rw"]
+  sd_rw <- components[[".fitted"]][components[["level"]] == "sd_rw"]
   ar <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd_ar <- components$.fitted[components$level == "sd_ar"]
-  coef <- components$.fitted[components$level == "coef"]
+  sd_ar <- components[[".fitted"]][components[["level"]] == "sd_ar"]
+  coef <- components[[".fitted"]][components[["level"]] == "coef"]
+  sd_ar_innov <- sd_ar * sqrt(1 - coef^2)
   set.seed(1)
   rw[1] <- rvec::rnorm_rvec(n = 1,
-                            mean = 2 * components$.fitted[13] - components$.fitted[12],
+                            mean = 2 * components[[".fitted"]][13] - components[[".fitted"]][12],
                             sd = sd_rw)
   rw[2] <- rvec::rnorm_rvec(n = 1,
-                            mean = 2 * rw[1] - components$.fitted[13],
+                            mean = 2 * rw[1] - components[[".fitted"]][13],
                             sd = sd_rw)
   for (i in 3:6)
     rw[i] <- rvec::rnorm_rvec(n = 1,
                               mean = 2 * rw[i-1] - rw[i-2],
                               sd = sd_rw)
   ar[1] <- rvec::rnorm_rvec(n = 1,
-                            mean = coef * components$.fitted[18],
-                            sd = sd_ar)
+                            mean = coef * components[[".fitted"]][18],
+                            sd = sd_ar_innov)
   for (i in 2:6)
     ar[i] <- rvec::rnorm_rvec(n = 1,
                               mean = coef * ar[i-1],
-                              sd = sd_ar)
-  ans_expected$.fitted <- vctrs::vec_c(rw + ar, rw, ar)
+                              sd = sd_ar_innov)
+  ans_expected[[".fitted"]] <- vctrs::vec_c(rw + ar, rw, ar)
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -5200,7 +6747,7 @@ test_that("'forecast_term' works with bage_prior_rw2randomseasfix", {
                                                 level = as.character(2001:2005),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 5)))
-  trend <- components$.fitted[2:6] - components$.fitted[7:11]
+  trend <- components[[".fitted"]][2:6] - components[[".fitted"]][7:11]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year",
                                                 component = "trend",
@@ -5217,10 +6764,10 @@ test_that("'forecast_term' works with bage_prior_rw2randomseasfix", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = rep(c("effect", "trend", "season"), each = 6),
                                  level = rep(as.character(2006:2011), 3))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 18, n_draw = 10)
-  rw2_est <- components$.fitted[12:16]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 18, n_draw = 10)
+  rw2_est <- components[[".fitted"]][12:16]
   rw2_forecast <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd <- components$.fitted[[1]]
+  sd <- components[[".fitted"]][[1]]
   set.seed(1)
   rw2_forecast[1] <- rvec::rnorm_rvec(n = 1, mean = 2 * rw2_est[5] - rw2_est[4], sd = sd)
   rw2_forecast[2] <- rvec::rnorm_rvec(n = 1, mean = 2 * rw2_forecast[1] - rw2_est[5], sd = sd)
@@ -5228,15 +6775,15 @@ test_that("'forecast_term' works with bage_prior_rw2randomseasfix", {
     rw2_forecast[i] <- rvec::rnorm_rvec(n = 1,
                                         mean = 2 * rw2_forecast[i-1] - rw2_forecast[i-2],
                                         sd = sd)
-  ans_expected$.fitted[13] <- components$.fitted[8]
-  ans_expected$.fitted[14] <- components$.fitted[7]
-  ans_expected$.fitted[15] <- components$.fitted[8]
-  ans_expected$.fitted[16] <- components$.fitted[7]
-  ans_expected$.fitted[17] <- components$.fitted[8]
-  ans_expected$.fitted[18] <- components$.fitted[7]
-  effect_forecast <- ans_expected$.fitted[13:18] + rw2_forecast
-  ans_expected$.fitted[1:6] <- effect_forecast
-  ans_expected$.fitted[7:12] <- rw2_forecast
+  ans_expected[[".fitted"]][13] <- components[[".fitted"]][8]
+  ans_expected[[".fitted"]][14] <- components[[".fitted"]][7]
+  ans_expected[[".fitted"]][15] <- components[[".fitted"]][8]
+  ans_expected[[".fitted"]][16] <- components[[".fitted"]][7]
+  ans_expected[[".fitted"]][17] <- components[[".fitted"]][8]
+  ans_expected[[".fitted"]][18] <- components[[".fitted"]][7]
+  effect_forecast <- ans_expected[[".fitted"]][13:18] + rw2_forecast
+  ans_expected[[".fitted"]][1:6] <- effect_forecast
+  ans_expected[[".fitted"]][7:12] <- rw2_forecast
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -5266,7 +6813,7 @@ test_that("'forecast_term' works with bage_prior_rw2randomseasfix - con is 'by'"
                                                               sep = "."),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 10)))
-  trend <- components$.fitted[2:11] - components$.fitted[12:21]
+  trend <- components[[".fitted"]][2:11] - components[[".fitted"]][12:21]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year:sex",
                                                 component = "trend",
@@ -5282,9 +6829,9 @@ test_that("'forecast_term' works with bage_prior_rw2randomseasfix - con is 'by'"
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[2], -ans$.fitted[8])
-  expect_equal(ans$.fitted[15], -ans$.fitted[21])
-  expect_equal(ans$.fitted[29], -ans$.fitted[35])
+  expect_equal(ans[[".fitted"]][2], -ans[[".fitted"]][8])
+  expect_equal(ans[[".fitted"]][15], -ans[[".fitted"]][21])
+  expect_equal(ans[[".fitted"]][29], -ans[[".fitted"]][35])
 })
 
 test_that("'forecast_term' works with bage_prior_rw2randomseasvary", {
@@ -5308,7 +6855,7 @@ test_that("'forecast_term' works with bage_prior_rw2randomseasvary", {
                                                 level = as.character(2001:2005),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 5)))
-  trend <- components$.fitted[3:7] - components$.fitted[8:12]
+  trend <- components[[".fitted"]][3:7] - components[[".fitted"]][8:12]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year",
                                                 component = "trend",
@@ -5325,11 +6872,11 @@ test_that("'forecast_term' works with bage_prior_rw2randomseasvary", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = rep(c("effect", "trend", "season"), each = 6),
                                  level = rep(as.character(2006:2011), 3))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 18, n_draw = 10)
-  rw2_est <- components$.fitted[13:17]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 18, n_draw = 10)
+  rw2_est <- components[[".fitted"]][13:17]
   rw2_forecast <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd_seas <- components$.fitted[[1]]
-  sd <- components$.fitted[[2]]
+  sd_seas <- components[[".fitted"]][[1]]
+  sd <- components[[".fitted"]][[2]]
   set.seed(1)
   rw2_forecast[1] <- rvec::rnorm_rvec(n = 1, mean = 2 * rw2_est[5] - rw2_est[4], sd = sd)
   rw2_forecast[2] <- rvec::rnorm_rvec(n = 1, mean = 2 * rw2_forecast[1] - rw2_est[5], sd = sd)
@@ -5337,19 +6884,21 @@ test_that("'forecast_term' works with bage_prior_rw2randomseasvary", {
     rw2_forecast[i] <- rvec::rnorm_rvec(n = 1,
                                         mean = 2 * rw2_forecast[i-1] - rw2_forecast[i-2],
                                         sd = sd)
-  ans_expected$.fitted[13] <- rvec::rnorm_rvec(n = 1,
-                                               components$.fitted[11],
+  ## forecast periods 6-11; with 2 seasons, periods 6, 8, 10 are
+  ## the last season of their year, so equal minus the other season
+  ans_expected[[".fitted"]][13] <- -components[[".fitted"]][12]
+  ans_expected[[".fitted"]][14] <- rvec::rnorm_rvec(n = 1,
+                                               components[[".fitted"]][12],
                                                sd = sd_seas)
-  ans_expected$.fitted[14] <- rvec::rnorm_rvec(n = 1,
-                                               components$.fitted[12],
-                                               sd = sd_seas)
-  for (i in 3:6)
-    ans_expected$.fitted[12 + i] <- rvec::rnorm_rvec(n = 1,
-                                                     ans_expected$.fitted[10 + i],
+  for (i in c(4, 6)) {
+    ans_expected[[".fitted"]][11 + i] <- -ans_expected[[".fitted"]][10 + i]
+    ans_expected[[".fitted"]][12 + i] <- rvec::rnorm_rvec(n = 1,
+                                                     ans_expected[[".fitted"]][10 + i],
                                                      sd = sd_seas)
-  effect_forecast <- ans_expected$.fitted[13:18] + rw2_forecast
-  ans_expected$.fitted[1:6] <- effect_forecast
-  ans_expected$.fitted[7:12] <- rw2_forecast
+  }
+  effect_forecast <- ans_expected[[".fitted"]][13:18] + rw2_forecast
+  ans_expected[[".fitted"]][1:6] <- effect_forecast
+  ans_expected[[".fitted"]][7:12] <- rw2_forecast
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -5379,7 +6928,7 @@ test_that("'forecast_term' works with bage_prior_rw2randomseasvary - con is 'by'
                                                               sep = "."),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 10)))
-  trend <- components$.fitted[3:12] - components$.fitted[13:22]
+  trend <- components[[".fitted"]][3:12] - components[[".fitted"]][13:22]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year:sex",
                                                 component = "trend",
@@ -5395,9 +6944,9 @@ test_that("'forecast_term' works with bage_prior_rw2randomseasvary - con is 'by'
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[2], -ans$.fitted[8])
-  expect_equal(ans$.fitted[15], -ans$.fitted[21])
-  expect_equal(ans$.fitted[29], -ans$.fitted[35])
+  expect_equal(ans[[".fitted"]][2], -ans[[".fitted"]][8])
+  expect_equal(ans[[".fitted"]][15], -ans[[".fitted"]][21])
+  expect_equal(ans[[".fitted"]][29], -ans[[".fitted"]][35])
 })
 
 test_that("'forecast_term' works with bage_prior_rw2zero - n_by = 1", {
@@ -5427,20 +6976,20 @@ test_that("'forecast_term' works with bage_prior_rw2zero - n_by = 1", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = "effect",
                                  level = as.character(2006:2011))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd <- components$.fitted[components$level == "sd"]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 6, n_draw = 10)
+  sd <- components[[".fitted"]][components[["level"]] == "sd"]
   set.seed(1)
-  ans_expected$.fitted[1] <- rvec::rnorm_rvec(n = 1,
-                                              mean = 2 * components$.fitted[6] - components$.fitted[5],
+  ans_expected[[".fitted"]][1] <- rvec::rnorm_rvec(n = 1,
+                                              mean = 2 * components[[".fitted"]][6] - components[[".fitted"]][5],
                                               sd = sd)
-  ans_expected$.fitted[2] <- rvec::rnorm_rvec(n = 1,
-                                              mean = 2 * ans_expected$.fitted[1] -
-                                                components$.fitted[6],
+  ans_expected[[".fitted"]][2] <- rvec::rnorm_rvec(n = 1,
+                                              mean = 2 * ans_expected[[".fitted"]][1] -
+                                                components[[".fitted"]][6],
                                               sd = sd)
   for (i in 3:6)
-    ans_expected$.fitted[i] <- rvec::rnorm_rvec(n = 1,
-                                                mean = 2 * ans_expected$.fitted[i-1] -
-                                                  ans_expected$.fitted[i-2],
+    ans_expected[[".fitted"]][i] <- rvec::rnorm_rvec(n = 1,
+                                                mean = 2 * ans_expected[[".fitted"]][i-1] -
+                                                  ans_expected[[".fitted"]][i-2],
                                                 sd = sd)
   expect_equal(ans_obtained, ans_expected)
 })
@@ -5477,33 +7026,33 @@ test_that("'forecast_term' works with bage_prior_rw2zero - n_by = 2, con is 'non
                                  level = paste(2006:2011,
                                                rep(1:2, each = 6),
                                                sep = "."))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 12, n_draw = 10)
-  sd <- components$.fitted[components$level == "sd"]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 12, n_draw = 10)
+  sd <- components[[".fitted"]][components[["level"]] == "sd"]
   set.seed(1)
-  ans_expected$.fitted[1] <- rvec::rnorm_rvec(n = 1,
-                                              mean = 2 * components$.fitted[6] - components$.fitted[5],
+  ans_expected[[".fitted"]][1] <- rvec::rnorm_rvec(n = 1,
+                                              mean = 2 * components[[".fitted"]][6] - components[[".fitted"]][5],
                                               sd = sd)
-  ans_expected$.fitted[2] <- rvec::rnorm_rvec(n = 1,
-                                              mean = 2 * ans_expected$.fitted[1] -
-                                                components$.fitted[6],
+  ans_expected[[".fitted"]][2] <- rvec::rnorm_rvec(n = 1,
+                                              mean = 2 * ans_expected[[".fitted"]][1] -
+                                                components[[".fitted"]][6],
                                               sd = sd)
   for (i in 3:6)
-    ans_expected$.fitted[i] <- rvec::rnorm_rvec(n = 1,
-                                                mean = 2 * ans_expected$.fitted[i-1] -
-                                                  ans_expected$.fitted[i-2],
+    ans_expected[[".fitted"]][i] <- rvec::rnorm_rvec(n = 1,
+                                                mean = 2 * ans_expected[[".fitted"]][i-1] -
+                                                  ans_expected[[".fitted"]][i-2],
                                                 sd = sd)
-  ans_expected$.fitted[7] <- rvec::rnorm_rvec(n = 1,
-                                              mean = 2 * components$.fitted[11] -
-                                                components$.fitted[10],
+  ans_expected[[".fitted"]][7] <- rvec::rnorm_rvec(n = 1,
+                                              mean = 2 * components[[".fitted"]][11] -
+                                                components[[".fitted"]][10],
                                               sd = sd)
-  ans_expected$.fitted[8] <- rvec::rnorm_rvec(n = 1,
-                                              mean = 2 * ans_expected$.fitted[7] -
-                                                components$.fitted[11],
+  ans_expected[[".fitted"]][8] <- rvec::rnorm_rvec(n = 1,
+                                              mean = 2 * ans_expected[[".fitted"]][7] -
+                                                components[[".fitted"]][11],
                                               sd = sd)
   for (i in 9:12)
-    ans_expected$.fitted[i] <- rvec::rnorm_rvec(n = 1,
-                                                mean = 2 * ans_expected$.fitted[i-1] -
-                                                  ans_expected$.fitted[i-2],
+    ans_expected[[".fitted"]][i] <- rvec::rnorm_rvec(n = 1,
+                                                mean = 2 * ans_expected[[".fitted"]][i-1] -
+                                                  ans_expected[[".fitted"]][i-2],
                                                 sd = sd)
   expect_equal(ans_obtained, ans_expected)
 })
@@ -5535,7 +7084,7 @@ test_that("'forecast_term' works with bage_prior_rw2zero - n_by = 2, con is 'by'
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[3], -ans$.fitted[9])  
+  expect_equal(ans[[".fitted"]][3], -ans[[".fitted"]][9])  
 })
 
 test_that("'forecast_term' works with bage_prior_rw2zeroseasfix - n_by = 1", {
@@ -5559,7 +7108,7 @@ test_that("'forecast_term' works with bage_prior_rw2zeroseasfix - n_by = 1", {
                                                 level = as.character(2001:2005),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 5)))
-  trend <- components$.fitted[2:6] - components$.fitted[7:11]
+  trend <- components[[".fitted"]][2:6] - components[[".fitted"]][7:11]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year",
                                                 component = "trend",
@@ -5576,10 +7125,10 @@ test_that("'forecast_term' works with bage_prior_rw2zeroseasfix - n_by = 1", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = rep(c("effect", "trend", "season"), each = 6),
                                  level = rep(as.character(2006:2011), 3))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 18, n_draw = 10)
-  rw2_est <- components$.fitted[12:16]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 18, n_draw = 10)
+  rw2_est <- components[[".fitted"]][12:16]
   rw2_forecast <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd <- components$.fitted[[1]]
+  sd <- components[[".fitted"]][[1]]
   set.seed(1)
   rw2_forecast[1] <- rvec::rnorm_rvec(n = 1, mean = 2 * rw2_est[5] - rw2_est[4], sd = sd)
   rw2_forecast[2] <- rvec::rnorm_rvec(n = 1, mean = 2 * rw2_forecast[1] - rw2_est[5], sd = sd)
@@ -5587,15 +7136,15 @@ test_that("'forecast_term' works with bage_prior_rw2zeroseasfix - n_by = 1", {
     rw2_forecast[i] <- rvec::rnorm_rvec(n = 1,
                                         mean = 2 * rw2_forecast[i-1] - rw2_forecast[i-2],
                                         sd = sd)
-  ans_expected$.fitted[13] <- components$.fitted[8]
-  ans_expected$.fitted[14] <- components$.fitted[7]
-  ans_expected$.fitted[15] <- components$.fitted[8]
-  ans_expected$.fitted[16] <- components$.fitted[7]
-  ans_expected$.fitted[17] <- components$.fitted[8]
-  ans_expected$.fitted[18] <- components$.fitted[7]
-  effect_forecast <- ans_expected$.fitted[13:18] + rw2_forecast
-  ans_expected$.fitted[1:6] <- effect_forecast
-  ans_expected$.fitted[7:12] <- rw2_forecast
+  ans_expected[[".fitted"]][13] <- components[[".fitted"]][8]
+  ans_expected[[".fitted"]][14] <- components[[".fitted"]][7]
+  ans_expected[[".fitted"]][15] <- components[[".fitted"]][8]
+  ans_expected[[".fitted"]][16] <- components[[".fitted"]][7]
+  ans_expected[[".fitted"]][17] <- components[[".fitted"]][8]
+  ans_expected[[".fitted"]][18] <- components[[".fitted"]][7]
+  effect_forecast <- ans_expected[[".fitted"]][13:18] + rw2_forecast
+  ans_expected[[".fitted"]][1:6] <- effect_forecast
+  ans_expected[[".fitted"]][7:12] <- rw2_forecast
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -5638,7 +7187,7 @@ test_that("'forecast_term' works with bage_prior_rw2zeroseasfix - n_by = 2, con 
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[3], -ans$.fitted[9])  
+  expect_equal(ans[[".fitted"]][3], -ans[[".fitted"]][9])  
 })
 
 test_that("'forecast_term' works with bage_prior_rw2zeroar - n_by = 1", {
@@ -5651,7 +7200,7 @@ test_that("'forecast_term' works with bage_prior_rw2zeroar - n_by = 1", {
   labels_forecast <- as.character(2006:2011)
   components <- vctrs::vec_rbind(tibble::tibble(term = "year",
                                                 component = "hyper",
-                                                level = c("coef", "sd_rw", "sd_ar"),
+                                                level = c("sd_rw", "coef", "sd_ar"),
                                                 .fitted = rvec::runif_rvec(n = 3, n_draw = 10)),
                                  tibble::tibble(term = "year",
                                                 component = rep(c("effect", "trend", "error"), each = 5),
@@ -5670,29 +7219,30 @@ test_that("'forecast_term' works with bage_prior_rw2zeroar - n_by = 1", {
                                                  each = 6),
                                  level = rep(as.character(2006:2011), 3))
   rw <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd_rw <- components$.fitted[components$level == "sd_rw"]
+  sd_rw <- components[[".fitted"]][components[["level"]] == "sd_rw"]
   ar <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd_ar <- components$.fitted[components$level == "sd_ar"]
-  coef <- components$.fitted[components$level == "coef"]
+  sd_ar <- components[[".fitted"]][components[["level"]] == "sd_ar"]
+  coef <- components[[".fitted"]][components[["level"]] == "coef"]
+  sd_ar_innov <- sd_ar * sqrt(1 - coef^2)
   set.seed(1)
   rw[1] <- rvec::rnorm_rvec(n = 1,
-                            mean = 2 * components$.fitted[13] - components$.fitted[12],
+                            mean = 2 * components[[".fitted"]][13] - components[[".fitted"]][12],
                             sd = sd_rw)
   rw[2] <- rvec::rnorm_rvec(n = 1,
-                            mean = 2 * rw[1] - components$.fitted[13],
+                            mean = 2 * rw[1] - components[[".fitted"]][13],
                             sd = sd_rw)
   for (i in 3:6)
     rw[i] <- rvec::rnorm_rvec(n = 1,
                               mean = 2 * rw[i-1] - rw[i-2],
                               sd = sd_rw)
   ar[1] <- rvec::rnorm_rvec(n = 1,
-                            mean = coef * components$.fitted[18],
-                            sd = sd_ar)
+                            mean = coef * components[[".fitted"]][18],
+                            sd = sd_ar_innov)
   for (i in 2:6)
     ar[i] <- rvec::rnorm_rvec(n = 1,
                               mean = coef * ar[i-1],
-                              sd = sd_ar)
-  ans_expected$.fitted <- vctrs::vec_c(rw + ar, rw, ar)
+                              sd = sd_ar_innov)
+  ans_expected[[".fitted"]] <- vctrs::vec_c(rw + ar, rw, ar)
   expect_equal(ans_obtained, ans_expected)
 })
                        
@@ -5706,7 +7256,7 @@ test_that("'forecast_term' works with bage_prior_rw2zeroar - n_by = 1", {
   labels_forecast <- as.character(2006:2011)
   components <- vctrs::vec_rbind(tibble::tibble(term = "year",
                                                 component = "hyper",
-                                                level = c("coef", "sd_rw", "sd_ar"),
+                                                level = c("sd_rw", "coef", "sd_ar"),
                                                 .fitted = rvec::runif_rvec(n = 3, n_draw = 10)),
                                  tibble::tibble(term = "year",
                                                 component = rep(c("effect", "trend", "error"), each = 5),
@@ -5725,29 +7275,30 @@ test_that("'forecast_term' works with bage_prior_rw2zeroar - n_by = 1", {
                                                  each = 6),
                                  level = rep(as.character(2006:2011), 3))
   rw <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd_rw <- components$.fitted[components$level == "sd_rw"]
+  sd_rw <- components[[".fitted"]][components[["level"]] == "sd_rw"]
   ar <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd_ar <- components$.fitted[components$level == "sd_ar"]
-  coef <- components$.fitted[components$level == "coef"]
+  sd_ar <- components[[".fitted"]][components[["level"]] == "sd_ar"]
+  coef <- components[[".fitted"]][components[["level"]] == "coef"]
+  sd_ar_innov <- sd_ar * sqrt(1 - coef^2)
   set.seed(1)
   rw[1] <- rvec::rnorm_rvec(n = 1,
-                            mean = 2 * components$.fitted[13] - components$.fitted[12],
+                            mean = 2 * components[[".fitted"]][13] - components[[".fitted"]][12],
                             sd = sd_rw)
   rw[2] <- rvec::rnorm_rvec(n = 1,
-                            mean = 2 * rw[1] - components$.fitted[13],
+                            mean = 2 * rw[1] - components[[".fitted"]][13],
                             sd = sd_rw)
   for (i in 3:6)
     rw[i] <- rvec::rnorm_rvec(n = 1,
                               mean = 2 * rw[i-1] - rw[i-2],
                               sd = sd_rw)
   ar[1] <- rvec::rnorm_rvec(n = 1,
-                            mean = coef * components$.fitted[18],
-                            sd = sd_ar)
+                            mean = coef * components[[".fitted"]][18],
+                            sd = sd_ar_innov)
   for (i in 2:6)
     ar[i] <- rvec::rnorm_rvec(n = 1,
                               mean = coef * ar[i-1],
-                              sd = sd_ar)
-  ans_expected$.fitted <- vctrs::vec_c(rw + ar, rw, ar)
+                              sd = sd_ar_innov)
+  ans_expected[[".fitted"]] <- vctrs::vec_c(rw + ar, rw, ar)
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -5773,7 +7324,7 @@ test_that("'forecast_term' works with bage_prior_rw2zeroseasvary", {
                                                 level = as.character(2001:2005),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 5)))
-  trend <- components$.fitted[3:7] - components$.fitted[8:12]
+  trend <- components[[".fitted"]][3:7] - components[[".fitted"]][8:12]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year",
                                                 component = "trend",
@@ -5790,11 +7341,11 @@ test_that("'forecast_term' works with bage_prior_rw2zeroseasvary", {
   ans_expected <- tibble::tibble(term = "year",
                                  component = rep(c("effect", "trend", "season"), each = 6),
                                  level = rep(as.character(2006:2011), 3))
-  ans_expected$.fitted <- rvec::rnorm_rvec(n = 18, n_draw = 10)
-  rw2_est <- components$.fitted[13:17]
+  ans_expected[[".fitted"]] <- rvec::rnorm_rvec(n = 18, n_draw = 10)
+  rw2_est <- components[[".fitted"]][13:17]
   rw2_forecast <- rvec::rnorm_rvec(n = 6, n_draw = 10)
-  sd_seas <- components$.fitted[[1]]
-  sd <- components$.fitted[[2]]
+  sd_seas <- components[[".fitted"]][[1]]
+  sd <- components[[".fitted"]][[2]]
   set.seed(1)
   rw2_forecast[1] <- rvec::rnorm_rvec(n = 1, mean = 2 * rw2_est[5] - rw2_est[4], sd = sd)
   rw2_forecast[2] <- rvec::rnorm_rvec(n = 1, mean = 2 * rw2_forecast[1] - rw2_est[5], sd = sd)
@@ -5802,19 +7353,21 @@ test_that("'forecast_term' works with bage_prior_rw2zeroseasvary", {
     rw2_forecast[i] <- rvec::rnorm_rvec(n = 1,
                                         mean = 2 * rw2_forecast[i-1] - rw2_forecast[i-2],
                                         sd = sd)
-  ans_expected$.fitted[13] <- rvec::rnorm_rvec(n = 1,
-                                               components$.fitted[11],
+  ## forecast periods 6-11; with 2 seasons, periods 6, 8, 10 are
+  ## the last season of their year, so equal minus the other season
+  ans_expected[[".fitted"]][13] <- -components[[".fitted"]][12]
+  ans_expected[[".fitted"]][14] <- rvec::rnorm_rvec(n = 1,
+                                               components[[".fitted"]][12],
                                                sd = sd_seas)
-  ans_expected$.fitted[14] <- rvec::rnorm_rvec(n = 1,
-                                               components$.fitted[12],
-                                               sd = sd_seas)
-  for (i in 3:6)
-    ans_expected$.fitted[12 + i] <- rvec::rnorm_rvec(n = 1,
-                                                     ans_expected$.fitted[10 + i],
+  for (i in c(4, 6)) {
+    ans_expected[[".fitted"]][11 + i] <- -ans_expected[[".fitted"]][10 + i]
+    ans_expected[[".fitted"]][12 + i] <- rvec::rnorm_rvec(n = 1,
+                                                     ans_expected[[".fitted"]][10 + i],
                                                      sd = sd_seas)
-  effect_forecast <- ans_expected$.fitted[13:18] + rw2_forecast
-  ans_expected$.fitted[1:6] <- effect_forecast
-  ans_expected$.fitted[7:12] <- rw2_forecast
+  }
+  effect_forecast <- ans_expected[[".fitted"]][13:18] + rw2_forecast
+  ans_expected[[".fitted"]][1:6] <- effect_forecast
+  ans_expected[[".fitted"]][7:12] <- rw2_forecast
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -5844,7 +7397,7 @@ test_that("'forecast_term' works with bage_prior_rw2zeroseasvary - con is 'by'",
                                                               sep = "."),
                                                 .fitted = rep(rvec::rnorm_rvec(n = 2, n_draw = 10),
                                                               length.out = 10)))
-  trend <- components$.fitted[3:12] - components$.fitted[13:22]
+  trend <- components[[".fitted"]][3:12] - components[[".fitted"]][13:22]
   components <- vctrs::vec_rbind(components,
                                  tibble::tibble(term = "year:sex",
                                                 component = "trend",
@@ -5860,9 +7413,129 @@ test_that("'forecast_term' works with bage_prior_rw2zeroseasvary - con is 'by'",
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(ans$.fitted[2], -ans$.fitted[8])
-  expect_equal(ans$.fitted[15], -ans$.fitted[21])
-  expect_equal(ans$.fitted[29], -ans$.fitted[35])
+  expect_equal(ans[[".fitted"]][2], -ans[[".fitted"]][8])
+  expect_equal(ans[[".fitted"]][15], -ans[[".fitted"]][21])
+  expect_equal(ans[[".fitted"]][29], -ans[[".fitted"]][35])
+})
+
+test_that("'forecast_term' with RW2_Seas con by and finite df continues the reduced series", {
+  priors <- list(RW2_Seas(n_seas = 2, s_seas = 0, con = "by", df = 3),
+                 RW2_Seas(n_seas = 2, s_seas = 1, con = "by", df = 3),
+                 RW2_Seas(n_seas = 2, s_seas = 0, sd = 0, con = "by", df = 3),
+                 RW2_Seas(n_seas = 2, s_seas = 1, sd = 0, con = "by", df = 3))
+  dimnames_term <- list(year = 2001:2005, sex = c("f", "m"))
+  var_time <- "year"
+  var_age <- "age"
+  var_sexgender <- "sex"
+  labels_forecast <- as.character(2006:2008)
+  n_draw <- 4
+  n_along_est <- 5
+  n_along_forecast <- 3
+  n_by <- 2
+  n_seas <- 2
+  levels_est <- dimnames_to_levels(dimnames_term)
+  dimnames_forecast <- replace(dimnames_term, var_time, list(labels_forecast))
+  for (prior in priors) {
+    vary <- inherits(prior, "bage_prior_rw2randomseasvary") ||
+      inherits(prior, "bage_prior_rw2zeroseasvary")
+    if (vary)
+      hyper <- tibble::tibble(term = "year:sex",
+                              component = "hyper",
+                              level = c("sd_seas", "scale"),
+                              .fitted = rvec::runif_rvec(n = 2, n_draw = n_draw))
+    else
+      hyper <- tibble::tibble(term = "year:sex",
+                              component = "hyper",
+                              level = "scale",
+                              .fitted = rvec::runif_rvec(n = 1, n_draw = n_draw))
+    components <- vctrs::vec_rbind(hyper,
+                                   tibble::tibble(term = "year:sex",
+                                                  component = "trend",
+                                                  level = levels_est,
+                                                  .fitted = rvec::rnorm_rvec(n = length(levels_est),
+                                                                              n_draw = n_draw)),
+                                   tibble::tibble(term = "year:sex",
+                                                  component = "season",
+                                                  level = levels_est,
+                                                  .fitted = rvec::rnorm_rvec(n = length(levels_est),
+                                                                              n_draw = n_draw)))
+    matrix_along_by_est <- make_matrix_along_by_effect(prior = prior,
+                                                       dimnames_term = dimnames_term,
+                                                       var_time = var_time,
+                                                       var_age = var_age)
+    matrix_along_by_forecast <- make_matrix_along_by_effect(prior = prior,
+                                                            dimnames_term = dimnames_forecast,
+                                                            var_time = var_time,
+                                                            var_age = var_age)
+    set.seed(1)
+    ans <- forecast_term(prior = prior,
+                         dimnames_term = dimnames_term,
+                         var_time = var_time,
+                         var_age = var_age,
+                         var_sexgender = var_sexgender,
+                         components = components,
+                         labels_forecast = labels_forecast)
+    rw_est <- get_from_comp_trend(components = components, term = "year:sex")
+    seas_est <- get_from_comp_season(components = components, term = "year:sex")
+    sd <- get_from_comp_sd(components = components, term = "year:sex")
+    Z <- make_matrix_unconstr_constr(n_by)
+    n_free <- ncol(Z)
+    matrix_est_free <- matrix(seq_len(n_along_est * n_free) - 1L,
+                              nrow = n_along_est,
+                              ncol = n_free)
+    matrix_forecast_free <- matrix(seq_len(n_along_forecast * n_free) - 1L,
+                                   nrow = n_along_forecast,
+                                   ncol = n_free)
+    i_last <- matrix_along_by_est[n_along_est, ] + 1L
+    i_second_last <- matrix_along_by_est[n_along_est - 1L, ] + 1L
+    alpha_last <- t(Z) %*% rw_est[i_last]
+    alpha_second_last <- t(Z) %*% rw_est[i_second_last]
+    rw_est_free <- rep(alpha_last[[1L]], times = n_along_est * n_free)
+    i_last_free <- matrix_est_free[n_along_est, ] + 1L
+    i_second_last_free <- matrix_est_free[n_along_est - 1L, ] + 1L
+    rw_est_free[i_second_last_free] <- alpha_second_last
+    rw_est_free[i_last_free] <- alpha_last
+    s_tail <- seq.int(to = n_along_est, length.out = n_seas)
+    seas_est_free <- rep(seas_est[[1L]], times = n_along_est * n_free)
+    for (i_tail in s_tail) {
+      i_beta <- matrix_along_by_est[i_tail, ] + 1L
+      alpha <- t(Z) %*% seas_est[i_beta]
+      i_alpha <- matrix_est_free[i_tail, ] + 1L
+      seas_est_free[i_alpha] <- alpha
+    }
+    set.seed(1)
+    rw_free <- forecast_rw2(rw2_est = rw_est_free,
+                            sd = sd,
+                            matrix_along_by_est = matrix_est_free,
+                            matrix_along_by_forecast = matrix_forecast_free,
+                            df = 3)
+    if (vary) {
+      sd_seas <- get_from_comp_sd_seas(components = components, term = "year:sex")
+      seas_free <- forecast_seasvary(n_seas = n_seas,
+                                     seas_est = seas_est_free,
+                                     sd = sd_seas,
+                                     matrix_along_by_est = matrix_est_free,
+                                     matrix_along_by_forecast = matrix_forecast_free)
+    }
+    else
+      seas_free <- forecast_seasfix(n_seas = n_seas,
+                                    seas_est = seas_est_free,
+                                    matrix_along_by_est = matrix_est_free,
+                                    matrix_along_by_forecast = matrix_forecast_free)
+    m <- make_matrix_unconstr_constr_along(c(n_along_forecast, n_by))
+    rw_forecast <- m %*% rw_free
+    seas_forecast <- m %*% seas_free
+    n_level <- n_along_forecast * n_by
+    expect_equal(ans[[".fitted"]][seq_len(n_level)],
+                 rw_forecast + seas_forecast,
+                 info = class(prior)[[1L]])
+    expect_equal(ans[[".fitted"]][seq_len(n_level) + n_level],
+                 rw_forecast,
+                 info = class(prior)[[1L]])
+    expect_equal(ans[[".fitted"]][seq_len(n_level) + 2L * n_level],
+                 seas_forecast,
+                 info = class(prior)[[1L]])
+  }
 })
 
 
@@ -5878,7 +7551,7 @@ test_that("'forecast_term' works with bage_prior_svd_ar - con is 'none'", {
   components <- vctrs::vec_rbind(tibble::tibble(term = "age:time",
                                                 component = "hyper",
                                                 level = c("coef", "coef", "sd"),
-                                                .fitted = rvec::runif_rvec(n = 3, n_draw = 10)),
+                                                .fitted = vctrs::vec_c(rvec_ar_coef(n_coef = 2, n_draw = 10), rvec::runif_rvec(n = 1, n_draw = 10))),
                                  tibble::tibble(term = "age:time",
                                                 component = "svd",
                                                 level = paste(paste0("comp", 1:3),
@@ -5893,8 +7566,8 @@ test_that("'forecast_term' works with bage_prior_svd_ar - con is 'none'", {
                        components = components,
                        labels_forecast = labels_forecast)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  expect_setequal(ans$component, c("svd", "effect"))
-  expect_identical(nrow(ans), 15L + length(dimnames_term$age) * 5L)
+  expect_setequal(ans[["component"]], c("svd", "effect"))
+  expect_identical(nrow(ans), 15L + length(dimnames_term[["age"]]) * 5L)
 })
 
 test_that("'forecast_term' works with bage_prior_svd_ar - con is 'by'", {
@@ -5909,7 +7582,7 @@ test_that("'forecast_term' works with bage_prior_svd_ar - con is 'by'", {
   components <- vctrs::vec_rbind(tibble::tibble(term = "age:time",
                                                 component = "hyper",
                                                 level = c("coef", "coef", "sd"),
-                                                .fitted = rvec::runif_rvec(n = 3, n_draw = 10)),
+                                                .fitted = vctrs::vec_c(rvec_ar_coef(n_coef = 2, n_draw = 10), rvec::runif_rvec(n = 1, n_draw = 10))),
                                  tibble::tibble(term = "age:time",
                                                 component = "svd",
                                                 level = paste(paste0("comp", 1:3),
@@ -5923,7 +7596,7 @@ test_that("'forecast_term' works with bage_prior_svd_ar - con is 'by'", {
                        var_sexgender = var_sexgender,
                        components = components,
                        labels_forecast = labels_forecast)
-  expect_equal(rvec::draws_mean(sum(ans$.fitted[57:70])), 0)
+  expect_equal(rvec::draws_mean(sum(ans[[".fitted"]][57:70])), 0)
 })
 
 test_that("'forecast_term' works with bage_prior_svd_drwrandom - con is 'none'", {
@@ -5953,8 +7626,8 @@ test_that("'forecast_term' works with bage_prior_svd_drwrandom - con is 'none'",
                        components = components,
                        labels_forecast = labels_forecast)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  expect_setequal(ans$component, c("svd", "effect"))
-  expect_identical(nrow(ans), 15L + length(dimnames_term$age) * 5L)
+  expect_setequal(ans[["component"]], c("svd", "effect"))
+  expect_identical(nrow(ans), 15L + length(dimnames_term[["age"]]) * 5L)
 })
 
 test_that("'forecast_term' works with bage_prior_svd_drwzero - con is 'none'", {
@@ -5984,8 +7657,8 @@ test_that("'forecast_term' works with bage_prior_svd_drwzero - con is 'none'", {
                        components = components,
                        labels_forecast = labels_forecast)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  expect_setequal(ans$component, c("svd", "effect"))
-  expect_identical(nrow(ans), 15L + length(dimnames_term$age) * 5L)
+  expect_setequal(ans[["component"]], c("svd", "effect"))
+  expect_identical(nrow(ans), 15L + length(dimnames_term[["age"]]) * 5L)
 })
 
 test_that("'forecast_term' works with bage_prior_svd_drwrandom - con is 'by'", {
@@ -6015,9 +7688,9 @@ test_that("'forecast_term' works with bage_prior_svd_drwrandom - con is 'by'", {
                        components = components,
                        labels_forecast = labels_forecast)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  expect_setequal(ans$component, c("svd", "effect"))
-  expect_identical(nrow(ans), 15L + length(dimnames_term$age) * 5L)
-  expect_equal(rvec::draws_mean(sum(ans$.fitted[57:70])), 0)
+  expect_setequal(ans[["component"]], c("svd", "effect"))
+  expect_identical(nrow(ans), 15L + length(dimnames_term[["age"]]) * 5L)
+  expect_equal(rvec::draws_mean(sum(ans[[".fitted"]][57:70])), 0)
 })
 
 test_that("'forecast_term' works with bage_prior_svd_drw2random - con is 'by'", {
@@ -6047,8 +7720,8 @@ test_that("'forecast_term' works with bage_prior_svd_drw2random - con is 'by'", 
                        components = components,
                        labels_forecast = labels_forecast)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  expect_setequal(ans$component, c("svd", "effect"))
-  expect_identical(nrow(ans), 15L + length(dimnames_term$age) * 5L)
+  expect_setequal(ans[["component"]], c("svd", "effect"))
+  expect_identical(nrow(ans), 15L + length(dimnames_term[["age"]]) * 5L)
 })
 
 test_that("'forecast_term' works with bage_prior_svd_drw2zero - con is 'by'", {
@@ -6078,9 +7751,9 @@ test_that("'forecast_term' works with bage_prior_svd_drw2zero - con is 'by'", {
                        components = components,
                        labels_forecast = labels_forecast)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  expect_setequal(ans$component, c("svd", "effect"))
-  expect_identical(nrow(ans), 15L + length(dimnames_term$age) * 5L)
-  expect_equal(rvec::draws_mean(sum(ans$.fitted[57:70])), 0)
+  expect_setequal(ans[["component"]], c("svd", "effect"))
+  expect_identical(nrow(ans), 15L + length(dimnames_term[["age"]]) * 5L)
+  expect_equal(rvec::draws_mean(sum(ans[[".fitted"]][57:70])), 0)
 })
   
 test_that("'forecast_term' works with bage_prior_svd_lin - con is 'none'", {
@@ -6114,8 +7787,8 @@ test_that("'forecast_term' works with bage_prior_svd_lin - con is 'none'", {
                        components = components,
                        labels_forecast = labels_forecast)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  expect_setequal(ans$component, c("svd", "effect"))
-  expect_identical(nrow(ans), 15L + length(dimnames_term$age) * 5L)
+  expect_setequal(ans[["component"]], c("svd", "effect"))
+  expect_identical(nrow(ans), 15L + length(dimnames_term[["age"]]) * 5L)
 })
 
 test_that("'forecast_term' works with bage_prior_svd_linex - con is 'none'", {
@@ -6149,8 +7822,8 @@ test_that("'forecast_term' works with bage_prior_svd_linex - con is 'none'", {
                        components = components,
                        labels_forecast = labels_forecast)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  expect_setequal(ans$component, c("svd", "effect"))
-  expect_identical(nrow(ans), 15L + length(dimnames_term$age) * 5L)
+  expect_setequal(ans[["component"]], c("svd", "effect"))
+  expect_identical(nrow(ans), 15L + length(dimnames_term[["age"]]) * 5L)
 })
 
 test_that("'forecast_term' works with bage_prior_svd_rwrandom - con is 'none'", {
@@ -6180,8 +7853,8 @@ test_that("'forecast_term' works with bage_prior_svd_rwrandom - con is 'none'", 
                        components = components,
                        labels_forecast = labels_forecast)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  expect_setequal(ans$component, c("svd", "effect"))
-  expect_identical(nrow(ans), 15L + length(dimnames_term$age) * 5L)
+  expect_setequal(ans[["component"]], c("svd", "effect"))
+  expect_identical(nrow(ans), 15L + length(dimnames_term[["age"]]) * 5L)
 })
 
 test_that("'forecast_term' works with bage_prior_svd_rwzero - con is 'none'", {
@@ -6211,8 +7884,8 @@ test_that("'forecast_term' works with bage_prior_svd_rwzero - con is 'none'", {
                        components = components,
                        labels_forecast = labels_forecast)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  expect_setequal(ans$component, c("svd", "effect"))
-  expect_identical(nrow(ans), 15L + length(dimnames_term$age) * 5L)
+  expect_setequal(ans[["component"]], c("svd", "effect"))
+  expect_identical(nrow(ans), 15L + length(dimnames_term[["age"]]) * 5L)
 })
 
 test_that("'forecast_term' works with bage_prior_svd_rwrandom - con is 'by'", {
@@ -6242,9 +7915,9 @@ test_that("'forecast_term' works with bage_prior_svd_rwrandom - con is 'by'", {
                        components = components,
                        labels_forecast = labels_forecast)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  expect_setequal(ans$component, c("svd", "effect"))
-  expect_identical(nrow(ans), 15L + length(dimnames_term$age) * 5L)
-  expect_equal(rvec::draws_mean(sum(ans$.fitted[57:70])), 0)
+  expect_setequal(ans[["component"]], c("svd", "effect"))
+  expect_identical(nrow(ans), 15L + length(dimnames_term[["age"]]) * 5L)
+  expect_equal(rvec::draws_mean(sum(ans[[".fitted"]][57:70])), 0)
 })
 
 test_that("'forecast_term' works with bage_prior_svd_rw2random - con is 'by'", {
@@ -6274,8 +7947,8 @@ test_that("'forecast_term' works with bage_prior_svd_rw2random - con is 'by'", {
                        components = components,
                        labels_forecast = labels_forecast)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  expect_setequal(ans$component, c("svd", "effect"))
-  expect_identical(nrow(ans), 15L + length(dimnames_term$age) * 5L)
+  expect_setequal(ans[["component"]], c("svd", "effect"))
+  expect_identical(nrow(ans), 15L + length(dimnames_term[["age"]]) * 5L)
 })
 
 test_that("'forecast_term' works with bage_prior_svd_rw2zero - con is 'by'", {
@@ -6305,9 +7978,50 @@ test_that("'forecast_term' works with bage_prior_svd_rw2zero - con is 'by'", {
                        components = components,
                        labels_forecast = labels_forecast)
   expect_identical(names(ans), c("term", "component", "level", ".fitted"))
-  expect_setequal(ans$component, c("svd", "effect"))
-  expect_identical(nrow(ans), 15L + length(dimnames_term$age) * 5L)
-  expect_equal(rvec::draws_mean(sum(ans$.fitted[57:70])), 0)
+  expect_setequal(ans[["component"]], c("svd", "effect"))
+  expect_identical(nrow(ans), 15L + length(dimnames_term[["age"]]) * 5L)
+  expect_equal(rvec::draws_mean(sum(ans[[".fitted"]][57:70])), 0)
+})
+
+
+## 'generate_prior_helper' ----------------------------------------------------
+
+test_that("'generate_prior_helper' works with valid inputs, not along-by", {
+  x <- N()
+  ans_obtained <- generate_prior_helper(x = x, n_element = 5, n_draw = 2)
+  draw <- factor(rep(c("Draw 1", "Draw 2"), each = 5))
+  ans_expected <- list(ans = tibble::tibble(draw = draw,
+                                            element = rep(1:5, times = 2)),
+                       matrix_along_by = matrix(0:4, nc = 1, dimnames = list(seq_len(5), NULL)),
+                       levels_effect = 1:5)
+  expect_identical(ans_obtained, ans_expected)
+})
+
+test_that("'generate_prior_helper' works with valid inputs, along-by, n_by = 1", {
+  x <- AR()
+  ans_obtained <- generate_prior_helper(x = x, n_along = 5, n_by = 1, n_draw = 2)
+  draw <- factor(rep(c("Draw 1", "Draw 2"), each = 5))
+  by <- factor(rep("By 1", 10))
+  levels_effect <- paste(1, 1:5, sep = ".")
+  ans_expected <- list(ans = tibble::tibble(draw = draw,
+                                            by = by,
+                                            along = rep(1:5, times = 2)),
+                       matrix_along_by = matrix(0:4, nc = 1, dimnames = list(seq_len(5), 1L)),
+                       levels_effect = levels_effect)
+  expect_identical(ans_obtained, ans_expected)
+})
+
+test_that("'generate_prior_helper' works with valid inputs, along-by, n_by = 2", {
+  x <- AR()
+  ans_obtained <- generate_prior_helper(x = x, n_along = 5, n_by = 2, n_draw = 2)
+  draw <- factor(rep(c("Draw 1", "Draw 2"), each = 10))
+  by <- factor(rep(rep(paste("By", 1:2), each = 5), times = 2))
+  ans_expected <- list(ans = tibble::tibble(draw = draw,
+                                            by = by,
+                                            along = rep(1:5, times = 4)),
+                       matrix_along_by = matrix(0:9, nc = 2, dimnames = list(1:5, 1:2)),
+                       levels_effect = paste(rep(1:2, each = 5), 1:5, sep = "."))
+  expect_identical(ans_obtained, ans_expected)
 })
 
 
@@ -6374,23 +8088,68 @@ test_that("'generate' works with bage_prior_ar, n_by = 2, con = 'by'", {
   set.seed(0)
   coef <- draw_vals_coef(x, n_sim = n_draw)
   sd <- draw_vals_sd(x, n_sim = n_draw)
-  matrix_along_by <- matrix(0:19, nc = 2)
-  ans_expected <- draw_vals_ar(coef = coef,
-                               sd = sd,
-                               matrix_along_by = matrix(0:19, nr = n_along),
-                               levels_effect = seq_len(n_along * n_by))
-  ans_expected <- array(ans_expected, c(n_along, n_by, n_draw))
-  means <- apply(ans_expected, c(1, 3), mean)
-  ans_expected[,1,] <- ans_expected[,1,] - means
-  ans_expected[,2,] <- ans_expected[,2,] - means
+  value <- draw_vals_ar(coef = coef,
+                        sd = sd,
+                        matrix_along_by = matrix(seq_len(n_along) - 1L,
+                                                 nrow = n_along,
+                                                 ncol = 1),
+                        levels_effect = seq_len(n_along))
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
   ans_expected <- tibble(draw = draw,
                          by = factor(rep(rep(paste("By", 1:2), each = 10), times = 25)),
                          along = rep(seq_len(10), times = 2 * n_draw),
-                         value = as.double(ans_expected))
+                         value = value)
   expect_equal(ans_obtained, ans_expected)
+})
+
+test_that("'generate' uses t innovations with DRW and DRW2 priors with df", {
+  n_along <- 20
+  n_draw <- 25
+  matrix_along_by <- matrix(seq_len(n_along) - 1L, nc = 1)
+  for (x in list(DRW(df = 3), DRW(sd = 0, df = 3), DRW2(df = 3), DRW2(sd = 0, df = 3))) {
+    set.seed(0)
+    ans_obtained <- generate(x, n_along = n_along, n_draw = n_draw)
+    set.seed(0)
+    sd <- draw_vals_sd(x, n_sim = n_draw)
+    coef <- draw_vals_coef_drw(x, n_sim = n_draw)
+    sd_init <- x[["specific"]][["sd"]]
+    if (is.null(sd_init))
+      sd_init <- 0
+    if (inherits(x, c("bage_prior_drwrandom", "bage_prior_drwzero")))
+      vals <- draw_vals_drw(sd = sd,
+                            sd_init = sd_init,
+                            coef = coef,
+                            matrix_along_by = matrix_along_by,
+                            levels_effect = seq_len(n_along),
+                            df = 3)
+    else
+      vals <- draw_vals_drw2(sd = sd,
+                             sd_init = sd_init,
+                             sd_slope = 1,
+                             coef = coef,
+                             matrix_along_by = matrix_along_by,
+                             levels_effect = seq_len(n_along),
+                             df = 3)
+    expect_identical(ans_obtained[["value"]], as.double(vals))
+  }
+})
+
+test_that("'generate' uses t innovations with SVD_DRW and SVD_DRW2 priors with df", {
+  for (x in list(SVD_DRW(HMD, df = 3), SVD_DRW2(HMD, sd = 0, df = 3))) {
+    set.seed(0)
+    ans_t <- generate(x, n_along = 5, n_draw = 10)
+    x_normal <- x
+    x_normal[["specific"]]["df"] <- list(NULL)
+    set.seed(0)
+    ans_normal <- generate(x_normal, n_along = 5, n_draw = 10)
+    expect_identical(dim(ans_t), dim(ans_normal))
+    expect_true(all(is.finite(ans_t[["value"]])))
+    expect_false(isTRUE(all.equal(ans_t[["value"]], ans_normal[["value"]])))
+  }
 })
 
 test_that("'generate' works with bage_prior_drwrandom", {
@@ -6407,7 +8166,8 @@ test_that("'generate' works with bage_prior_drwrandom", {
                                 sd_init = 1,
                                 coef = coef,
                                 matrix_along_by = matrix(seq_len(n_along) - 1L, nc = 1),
-                                levels_effect = seq_len(n_along))
+                                levels_effect = seq_len(n_along),
+                                df = Inf)
   draw <- rep(seq_len(n_draw), each = n_along)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -6428,16 +8188,17 @@ test_that("'generate' works with bage_prior_drwrandom, n_by = 2, con = 'by'", {
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
   coef <- draw_vals_coef_drw(x, n_sim = n_draw)
+  n_by_free <- n_by - 1L
   value <- draw_vals_drw(sd = sd,
                          sd_init = 1,
                          coef = coef,
-                         matrix_along_by = matrix(seq_len(2 * n_along) - 1L, nc = 2),
-                         levels_effect = seq_len(2 * n_along))
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
-  value <- as.numeric(value)
+                         matrix_along_by = matrix(seq_len(n_along * n_by_free) - 1L,
+                                                  nrow = n_along,
+                                                  ncol = n_by_free),
+                         levels_effect = seq_len(n_along * n_by_free),
+                         df = Inf)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -6463,7 +8224,8 @@ test_that("'generate' works with bage_prior_drwzero", {
                                 sd_init = 0,
                                 coef = coef,
                                 matrix_along_by = matrix(seq_len(n_along) - 1L, nc = 1),
-                                levels_effect = seq_len(n_along))
+                                levels_effect = seq_len(n_along),
+                                df = Inf)
   draw <- rep(seq_len(n_draw), each = n_along)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -6484,16 +8246,17 @@ test_that("'generate' works with bage_prior_drwzero, n_by = 2, con = 'by'", {
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
   coef <- draw_vals_coef_drw(x, n_sim = n_draw)
+  n_by_free <- n_by - 1L
   value <- draw_vals_drw(sd = sd,
                          sd_init = 0,
                          coef = coef,
-                         matrix_along_by = matrix(seq_len(2 * n_along) - 1L, nc = 2),
-                         levels_effect = seq_len(2 * n_along))
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
-  value <- as.numeric(value)
+                         matrix_along_by = matrix(seq_len(n_along * n_by_free) - 1L,
+                                                  nrow = n_along,
+                                                  ncol = n_by_free),
+                         levels_effect = seq_len(n_along * n_by_free),
+                         df = Inf)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -6503,6 +8266,26 @@ test_that("'generate' works with bage_prior_drwzero, n_by = 2, con = 'by'", {
                          along = rep(seq_len(n_along), times = n_by * n_draw),
                          value = value)
   expect_equal(ans_obtained, ans_expected)
+})
+
+test_that("'generate' with DRW con by and finite df maps one reduced walk", {
+  x <- DRW(con = "by", df = 3)
+  set.seed(0)
+  n_along <- 8
+  n_by <- 2
+  n_draw <- 4
+  ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
+  set.seed(0)
+  sd <- draw_vals_sd(x, n_sim = n_draw)
+  coef <- draw_vals_coef_drw(x, n_sim = n_draw)
+  value <- draw_vals_drw(sd = sd,
+                         sd_init = x[["specific"]][["sd"]],
+                         coef = coef,
+                         matrix_along_by = matrix(seq_len(n_along) - 1L, ncol = 1),
+                         levels_effect = seq_len(n_along),
+                         df = 3)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  expect_equal(ans_obtained[["value"]], as.double(m %*% value))
 })
 
 test_that("'generate' works with bage_prior_drw2random", {
@@ -6520,7 +8303,8 @@ test_that("'generate' works with bage_prior_drw2random", {
                                  sd_slope = 1,
                                  coef = coef,
                                  matrix_along_by = matrix(seq_len(n_along) - 1L, nc = 1),
-                                 levels_effect = seq_len(n_along))
+                                 levels_effect = seq_len(n_along),
+                                 df = Inf)
   draw <- rep(seq_len(n_draw), each = n_along)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -6541,17 +8325,18 @@ test_that("'generate' works with bage_prior_drw2random, n_by = 2, con = 'by'", {
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
   coef <- draw_vals_coef_drw(x, n_sim = n_draw)
+  n_by_free <- n_by - 1L
   value <- draw_vals_drw2(sd = sd,
                           sd_init = 1,
                           sd_slope = 1,
                           coef = coef,
-                          matrix_along_by = matrix(seq_len(2 * n_along) - 1L, nc = 2),
-                          levels_effect = seq_len(2 * n_along))
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
-  value <- as.numeric(value)
+                          matrix_along_by = matrix(seq_len(n_along * n_by_free) - 1L,
+                                                   nrow = n_along,
+                                                   ncol = n_by_free),
+                          levels_effect = seq_len(n_along * n_by_free),
+                          df = Inf)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -6578,7 +8363,8 @@ test_that("'generate' works with bage_prior_drw2zero", {
                                  sd_slope = 1,
                                  coef = coef,
                                  matrix_along_by = matrix(seq_len(n_along) - 1L, nc = 1),
-                                 levels_effect = seq_len(n_along))
+                                 levels_effect = seq_len(n_along),
+                                 df = Inf)
   draw <- rep(seq_len(n_draw), each = n_along)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -6599,17 +8385,18 @@ test_that("'generate' works with bage_prior_drw2random, n_by = 2, con = 'by'", {
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
   coef <- draw_vals_coef_drw(x, n_sim = n_draw)
+  n_by_free <- n_by - 1L
   value <- draw_vals_drw2(sd = sd,
                           sd_init = 0,
                           sd_slope = 1,
                           coef = coef,
-                          matrix_along_by = matrix(seq_len(2 * n_along) - 1L, nc = 2),
-                          levels_effect = seq_len(2 * n_along))
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
-  value <- as.numeric(value)
+                          matrix_along_by = matrix(seq_len(n_along * n_by_free) - 1L,
+                                                   nrow = n_along,
+                                                   ncol = n_by_free),
+                          levels_effect = seq_len(n_along * n_by_free),
+                          df = Inf)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -6619,6 +8406,27 @@ test_that("'generate' works with bage_prior_drw2random, n_by = 2, con = 'by'", {
                          along = rep(seq_len(n_along), times = n_by * n_draw),
                          value = value)
   expect_equal(ans_obtained, ans_expected)
+})
+
+test_that("'generate' with DRW2 con by and finite df maps one reduced walk", {
+  x <- DRW2(con = "by", df = 3)
+  set.seed(0)
+  n_along <- 8
+  n_by <- 2
+  n_draw <- 4
+  ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
+  set.seed(0)
+  sd <- draw_vals_sd(x, n_sim = n_draw)
+  coef <- draw_vals_coef_drw(x, n_sim = n_draw)
+  value <- draw_vals_drw2(sd = sd,
+                          sd_init = x[["specific"]][["sd"]],
+                          sd_slope = x[["specific"]][["sd_slope"]],
+                          coef = coef,
+                          matrix_along_by = matrix(seq_len(n_along) - 1L, ncol = 1),
+                          levels_effect = seq_len(n_along),
+                          df = 3)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  expect_equal(ans_obtained[["value"]], as.double(m %*% value))
 })
 
 test_that("'generate' works with bage_prior_known", {
@@ -6648,7 +8456,7 @@ test_that("'generate' works with bage_prior_lin, n_by = 1", {
   n_draw <- 25
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
-  slope <- rnorm(n = n_draw, mean = x$specific$mean_slope, sd = x$specific$sd_slope)
+  slope <- rnorm(n = n_draw, mean = x[["specific"]][["mean_slope"]], sd = x[["specific"]][["sd_slope"]])
   sd <- draw_vals_sd(x, n_sim = n_draw)
   lin <- matrix(1:n_along - 0.5 * (n_along + 1), nrow = n_along, ncol = n_draw)
   lin <- lin * rep(slope, each = n_along)
@@ -6674,7 +8482,7 @@ test_that("'generate' works with bage_prior_lin, n_by = 2", {
   n_draw <- 25
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
-  slope <- rnorm(n = n_by * n_draw, mean = x$specific$mean_slope, sd = x$specific$sd_slope)
+  slope <- rnorm(n = n_by * n_draw, mean = x[["specific"]][["mean_slope"]], sd = x[["specific"]][["sd_slope"]])
   sd <- draw_vals_sd(x, n_sim = n_draw)
   lin <- matrix(1:n_along - 0.5 * (n_along + 1), nrow = n_along, ncol = n_by * n_draw)
   lin <- lin * rep(slope, each = n_along)
@@ -6693,24 +8501,27 @@ test_that("'generate' works with bage_prior_lin, n_by = 2", {
 })
 
 test_that("'generate' works with bage_prior_lin, n_by = 2, con = 'by'", {
-  x <- Lin(con = "by")
+  x <- Lin(mean_slope = 0.4, con = "by")
   set.seed(0)
   n_along <- 10
   n_by <- 2
   n_draw <- 25
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
-  slope <- rnorm(n = n_by * n_draw, mean = x$specific$mean_slope, sd = x$specific$sd_slope)
+  matrix_along_by <- matrix(seq_len(n_along) - 1L,
+                            nrow = n_along,
+                            ncol = 1)
+  slope <- draw_vals_slope(mean_slope = x[["specific"]][["mean_slope"]],
+                           sd_slope = x[["specific"]][["sd_slope"]],
+                           matrix_along_by = matrix_along_by,
+                           n_sim = n_draw)
   sd <- draw_vals_sd(x, n_sim = n_draw)
-  lin <- matrix(1:n_along - 0.5 * (n_along + 1), nrow = n_along, ncol = n_by * n_draw)
-  lin <- lin * rep(slope, each = n_along)
-  error <- matrix(rnorm(n_along * n_by * n_draw, sd = rep(sd, each = n_by * n_along)), nrow = n_along)
-  value <- lin + error
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
-  value <- as.numeric(value)
+  value <- draw_vals_lin(slope = slope,
+                         sd = sd,
+                         matrix_along_by = matrix_along_by,
+                         labels = seq_len(n_along))
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -6730,7 +8541,7 @@ test_that("'generate' works with bage_prior_linar, n_by = 1", {
   ans_obtained <- generate(x, n_along = n_along, n_draw = n_draw)
   set.seed(0)
   lin <- matrix(1:n_along - 0.5 * (n_along + 1), nrow = n_along, ncol = n_draw)
-  lin <- lin * rep(rnorm(n = n_draw, mean = x$specific$mean_slope, sd = x$specific$sd_slope),
+  lin <- lin * rep(rnorm(n = n_draw, mean = x[["specific"]][["mean_slope"]], sd = x[["specific"]][["sd_slope"]]),
                    each = n_along)
   sd <- draw_vals_sd(x, n_sim = n_draw)
   coef <- draw_vals_coef(x, n_sim = n_draw)
@@ -6755,7 +8566,7 @@ test_that("'generate' works with bage_prior_linar, n_by = 2", {
   n_by <- 2L
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
-  slope <- rnorm(n = n_by * n_draw, mean = x$specific$mean_slope, sd = x$specific$sd_slope)
+  slope <- rnorm(n = n_by * n_draw, mean = x[["specific"]][["mean_slope"]], sd = x[["specific"]][["sd_slope"]])
   sd <- draw_vals_sd(x, n_sim = n_draw)
   coef <- draw_vals_coef(x, n_sim = n_draw)
   lin <- matrix(1:n_along - 0.5 * (n_along + 1), nrow = n_along, ncol = n_by * n_draw)
@@ -6776,35 +8587,43 @@ test_that("'generate' works with bage_prior_linar, n_by = 2", {
 })
 
 test_that("'generate' works with bage_prior_linar, n_by = 2, con = 'by'", {
-  x <- Lin_AR(con = "by")
-  set.seed(0)
+  priors <- list(Lin_AR(con = "by", mean_slope = 0.5),
+                 Lin_AR1(con = "by", mean_slope = -0.4))
   n_along <- 10
   n_draw <- 25
   n_by <- 2L
-  ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
-  set.seed(0)
-  slope <- rnorm(n = n_by * n_draw, mean = x$specific$mean_slope, sd = x$specific$sd_slope)
-  sd <- draw_vals_sd(x, n_sim = n_draw)
-  coef <- draw_vals_coef(x, n_sim = n_draw)
-  lin <- matrix(1:n_along - 0.5 * (n_along + 1), nrow = n_along, ncol = n_by * n_draw)
-  lin <- lin * rep(slope, each = n_along)
-  error <- draw_vals_ar_inner(n = n_along,
-                              coef = coef[,rep(seq_len(n_draw), each = 2)],
-                              sd = rep(sd, each = 2))
-  value <- lin + error
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
-  value <- as.numeric(value)
-  draw <- rep(seq_len(n_draw), each = n_along * n_by)
-  draw <- paste("Draw", draw)
-  draw <- factor(draw, levels = unique(draw))
-  ans_expected <- tibble(draw = draw,
-                         by = factor(rep(rep(paste("By", 1:2), each = n_along), times = n_draw)),
-                         along = rep(seq_len(n_along), times = n_by * n_draw),
-                         value = value)
-  expect_equal(ans_obtained, ans_expected)
+  n_by_free <- n_by - 1L
+  for (x in priors) {
+    set.seed(0)
+    ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
+    set.seed(0)
+    slope <- rnorm(n = n_by_free * n_draw,
+                   mean = x[["specific"]][["mean_slope"]],
+                   sd = x[["specific"]][["sd_slope"]])
+    sd <- draw_vals_sd(x, n_sim = n_draw)
+    coef <- draw_vals_coef(x, n_sim = n_draw)
+    coef_rep <- coef[, rep(seq_len(n_draw), each = n_by_free), drop = FALSE]
+    lin <- matrix(1:n_along - 0.5 * (n_along + 1),
+                  nrow = n_along,
+                  ncol = n_by_free * n_draw)
+    lin <- lin * rep(slope, each = n_along)
+    error <- draw_vals_ar_inner(n = n_along,
+                                coef = coef_rep,
+                                sd = rep(sd, each = n_by_free))
+    value <- matrix(as.numeric(lin + error),
+                    nrow = n_along * n_by_free,
+                    ncol = n_draw)
+    m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+    value <- as.double(m %*% value)
+    draw <- rep(seq_len(n_draw), each = n_along * n_by)
+    draw <- paste("Draw", draw)
+    draw <- factor(draw, levels = unique(draw))
+    ans_expected <- tibble(draw = draw,
+                           by = factor(rep(rep(paste("By", 1:2), each = n_along), times = n_draw)),
+                           along = rep(seq_len(n_along), times = n_by * n_draw),
+                           value = value)
+    expect_equal(ans_obtained, ans_expected, info = x[["specific"]][["nm"]])
+  }
 })
 
 test_that("'generate' works with bage_prior_linex", {
@@ -6816,7 +8635,7 @@ test_that("'generate' works with bage_prior_linex", {
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   lin <- matrix(1:n_along - 0.5 * (n_along + 1), nrow = n_along, ncol = n_draw)
-  lin <- lin * rep(rnorm(n = n_draw, mean = x$specific$mean_slope, sd = x$specific$sd_slope),
+  lin <- lin * rep(rnorm(n = n_draw, mean = x[["specific"]][["mean_slope"]], sd = x[["specific"]][["sd_slope"]]),
                    each = n_along)
   draw <- rep(seq_len(n_draw), each = n_along)
   draw <- paste("Draw", draw)
@@ -6836,7 +8655,7 @@ test_that("'generate' works with bage_prior_linex, n_by = 2", {
   n_by <- 2
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
-  slope <- rnorm(n = n_by * n_draw, mean = x$specific$mean_slope, sd = x$specific$sd_slope)
+  slope <- rnorm(n = n_by * n_draw, mean = x[["specific"]][["mean_slope"]], sd = x[["specific"]][["sd_slope"]])
   lin <- matrix(1:n_along - 0.5 * (n_along + 1), nrow = n_along, ncol = n_by * n_draw)
   lin <- lin * rep(slope, each = n_along)
   value <- as.numeric(lin)
@@ -6851,22 +8670,25 @@ test_that("'generate' works with bage_prior_linex, n_by = 2", {
 })
 
 test_that("'generate' works with bage_prior_linex, n_by = 2, con = 'by'", {
-  x <- Lin(s = 0, con = "by")
+  x <- Lin(s = 0, mean_slope = 0.4, con = "by")
   set.seed(0)
   n_along <- 10
   n_draw <- 25
   n_by <- 2
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
-  slope <- rnorm(n = n_by * n_draw, mean = x$specific$mean_slope, sd = x$specific$sd_slope)
-  lin <- matrix(1:n_along - 0.5 * (n_along + 1), nrow = n_along, ncol = n_by * n_draw)
-  lin <- lin * rep(slope, each = n_along)
-  value <- as.numeric(lin)
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
-  value <- as.numeric(value)
+  matrix_along_by <- matrix(seq_len(n_along) - 1L,
+                            nrow = n_along,
+                            ncol = 1)
+  slope <- draw_vals_slope(mean_slope = x[["specific"]][["mean_slope"]],
+                           sd_slope = x[["specific"]][["sd_slope"]],
+                           matrix_along_by = matrix_along_by,
+                           n_sim = n_draw)
+  value <- draw_vals_lintrend(slope = slope,
+                              matrix_along_by = matrix_along_by,
+                              labels = seq_len(n_along))
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -6926,7 +8748,8 @@ test_that("'generate' works with bage_prior_rwrandom", {
   ans_expected <- draw_vals_rw(sd = sd,
                                sd_init = 1,
                                matrix_along_by = matrix(seq_len(n_along) - 1L, nc = 1),
-                               levels_effect = seq_len(n_along))
+                               levels_effect = seq_len(n_along),
+                               df = Inf)
   draw <- rep(seq_len(n_draw), each = n_along)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -6949,7 +8772,8 @@ test_that("'generate' works with bage_prior_rwrandom, n_by = 2", {
   value <- draw_vals_rw(sd = sd,
                         sd_init = 1,
                         matrix_along_by = matrix(seq_len(n_along * n_by) - 1L, nc = 2),
-                        levels_effect = seq_len(n_along * n_by))
+                        levels_effect = seq_len(n_along * n_by),
+                        df = Inf)
   value <- as.numeric(value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
@@ -6973,16 +8797,16 @@ test_that("'generate' works with bage_prior_rwrandom, n_by = 2, con = 'by'", {
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
+  n_by_free <- n_by - 1L
   value <- draw_vals_rw(sd = sd,
                         sd_init = 1,
-                        matrix_along_by = matrix(seq_len(n_along * n_by) - 1L, nc = 2),
-                        levels_effect = seq_len(n_along * n_by))
-  value <- as.numeric(value)
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
-  value <- as.numeric(value)
+                        matrix_along_by = matrix(seq_len(n_along * n_by_free) - 1L,
+                                                 nrow = n_along,
+                                                 ncol = n_by_free),
+                        levels_effect = seq_len(n_along * n_by_free),
+                        df = Inf)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -6994,6 +8818,24 @@ test_that("'generate' works with bage_prior_rwrandom, n_by = 2, con = 'by'", {
                          along = rep(seq_len(n_along), times = n_by * n_draw),
                          value = value)
   expect_equal(ans_obtained, ans_expected)
+})
+
+test_that("'generate' with RW con by and finite df maps one reduced walk", {
+  x <- RW(con = "by", df = 3)
+  set.seed(0)
+  n_along <- 8
+  n_by <- 2
+  n_draw <- 4
+  ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
+  set.seed(0)
+  sd <- draw_vals_sd(x, n_sim = n_draw)
+  value <- draw_vals_rw(sd = sd,
+                        sd_init = 1,
+                        matrix_along_by = matrix(seq_len(n_along) - 1L, ncol = 1),
+                        levels_effect = seq_len(n_along),
+                        df = 3)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  expect_equal(ans_obtained[["value"]], as.double(m %*% value))
 })
 
 test_that("'generate' works with bage_prior_rwrandomseasfix", {
@@ -7009,7 +8851,8 @@ test_that("'generate' works with bage_prior_rwrandomseasfix", {
   alpha <- draw_vals_rw(sd = sd,
                         sd_init = 1,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along))
+                        levels_effect = seq_len(n_along),
+                        df = Inf)
   seas <- draw_vals_seasfix(n_seas = 3, sd_init = 0.2, matrix_along_by = matrix_along_by,
                             n_sim = n_draw)
   ans_expected <- alpha + seas
@@ -7036,7 +8879,8 @@ test_that("'generate' works with bage_prior_rwrandomseasfix, n_by = 2", {
   alpha <- draw_vals_rw(sd = sd,
                         sd_init = 1,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along * n_by))
+                        levels_effect = seq_len(n_along * n_by),
+                        df = Inf)
   seas <- draw_vals_seasfix(n_seas = 3, sd_init = 0.2, matrix_along_by = matrix_along_by,
                             n_sim = n_draw)
   value <- as.double(alpha + seas)
@@ -7059,19 +8903,23 @@ test_that("'generate' works with bage_prior_rwrandomseasfix, n_by = 2, con = 'by
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
-  matrix_along_by <- matrix(seq_len(n_along * n_by) - 1L, nr = n_along)
+  n_by_free <- n_by - 1L
+  matrix_along_by <- matrix(seq_len(n_along * n_by_free) - 1L,
+                            nrow = n_along,
+                            ncol = n_by_free)
+  levels_effect <- seq_len(n_along * n_by_free)
   alpha <- draw_vals_rw(sd = sd,
                         sd_init = 1,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along * n_by))
-  seas <- draw_vals_seasfix(n_seas = 3, sd_init = 0.2, matrix_along_by = matrix_along_by,
+                        levels_effect = levels_effect,
+                        df = Inf)
+  seas <- draw_vals_seasfix(n_seas = 3,
+                            sd_init = 0.2,
+                            matrix_along_by = matrix_along_by,
                             n_sim = n_draw)
-  value <- as.double(alpha + seas)
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
-  value <- as.numeric(value)
+  value <- alpha + seas
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7096,7 +8944,8 @@ test_that("'generate' works with bage_prior_rwrandomseasvary", {
   alpha <- draw_vals_rw(sd = sd,
                         sd_init = 1,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along))
+                        levels_effect = seq_len(n_along),
+                        df = Inf)
   seas <- draw_vals_seasvary(n_seas = 3,
                              sd_innov = sd_seas,
                              sd_init = 0.2,
@@ -7126,7 +8975,8 @@ test_that("'generate' works with bage_prior_rwrandomseasvary, n_by = 2", {
   alpha <- draw_vals_rw(sd = sd,
                         sd_init = 1,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along * n_by))
+                        levels_effect = seq_len(n_along * n_by),
+                        df = Inf)
   seas <- draw_vals_seasvary(n_seas = 3,
                              sd_innov = sd_seas,
                              sd_init = 0.2,
@@ -7152,21 +9002,23 @@ test_that("'generate' works with bage_prior_rwrandomseasvary, n_by = 2, con = 'b
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
   sd_seas <- draw_vals_sd_seas(x, n_sim = n_draw)
-  matrix_along_by <- matrix(seq_len(n_along * n_by) - 1L, nr = n_along)
+  n_by_free <- n_by - 1L
+  matrix_along_by <- matrix(seq_len(n_along * n_by_free) - 1L,
+                            nrow = n_along,
+                            ncol = n_by_free)
+  levels_effect <- seq_len(n_along * n_by_free)
   alpha <- draw_vals_rw(sd = sd,
                         sd_init = 1,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along * n_by))
+                        levels_effect = levels_effect,
+                        df = Inf)
   seas <- draw_vals_seasvary(n_seas = 3,
                              sd_innov = sd_seas,
                              sd_init = 0.2,
                              matrix_along_by = matrix_along_by)
-  value <- as.double(alpha + seas)
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
-  value <- as.numeric(value)
+  value <- alpha + seas
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7189,7 +9041,8 @@ test_that("'generate' works with bage_prior_rwzero", {
   ans_expected <- draw_vals_rw(sd = sd,
                                sd_init = 0,
                                matrix_along_by = matrix(seq_len(n_along) - 1L, nc = 1),
-                               levels_effect = seq_len(n_along))
+                               levels_effect = seq_len(n_along),
+                               df = Inf)
   draw <- rep(seq_len(n_draw), each = n_along)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7212,7 +9065,8 @@ test_that("'generate' works with bage_prior_rwzero, n_by = 2", {
   ans_expected <- draw_vals_rw(sd = sd,
                                sd_init = 0,
                                matrix_along_by = matrix(seq_len(n_along * n_by) - 1L, nc = n_by),
-                               levels_effect = seq_len(n_along * n_by))
+                               levels_effect = seq_len(n_along * n_by),
+                               df = Inf)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7232,15 +9086,16 @@ test_that("'generate' works with bage_prior_rwzero, n_by = 2, con = 'by'", {
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
+  n_by_free <- n_by - 1L
   value <- draw_vals_rw(sd = sd,
                         sd_init = 0,
-                        matrix_along_by = matrix(seq_len(n_along * n_by) - 1L, nc = n_by),
-                        levels_effect = seq_len(n_along * n_by))
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
-  value <- as.numeric(value)
+                        matrix_along_by = matrix(seq_len(n_along * n_by_free) - 1L,
+                                                 nrow = n_along,
+                                                 ncol = n_by_free),
+                        levels_effect = seq_len(n_along * n_by_free),
+                        df = Inf)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7264,7 +9119,8 @@ test_that("'generate' works with bage_prior_rwzeroseasfix", {
   alpha <- draw_vals_rw(sd = sd,
                         sd_init = 0,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along))
+                        levels_effect = seq_len(n_along),
+                        df = Inf)
   seas <- draw_vals_seasfix(n_seas = 3, sd_init = 0.2, matrix_along_by = matrix_along_by,
                             n_sim = n_draw)
   ans_expected <- alpha + seas
@@ -7291,7 +9147,8 @@ test_that("'generate' works with bage_prior_rwzeroseasfix, n_by = 2", {
   alpha <- draw_vals_rw(sd = sd,
                         sd_init = 0,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along * n_by))
+                        levels_effect = seq_len(n_along * n_by),
+                        df = Inf)
   seas <- draw_vals_seasfix(n_seas = 3, sd_init = 0.2, matrix_along_by = matrix_along_by,
                             n_sim = n_draw)
   ans_expected <- alpha + seas
@@ -7314,19 +9171,23 @@ test_that("'generate' works with bage_prior_rwzeroseasfix, n_by = 2, con = 'by'"
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
-  matrix_along_by <- matrix(seq_len(n_along * n_by) - 1L, nr = n_along)
+  n_by_free <- n_by - 1L
+  matrix_along_by <- matrix(seq_len(n_along * n_by_free) - 1L,
+                            nrow = n_along,
+                            ncol = n_by_free)
+  levels_effect <- seq_len(n_along * n_by_free)
   alpha <- draw_vals_rw(sd = sd,
                         sd_init = 0,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along * n_by))
-  seas <- draw_vals_seasfix(n_seas = 3, sd_init = 0.2, matrix_along_by = matrix_along_by,
+                        levels_effect = levels_effect,
+                        df = Inf)
+  seas <- draw_vals_seasfix(n_seas = 3,
+                            sd_init = 0.2,
+                            matrix_along_by = matrix_along_by,
                             n_sim = n_draw)
   value <- alpha + seas
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
-  value <- as.numeric(value)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7351,7 +9212,8 @@ test_that("'generate' works with bage_prior_rwzeroseasvary", {
   alpha <- draw_vals_rw(sd = sd,
                         sd_init = 0,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along))
+                        levels_effect = seq_len(n_along),
+                        df = Inf)
   seas <- draw_vals_seasvary(n_seas = 3,
                              sd_innov = sd_seas,
                              sd_init = 0.2,
@@ -7381,7 +9243,8 @@ test_that("'generate' works with bage_prior_rwzeroseasvary, n_by = 2", {
   alpha <- draw_vals_rw(sd = sd,
                         sd_init = 0,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along * n_by))
+                        levels_effect = seq_len(n_along * n_by),
+                        df = Inf)
   seas <- draw_vals_seasvary(n_seas = 3,
                              sd_innov = sd_seas,
                              sd_init = 0.2,
@@ -7408,20 +9271,23 @@ test_that("'generate' works with bage_prior_rwzeroseasvary, n_by = 2, con = 'by'
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
   sd_seas <- draw_vals_sd_seas(x, n_sim = n_draw)
-  matrix_along_by <- matrix(seq_len(n_along * n_by) - 1L, nr = n_along)
+  n_by_free <- n_by - 1L
+  matrix_along_by <- matrix(seq_len(n_along * n_by_free) - 1L,
+                            nrow = n_along,
+                            ncol = n_by_free)
+  levels_effect <- seq_len(n_along * n_by_free)
   alpha <- draw_vals_rw(sd = sd,
                         sd_init = 0,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along * n_by))
+                        levels_effect = levels_effect,
+                        df = Inf)
   seas <- draw_vals_seasvary(n_seas = 3,
                              sd_innov = sd_seas,
                              sd_init = 0.2,
                              matrix_along_by = matrix_along_by)
   value <- alpha + seas
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7430,6 +9296,50 @@ test_that("'generate' works with bage_prior_rwzeroseasvary, n_by = 2, con = 'by'
                          along = rep(seq_len(n_along), times = n_by * n_draw),
                          value = as.double(value))
   expect_equal(ans_obtained, ans_expected)
+})
+
+test_that("'generate' with RW_Seas con by and finite df maps the reduced series", {
+  specs <- list(list(prior = RW_Seas(n_seas = 3, s_seas = 0, sd_seas = 0.2, con = "by", df = 3),
+                     sd_init = 1),
+                list(prior = RW_Seas(n_seas = 3, s_seas = 0.3, sd_seas = 0.2, con = "by", df = 3),
+                     sd_init = 1),
+                list(prior = RW_Seas(n_seas = 3, s_seas = 0, sd_seas = 0.2, sd = 0, con = "by", df = 3),
+                     sd_init = 0),
+                list(prior = RW_Seas(n_seas = 3, s_seas = 0.3, sd_seas = 0.2, sd = 0, con = "by", df = 3),
+                     sd_init = 0))
+  n_along <- 8
+  n_by <- 2
+  n_draw <- 4
+  matrix_along_by <- matrix(seq_len(n_along) - 1L, ncol = 1)
+  levels_effect <- seq_len(n_along)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  for (spec in specs) {
+    x <- spec[["prior"]]
+    vary <- inherits(x, "bage_prior_rwrandomseasvary") ||
+      inherits(x, "bage_prior_rwzeroseasvary")
+    set.seed(0)
+    ans <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
+    set.seed(0)
+    sd <- draw_vals_sd(x, n_sim = n_draw)
+    if (vary)
+      sd_seas <- draw_vals_sd_seas(x, n_sim = n_draw)
+    alpha <- draw_vals_rw(sd = sd,
+                          sd_init = spec[["sd_init"]],
+                          matrix_along_by = matrix_along_by,
+                          levels_effect = levels_effect,
+                          df = 3)
+    if (vary)
+      seas <- draw_vals_seasvary(n_seas = 3,
+                                 sd_innov = sd_seas,
+                                 sd_init = 0.2,
+                                 matrix_along_by = matrix_along_by)
+    else
+      seas <- draw_vals_seasfix(n_seas = 3,
+                                sd_init = 0.2,
+                                matrix_along_by = matrix_along_by,
+                                n_sim = n_draw)
+    expect_equal(ans[["value"]], as.double(m %*% (alpha + seas)), info = class(x)[[1L]])
+  }
 })
 
 test_that("'generate' works with bage_prior_rw2random", {
@@ -7441,13 +9351,14 @@ test_that("'generate' works with bage_prior_rw2random", {
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
-  sd_init <- x$specific$sd
-  sd_slope <- x$specific$sd_slope
+  sd_init <- x[["specific"]][["sd"]]
+  sd_slope <- x[["specific"]][["sd_slope"]]
   ans_expected <- draw_vals_rw2(sd = sd,
                                 sd_init = sd_init,
                                 sd_slope = sd_slope,
                                 matrix_along_by = matrix(seq_len(n_along) - 1L, nc = 1),
-                                levels_effect = seq_len(n_along))
+                                levels_effect = seq_len(n_along),
+                                df = Inf)
   draw <- rep(seq_len(n_draw), each = n_along)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7467,13 +9378,14 @@ test_that("'generate' works with bage_prior_rw2random, n_by = 2", {
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
-  sd_init <- x$specific$sd
-  sd_slope <- x$specific$sd_slope
+  sd_init <- x[["specific"]][["sd"]]
+  sd_slope <- x[["specific"]][["sd_slope"]]
   ans_expected <- draw_vals_rw2(sd = sd,
                                 sd_init = sd_init,
                                 sd_slope = sd_slope,
                                 matrix_along_by = matrix(seq_len(n_along * n_by) - 1L, nc = n_by),
-                                levels_effect = seq_len(n_along * n_by))
+                                levels_effect = seq_len(n_along * n_by),
+                                df = Inf)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7493,17 +9405,19 @@ test_that("'generate' works with bage_prior_rw2random, n_by = 2, con = 'by'", {
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
-  sd_init <- x$specific$sd
-  sd_slope <- x$specific$sd_slope
+  sd_init <- x[["specific"]][["sd"]]
+  sd_slope <- x[["specific"]][["sd_slope"]]
+  n_by_free <- n_by - 1L
   value <- draw_vals_rw2(sd = sd,
                          sd_init = sd_init,
                          sd_slope = sd_slope,
-                         matrix_along_by = matrix(seq_len(n_along * n_by) - 1L, nc = n_by),
-                         levels_effect = seq_len(n_along * n_by))
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
+                         matrix_along_by = matrix(seq_len(n_along * n_by_free) - 1L,
+                                                  nrow = n_along,
+                                                  ncol = n_by_free),
+                         levels_effect = seq_len(n_along * n_by_free),
+                         df = Inf)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7512,6 +9426,25 @@ test_that("'generate' works with bage_prior_rw2random, n_by = 2, con = 'by'", {
                          along = rep(seq_len(n_along), times = n_by * n_draw),
                          value = as.double(value))
   expect_equal(ans_obtained, ans_expected)
+})
+
+test_that("'generate' with RW2 con by and finite df maps one reduced walk", {
+  x <- RW2(con = "by", df = 3)
+  set.seed(0)
+  n_along <- 8
+  n_by <- 2
+  n_draw <- 4
+  ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
+  set.seed(0)
+  sd <- draw_vals_sd(x, n_sim = n_draw)
+  value <- draw_vals_rw2(sd = sd,
+                         sd_init = x[["specific"]][["sd"]],
+                         sd_slope = x[["specific"]][["sd_slope"]],
+                         matrix_along_by = matrix(seq_len(n_along) - 1L, ncol = 1),
+                         levels_effect = seq_len(n_along),
+                         df = 3)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  expect_equal(ans_obtained[["value"]], as.double(m %*% value))
 })
 
 test_that("'generate' works with bage_prior_rw2randomar, n_by = 1", {
@@ -7523,13 +9456,14 @@ test_that("'generate' works with bage_prior_rw2randomar, n_by = 1", {
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd_rw <- draw_vals_sd_rw(x, n_sim = n_draw)
-  sd_init <- x$specific$sd
-  sd_slope <- x$specific$sd_slope
+  sd_init <- x[["specific"]][["sd"]]
+  sd_slope <- x[["specific"]][["sd_slope"]]
   rw <- draw_vals_rw2(sd = sd_rw,
                       sd_init = sd_init,
                       sd_slope = sd_slope,
                       matrix_along_by = matrix(seq_len(n_along) - 1L, nc = 1),
-                      levels_effect = seq_len(n_along))
+                      levels_effect = seq_len(n_along),
+                      df = Inf)
   coef <- draw_vals_coef(x, n_sim = n_draw)
   sd_ar <- draw_vals_sd_ar(x, n_sim = n_draw)
   ar <- draw_vals_ar(coef = coef,
@@ -7559,6 +9493,47 @@ test_that("'generate' works with bage_prior_rw2randomar, n_by = 2, con = 'by'", 
   expect_true(all(abs(sum) < 0.00001))
 })
 
+test_that("'generate' with RW2_AR con by and finite df maps the reduced series", {
+  x <- RW2_AR(con = "by", df = 3)
+  set.seed(0)
+  n_along <- 10
+  n_by <- 2
+  n_draw <- 25
+  ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
+  set.seed(0)
+  n_by_free <- n_by - 1L
+  matrix_along_by <- matrix(seq_len(n_along * n_by_free) - 1L,
+                            nrow = n_along,
+                            ncol = n_by_free)
+  levels_effect <- seq_len(n_along * n_by_free)
+  sd_rw <- draw_vals_sd_rw(prior = x, n_sim = n_draw)
+  sd_init <- x[["specific"]][["sd"]]
+  sd_slope <- x[["specific"]][["sd_slope"]]
+  rw <- draw_vals_rw2(sd = sd_rw,
+                      sd_init = sd_init,
+                      sd_slope = sd_slope,
+                      matrix_along_by = matrix_along_by,
+                      levels_effect = levels_effect,
+                      df = 3)
+  coef <- draw_vals_coef(prior = x, n_sim = n_draw)
+  sd_ar <- draw_vals_sd_ar(prior = x, n_sim = n_draw)
+  ar <- draw_vals_ar(coef = coef,
+                     sd = sd_ar,
+                     matrix_along_by = matrix_along_by,
+                     levels_effect = levels_effect)
+  value <- rw + ar
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
+  draw <- rep(seq_len(n_draw), each = n_along * n_by)
+  draw <- paste("Draw", draw)
+  draw <- factor(draw, levels = unique(draw))
+  ans_expected <- tibble(draw = draw,
+                         by = factor(rep(rep(paste("By", 1:2), each = n_along), times = n_draw)),
+                         along = rep(seq_len(n_along), times = n_by * n_draw),
+                         value = value)
+  expect_equal(ans_obtained, ans_expected)
+})
+
 test_that("'generate' works with bage_prior_rw2random, n_by = 2, con = 'by'", {
   x <- RW2(con = "by")
   set.seed(0)
@@ -7568,17 +9543,19 @@ test_that("'generate' works with bage_prior_rw2random, n_by = 2, con = 'by'", {
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
-  sd_init <- x$specific$sd
-  sd_slope <- x$specific$sd_slope
+  sd_init <- x[["specific"]][["sd"]]
+  sd_slope <- x[["specific"]][["sd_slope"]]
+  n_by_free <- n_by - 1L
   value <- draw_vals_rw2(sd = sd,
                          sd_init = sd_init,
                          sd_slope = sd_slope,
-                         matrix_along_by = matrix(seq_len(n_along * n_by) - 1L, nc = n_by),
-                         levels_effect = seq_len(n_along * n_by))
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
+                         matrix_along_by = matrix(seq_len(n_along * n_by_free) - 1L,
+                                                  nrow = n_along,
+                                                  ncol = n_by_free),
+                         levels_effect = seq_len(n_along * n_by_free),
+                         df = Inf)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7598,17 +9575,19 @@ test_that("'generate' works with bage_prior_rw2random, n_by = 2, con = 'by'", {
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
-  sd_init <- x$specific$sd
-  sd_slope <- x$specific$sd_slope
+  sd_init <- x[["specific"]][["sd"]]
+  sd_slope <- x[["specific"]][["sd_slope"]]
+  n_by_free <- n_by - 1L
   value <- draw_vals_rw2(sd = sd,
                          sd_init = sd_init,
                          sd_slope = sd_slope,
-                         matrix_along_by = matrix(seq_len(n_along * n_by) - 1L, nc = n_by),
-                         levels_effect = seq_len(n_along * n_by))
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
+                         matrix_along_by = matrix(seq_len(n_along * n_by_free) - 1L,
+                                                  nrow = n_along,
+                                                  ncol = n_by_free),
+                         levels_effect = seq_len(n_along * n_by_free),
+                         df = Inf)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7630,13 +9609,14 @@ test_that("'generate' works with bage_prior_rw2randomseasfix", {
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
   matrix_along_by <- matrix(seq_len(n_along) - 1L, nr = n_along)
-  sd_init <- x$specific$sd
-  sd_slope <- x$specific$sd_slope
+  sd_init <- x[["specific"]][["sd"]]
+  sd_slope <- x[["specific"]][["sd_slope"]]
   alpha <- draw_vals_rw2(sd = sd,
                          sd_init = sd_init,
                          sd_slope = sd_slope,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along))
+                        levels_effect = seq_len(n_along),
+                         df = Inf)
   seas <- draw_vals_seasfix(n_seas = 3, sd_init = 0.2, matrix_along_by = matrix_along_by,
                             n_sim = n_draw)
   ans_expected <- alpha + seas
@@ -7660,13 +9640,14 @@ test_that("'generate' works with bage_prior_rw2randomseasfix, n_by = 2", {
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
   matrix_along_by <- matrix(seq_len(n_along * n_by) - 1L, nr = n_along)
-  sd_init <- x$specific$sd
-  sd_slope <- x$specific$sd_slope
+  sd_init <- x[["specific"]][["sd"]]
+  sd_slope <- x[["specific"]][["sd_slope"]]
   alpha <- draw_vals_rw2(sd = sd,
                          sd_init = sd_init,
                          sd_slope = sd_slope,
                          matrix_along_by = matrix_along_by,
-                         levels_effect = seq_len(n_along * n_by))
+                         levels_effect = seq_len(n_along * n_by),
+                         df = Inf)
   seas <- draw_vals_seasfix(n_seas = 3, sd_init = 0.2, matrix_along_by = matrix_along_by,
                             n_sim = n_draw)
   value <- alpha + seas
@@ -7689,21 +9670,24 @@ test_that("'generate' works with bage_prior_rw2randomseasfix, n_by = 2, con = 'b
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
-  matrix_along_by <- matrix(seq_len(n_along * n_by) - 1L, nr = n_along)
-  sd_init <- x$specific$sd
-  sd_slope <- x$specific$sd_slope
+  n_by_free <- n_by - 1L
+  matrix_along_by <- matrix(seq_len(n_along * n_by_free) - 1L,
+                            nrow = n_along,
+                            ncol = n_by_free)
+  levels_effect <- seq_len(n_along * n_by_free)
+  sd_init <- x[["specific"]][["sd"]]
+  sd_slope <- x[["specific"]][["sd_slope"]]
   alpha <- draw_vals_rw2(sd = sd,
                          sd_init = sd_init,
                          sd_slope = sd_slope,
                          matrix_along_by = matrix_along_by,
-                         levels_effect = seq_len(n_along * n_by))
+                         levels_effect = levels_effect,
+                         df = Inf)
   seas <- draw_vals_seasfix(n_seas = 3, sd_init = 0.2, matrix_along_by = matrix_along_by,
                             n_sim = n_draw)
   value <- alpha + seas
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7725,13 +9709,14 @@ test_that("'generate' works with bage_prior_rw2randomseasvary", {
   sd <- draw_vals_sd(x, n_sim = n_draw)
   sd_seas <- draw_vals_sd_seas(x, n_sim = n_draw)
   matrix_along_by <- matrix(seq_len(n_along) - 1L, nr = n_along)
-  sd_init <- x$specific$sd
-  sd_slope <- x$specific$sd_slope
+  sd_init <- x[["specific"]][["sd"]]
+  sd_slope <- x[["specific"]][["sd_slope"]]
   alpha <- draw_vals_rw2(sd = sd,
                          sd_init = sd_init,
                          sd_slope = sd_slope,
                          matrix_along_by = matrix_along_by,
-                         levels_effect = seq_len(n_along))
+                         levels_effect = seq_len(n_along),
+                         df = Inf)
   seas <- draw_vals_seasvary(n_seas = 3,
                              sd_innov = sd_seas,
                              sd_init = 0.2,
@@ -7758,13 +9743,14 @@ test_that("'generate' works with bage_prior_rw2randomseasvary, n_by = 2", {
   sd <- draw_vals_sd(x, n_sim = n_draw)
   sd_seas <- draw_vals_sd_seas(x, n_sim = n_draw)
   matrix_along_by <- matrix(seq_len(n_along * n_by) - 1L, nr = n_along)
-  sd_init <- x$specific$sd
-  sd_slope <- x$specific$sd_slope
+  sd_init <- x[["specific"]][["sd"]]
+  sd_slope <- x[["specific"]][["sd_slope"]]
   alpha <- draw_vals_rw2(sd = sd,
                          sd_init = sd_init,
                          sd_slope = sd_slope,
                          matrix_along_by = matrix_along_by,
-                         levels_effect = seq_len(n_along * n_by))
+                         levels_effect = seq_len(n_along * n_by),
+                         df = Inf)
   seas <- draw_vals_seasvary(n_seas = 3,
                              sd_innov = sd_seas,
                              sd_init = 0.2,
@@ -7790,23 +9776,26 @@ test_that("'generate' works with bage_prior_rw2randomseasvary, n_by = 2, con = '
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
   sd_seas <- draw_vals_sd_seas(x, n_sim = n_draw)
-  matrix_along_by <- matrix(seq_len(n_along * n_by) - 1L, nr = n_along)
-  sd_init <- x$specific$sd
-  sd_slope <- x$specific$sd_slope
+  n_by_free <- n_by - 1L
+  matrix_along_by <- matrix(seq_len(n_along * n_by_free) - 1L,
+                            nrow = n_along,
+                            ncol = n_by_free)
+  levels_effect <- seq_len(n_along * n_by_free)
+  sd_init <- x[["specific"]][["sd"]]
+  sd_slope <- x[["specific"]][["sd_slope"]]
   alpha <- draw_vals_rw2(sd = sd,
                          sd_init = sd_init,
                          sd_slope = sd_slope,
                          matrix_along_by = matrix_along_by,
-                         levels_effect = seq_len(n_along * n_by))
+                         levels_effect = levels_effect,
+                         df = Inf)
   seas <- draw_vals_seasvary(n_seas = 3,
                              sd_innov = sd_seas,
                              sd_init = 0.2,
                              matrix_along_by = matrix_along_by)
   value <- alpha + seas
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7826,12 +9815,13 @@ test_that("'generate' works with bage_prior_rw2zero", {
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
-  sd_slope <- x$specific$sd_slope
+  sd_slope <- x[["specific"]][["sd_slope"]]
   ans_expected <- draw_vals_rw2(sd = sd,
                                 sd_init = 0,
                                 sd_slope = sd_slope,
                                 matrix_along_by = matrix(seq_len(n_along) - 1L, nc = 1),
-                                levels_effect = seq_len(n_along))
+                                levels_effect = seq_len(n_along),
+                                df = Inf)
   draw <- rep(seq_len(n_draw), each = n_along)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7851,12 +9841,13 @@ test_that("'generate' works with bage_prior_rw2zeroar", {
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd_rw <- draw_vals_sd_rw(x, n_sim = n_draw)
-  sd_slope <- x$specific$sd_slope
+  sd_slope <- x[["specific"]][["sd_slope"]]
   rw <- draw_vals_rw2(sd = sd_rw,
                       sd_init = 0,
                       sd_slope = sd_slope,
                       matrix_along_by = matrix(seq_len(n_along) - 1L, nc = 1),
-                      levels_effect = seq_len(n_along))
+                      levels_effect = seq_len(n_along),
+                      df = Inf)
   coef <- draw_vals_coef(x, n_sim = n_draw)
   sd_ar <- draw_vals_sd_ar(x, n_sim = n_draw)
   ar <- draw_vals_ar(coef = coef,
@@ -7886,6 +9877,47 @@ test_that("'generate' works with bage_prior_rw2zeroar, n_by = 2, con = 'by'", {
   expect_true(all(abs(sum) < 0.00001))
 })
 
+test_that("'generate' with RW2_AR sd 0 con by and finite df maps the reduced series", {
+  x <- RW2_AR(sd = 0, con = "by", df = 3)
+  set.seed(0)
+  n_along <- 10
+  n_by <- 2
+  n_draw <- 25
+  ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
+  set.seed(0)
+  n_by_free <- n_by - 1L
+  matrix_along_by <- matrix(seq_len(n_along * n_by_free) - 1L,
+                            nrow = n_along,
+                            ncol = n_by_free)
+  levels_effect <- seq_len(n_along * n_by_free)
+  sd_rw <- draw_vals_sd_rw(prior = x, n_sim = n_draw)
+  sd_init <- 0
+  sd_slope <- x[["specific"]][["sd_slope"]]
+  rw <- draw_vals_rw2(sd = sd_rw,
+                      sd_init = sd_init,
+                      sd_slope = sd_slope,
+                      matrix_along_by = matrix_along_by,
+                      levels_effect = levels_effect,
+                      df = 3)
+  coef <- draw_vals_coef(prior = x, n_sim = n_draw)
+  sd_ar <- draw_vals_sd_ar(prior = x, n_sim = n_draw)
+  ar <- draw_vals_ar(coef = coef,
+                     sd = sd_ar,
+                     matrix_along_by = matrix_along_by,
+                     levels_effect = levels_effect)
+  value <- rw + ar
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
+  draw <- rep(seq_len(n_draw), each = n_along * n_by)
+  draw <- paste("Draw", draw)
+  draw <- factor(draw, levels = unique(draw))
+  ans_expected <- tibble(draw = draw,
+                         by = factor(rep(rep(paste("By", 1:2), each = n_along), times = n_draw)),
+                         along = rep(seq_len(n_along), times = n_by * n_draw),
+                         value = value)
+  expect_equal(ans_obtained, ans_expected)
+})
+
 test_that("'generate' works with bage_prior_rw2zero, n_by = 2, con = 'by'", {
   x <- RW2(sd = 0, con = "by")
   set.seed(0)
@@ -7895,16 +9927,18 @@ test_that("'generate' works with bage_prior_rw2zero, n_by = 2, con = 'by'", {
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
-  sd_slope <- x$specific$sd_slope
+  sd_slope <- x[["specific"]][["sd_slope"]]
+  n_by_free <- n_by - 1L
   value <- draw_vals_rw2(sd = sd,
                          sd_init = 0,
                          sd_slope = sd_slope,
-                         matrix_along_by = matrix(seq_len(n_along * n_by) - 1L, nc = n_by),
-                         levels_effect = seq_len(n_along * n_by))
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
+                         matrix_along_by = matrix(seq_len(n_along * n_by_free) - 1L,
+                                                  nrow = n_along,
+                                                  ncol = n_by_free),
+                         levels_effect = seq_len(n_along * n_by_free),
+                         df = Inf)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -7925,12 +9959,13 @@ test_that("'generate' works with bage_prior_rw2zeroseasfix", {
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
   matrix_along_by <- matrix(seq_len(n_along) - 1L, nr = n_along)
-  sd_slope <- x$specific$sd_slope
+  sd_slope <- x[["specific"]][["sd_slope"]]
   alpha <- draw_vals_rw2(sd = sd,
                          sd_init = 0,
                          sd_slope = sd_slope,
                         matrix_along_by = matrix_along_by,
-                        levels_effect = seq_len(n_along))
+                        levels_effect = seq_len(n_along),
+                         df = Inf)
   seas <- draw_vals_seasfix(n_seas = 3, sd_init = 0.2, matrix_along_by = matrix_along_by,
                             n_sim = n_draw)
   ans_expected <- alpha + seas
@@ -7954,12 +9989,13 @@ test_that("'generate' works with bage_prior_rw2zeroseasfix, n_by = 2", {
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
   matrix_along_by <- matrix(seq_len(n_along * n_by) - 1L, nr = n_along)
-  sd_slope <- x$specific$sd_slope
+  sd_slope <- x[["specific"]][["sd_slope"]]
   alpha <- draw_vals_rw2(sd = sd,
                          sd_init = 0,
                          sd_slope = sd_slope,
                          matrix_along_by = matrix_along_by,
-                         levels_effect = seq_len(n_along * n_by))
+                         levels_effect = seq_len(n_along * n_by),
+                         df = Inf)
   seas <- draw_vals_seasfix(n_seas = 3, sd_init = 0.2, matrix_along_by = matrix_along_by,
                             n_sim = n_draw)
   value <- alpha + seas
@@ -7982,20 +10018,23 @@ test_that("'generate' works with bage_prior_rw2zeroseasfix, n_by = 2, con = 'by'
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
-  matrix_along_by <- matrix(seq_len(n_along * n_by) - 1L, nr = n_along)
-  sd_slope <- x$specific$sd_slope
+  n_by_free <- n_by - 1L
+  matrix_along_by <- matrix(seq_len(n_along * n_by_free) - 1L,
+                            nrow = n_along,
+                            ncol = n_by_free)
+  levels_effect <- seq_len(n_along * n_by_free)
+  sd_slope <- x[["specific"]][["sd_slope"]]
   alpha <- draw_vals_rw2(sd = sd,
                          sd_init = 0,
                          sd_slope = sd_slope,
                          matrix_along_by = matrix_along_by,
-                         levels_effect = seq_len(n_along * n_by))
+                         levels_effect = levels_effect,
+                         df = Inf)
   seas <- draw_vals_seasfix(n_seas = 3, sd_init = 0.2, matrix_along_by = matrix_along_by,
                             n_sim = n_draw)
   value <- alpha + seas
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -8017,12 +10056,13 @@ test_that("'generate' works with bage_prior_rw2zeroseasvary", {
   sd <- draw_vals_sd(x, n_sim = n_draw)
   sd_seas <- draw_vals_sd_seas(x, n_sim = n_draw)
   matrix_along_by <- matrix(seq_len(n_along) - 1L, nr = n_along)
-  sd_slope <- x$specific$sd_slope
+  sd_slope <- x[["specific"]][["sd_slope"]]
   alpha <- draw_vals_rw2(sd = sd,
                          sd_init = 0,
                          sd_slope = sd_slope,
                          matrix_along_by = matrix_along_by,
-                         levels_effect = seq_len(n_along))
+                         levels_effect = seq_len(n_along),
+                         df = Inf)
   seas <- draw_vals_seasvary(n_seas = 3,
                              sd_innov = sd_seas,
                              sd_init = 0.2,
@@ -8049,12 +10089,13 @@ test_that("'generate' works with bage_prior_rw2zeroseasvary, n_by = 2", {
   sd <- draw_vals_sd(x, n_sim = n_draw)
   sd_seas <- draw_vals_sd_seas(x, n_sim = n_draw)
   matrix_along_by <- matrix(seq_len(n_along * n_by) - 1L, nr = n_along)
-  sd_slope <- x$specific$sd_slope
+  sd_slope <- x[["specific"]][["sd_slope"]]
   alpha <- draw_vals_rw2(sd = sd,
                          sd_init = 0,
                          sd_slope = sd_slope,
                          matrix_along_by = matrix_along_by,
-                         levels_effect = seq_len(n_along * n_by))
+                         levels_effect = seq_len(n_along * n_by),
+                         df = Inf)
   seas <- draw_vals_seasvary(n_seas = 3,
                              sd_innov = sd_seas,
                              sd_init = 0.2,
@@ -8080,22 +10121,25 @@ test_that("'generate' works with bage_prior_rw2zeroseasvary, n_by = 2, con = 'by
   set.seed(0)
   sd <- draw_vals_sd(x, n_sim = n_draw)
   sd_seas <- draw_vals_sd_seas(x, n_sim = n_draw)
-  matrix_along_by <- matrix(seq_len(n_along * n_by) - 1L, nr = n_along)
-  sd_slope <- x$specific$sd_slope
+  n_by_free <- n_by - 1L
+  matrix_along_by <- matrix(seq_len(n_along * n_by_free) - 1L,
+                            nrow = n_along,
+                            ncol = n_by_free)
+  levels_effect <- seq_len(n_along * n_by_free)
+  sd_slope <- x[["specific"]][["sd_slope"]]
   alpha <- draw_vals_rw2(sd = sd,
                          sd_init = 0,
                          sd_slope = sd_slope,
                          matrix_along_by = matrix_along_by,
-                         levels_effect = seq_len(n_along * n_by))
+                         levels_effect = levels_effect,
+                         df = Inf)
   seas <- draw_vals_seasvary(n_seas = 3,
                              sd_innov = sd_seas,
                              sd_init = 0.2,
                              matrix_along_by = matrix_along_by)
   value <- alpha + seas
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- as.double(m %*% value)
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -8106,6 +10150,52 @@ test_that("'generate' works with bage_prior_rw2zeroseasvary, n_by = 2, con = 'by
   expect_equal(ans_obtained, ans_expected)
 })
 
+test_that("'generate' with RW2_Seas con by and finite df maps the reduced series", {
+  specs <- list(list(prior = RW2_Seas(n_seas = 3, s_seas = 0, sd_seas = 0.2, con = "by", df = 3),
+                     sd_init = 1),
+                list(prior = RW2_Seas(n_seas = 3, s_seas = 0.3, sd_seas = 0.2, con = "by", df = 3),
+                     sd_init = 1),
+                list(prior = RW2_Seas(n_seas = 3, s_seas = 0, sd_seas = 0.2, sd = 0, con = "by", df = 3),
+                     sd_init = 0),
+                list(prior = RW2_Seas(n_seas = 3, s_seas = 0.3, sd_seas = 0.2, sd = 0, con = "by", df = 3),
+                     sd_init = 0))
+  n_along <- 8
+  n_by <- 2
+  n_draw <- 4
+  matrix_along_by <- matrix(seq_len(n_along) - 1L, ncol = 1)
+  levels_effect <- seq_len(n_along)
+  m <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  for (spec in specs) {
+    x <- spec[["prior"]]
+    vary <- inherits(x, "bage_prior_rw2randomseasvary") ||
+      inherits(x, "bage_prior_rw2zeroseasvary")
+    sd_slope <- x[["specific"]][["sd_slope"]]
+    set.seed(0)
+    ans <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
+    set.seed(0)
+    sd <- draw_vals_sd(x, n_sim = n_draw)
+    if (vary)
+      sd_seas <- draw_vals_sd_seas(x, n_sim = n_draw)
+    alpha <- draw_vals_rw2(sd = sd,
+                           sd_init = spec[["sd_init"]],
+                           sd_slope = sd_slope,
+                           matrix_along_by = matrix_along_by,
+                           levels_effect = levels_effect,
+                           df = 3)
+    if (vary)
+      seas <- draw_vals_seasvary(n_seas = 3,
+                                 sd_innov = sd_seas,
+                                 sd_init = 0.2,
+                                 matrix_along_by = matrix_along_by)
+    else
+      seas <- draw_vals_seasfix(n_seas = 3,
+                                sd_init = 0.2,
+                                matrix_along_by = matrix_along_by,
+                                n_sim = n_draw)
+    expect_equal(ans[["value"]], as.double(m %*% (alpha + seas)), info = class(x)[[1L]])
+  }
+})
+
 test_that("'generate' works with bage_prior_spline", {
   x <- Sp(n = 6)
   set.seed(0)
@@ -8114,7 +10204,7 @@ test_that("'generate' works with bage_prior_spline", {
   n_draw <- 25
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
-  rw2 <- generate(RW2(), n_along = 6, n_draw = n_draw)$value
+  rw2 <- generate(RW2(), n_along = 6, n_draw = n_draw)[["value"]]
   rw2 <- matrix(rw2, nrow = 6)
   m <- make_matrix_spline(n_along = n_along, n_comp = 6)
   value <- m %*% rw2
@@ -8137,7 +10227,7 @@ test_that("'generate' works with bage_prior_spline, n_by = 2", {
   n_draw <- 25
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
-  rw2 <- generate(RW2(), n_along = n_comp, n_by = n_by, n_draw = n_draw)$value
+  rw2 <- generate(RW2(), n_along = n_comp, n_by = n_by, n_draw = n_draw)[["value"]]
   rw2 <- matrix(rw2, nrow = n_comp)
   m <- make_matrix_spline(n_along = n_along, n_comp = n_comp)
   value <- m %*% rw2
@@ -8160,14 +10250,14 @@ test_that("'generate' works with bage_prior_spline, n_by = 2, con = 'by'", {
   n_draw <- 25
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   set.seed(0)
-  rw2 <- generate(RW2(), n_along = n_comp, n_by = n_by, n_draw = n_draw)$value
+  n_by_free <- n_by - 1L
+  rw2 <- generate(RW2(), n_along = n_comp, n_by = n_by_free, n_draw = n_draw)[["value"]]
   rw2 <- matrix(rw2, nrow = n_comp)
-  m <- make_matrix_spline(n_along = n_along, n_comp = n_comp)
-  value <- m %*% rw2
-  value <- array(value, c(n_along, n_by, n_draw))
-  means <- apply(value, c(1, 3), mean)
-  value[,1,] <- value[,1,] - means
-  value[,2,] <- value[,2,] - means
+  m_spline <- make_matrix_spline(n_along = n_along, n_comp = n_comp)
+  value <- m_spline %*% rw2
+  value <- matrix(value, nrow = n_along * n_by_free, ncol = n_draw)
+  m_z <- make_matrix_unconstr_constr_along(dim_after = c(n_along, n_by))
+  value <- m_z %*% value
   draw <- rep(seq_len(n_draw), each = n_along * n_by)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
@@ -8186,14 +10276,14 @@ test_that("'generate' works with bage_prior_svd - has sex", {
   ans_obtained <- generate(x, n_element = n_element, n_draw = n_draw)
   set.seed(0)
   l <- generate_prior_svd_helper(x = x, n_element = n_element, n_draw = n_draw)
-  alpha <- matrix(rnorm(ncol(l$matrix) * n_draw, sd = 1),
+  alpha <- matrix(rnorm(ncol(l[["matrix"]]) * n_draw, sd = 1),
                   ncol = n_draw)
-  value <- l$matrix %*% alpha + l$offset
+  value <- l[["matrix"]] %*% alpha + l[["offset"]]
   draw <- rep(seq_len(n_draw), each = n_element)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
-  ans_expected <- l$ans
-  ans_expected$value <- as.double(value)
+  ans_expected <- l[["ans"]]
+  ans_expected[["value"]] <- as.double(value)
   expect_equal(ans_obtained, ans_expected)
 })
 
@@ -8205,14 +10295,14 @@ test_that("'generate' works with bage_prior_svd - no sex", {
   ans_obtained <- generate(x, n_element = n_element, n_draw = n_draw)
   set.seed(0)
   l <- generate_prior_svd_helper(x = x, n_element = n_element, n_draw = n_draw)
-  alpha <- matrix(rnorm(ncol(l$matrix) * n_draw, sd = 1),
+  alpha <- matrix(rnorm(ncol(l[["matrix"]]) * n_draw, sd = 1),
                   ncol = n_draw)
-  value <- l$matrix %*% alpha + l$offset
+  value <- l[["matrix"]] %*% alpha + l[["offset"]]
   draw <- rep(seq_len(n_draw), each = n_element)
   draw <- paste("Draw", draw)
   draw <- factor(draw, levels = unique(draw))
-  ans_expected <- l$ans
-  ans_expected$value <- as.double(value)
+  ans_expected <- l[["ans"]]
+  ans_expected[["value"]] <- as.double(value)
   expect_equal(ans_obtained, ans_expected)
   !("sexgender" %in% names(ans_expected))
 })
@@ -8477,6 +10567,113 @@ test_that("'generate' works with bage_prior_svd_rwzero - no sex, n_by = 2, con =
   expect_setequal(names(ans_obtained), c("draw", "by", "along", "age", "value"))
 })
 
+expect_svd_rw_con_by <- function(x, n_along, n_by, n_draw, sd_init) {
+  set.seed(0)
+  ans_obtained <- generate(x,
+                           n_along = n_along,
+                           n_by = n_by,
+                           n_draw = n_draw)
+  set.seed(0)
+  l <- generate_prior_svd_helper(x = x,
+                                 n_along = n_along,
+                                 n_by = n_by,
+                                 n_draw = n_draw)
+  ans <- l[["ans"]]
+  levels_age <- unique(ans[["age"]])
+  levels_age <- as.character(levels_age)
+  has_sex <- "sex" %in% names(ans)
+  if (has_sex) {
+    levels_sex <- unique(ans[["sex"]])
+    levels_sex <- as.character(levels_sex)
+    dimnames_term <- list(age = levels_age,
+                          sex = levels_sex,
+                          time = seq_len(n_along),
+                          by = seq_len(n_by))
+    var_sexgender <- "sex"
+  }
+  else {
+    dimnames_term <- list(age = levels_age,
+                          time = seq_len(n_along),
+                          by = seq_len(n_by))
+    var_sexgender <- NULL
+  }
+  matrix_along_by <- make_matrix_along_by_effectfree_inner(prior = x,
+                                                           dimnames_term = dimnames_term,
+                                                           var_time = "time",
+                                                           var_age = "age",
+                                                           var_sexgender = var_sexgender,
+                                                           append_zero = FALSE)
+  sd_innov <- draw_vals_sd(prior = x, n_sim = n_draw)
+  n_level_svd <- length(matrix_along_by)
+  levels_effect_svd <- seq_len(n_level_svd)
+  alpha <- draw_vals_rw(sd = sd_innov,
+                        sd_init = sd_init,
+                        matrix_along_by = matrix_along_by,
+                        levels_effect = levels_effect_svd,
+                        df = df_innov(x))
+  matrix <- make_matrix_effectfree_effect_inner(prior = x,
+                                                dimnames_term = dimnames_term,
+                                                var_time = "time",
+                                                var_age = "age",
+                                                var_sexgender = var_sexgender,
+                                                append_zero = FALSE,
+                                                con = "by")
+  offset <- make_offset_effectfree_effect_svd(prior = x,
+                                              dimnames_term = dimnames_term,
+                                              var_time = "time",
+                                              var_age = "age",
+                                              var_sexgender = var_sexgender)
+  value <- matrix %*% alpha + offset
+  ans[["value"]] <- as.double(value)
+  expect_equal(ans_obtained, ans)
+  sum_age <- tapply(ans_obtained[["value"]],
+                    ans_obtained[c("draw", "along", "by")],
+                    sum)
+  expect_lt(max(abs(sum_age)), 1e-8)
+  sum_by <- tapply(ans_obtained[["value"]],
+                   ans_obtained[c("draw", "along", "age")],
+                   sum)
+  expect_lt(max(abs(sum_by)), 1e-8)
+}
+
+test_that("'generate' with SVD_RW con by maps the free coefficient walks", {
+  expect_svd_rw_con_by(x = SVD_RW(HFD, con = "by", n_comp = 2),
+                       n_along = 4,
+                       n_by = 2,
+                       n_draw = 3,
+                       sd_init = 1)
+})
+
+test_that("'generate' with SVD_RW con by maps the free coefficient walks, indep", {
+  expect_svd_rw_con_by(x = SVD_RW(LFP, indep = TRUE, con = "by", n_comp = 2),
+                       n_along = 4,
+                       n_by = 3,
+                       n_draw = 2,
+                       sd_init = 1)
+})
+
+test_that("'generate' with SVD_RW con by maps the free coefficient walks, sd = 0", {
+  expect_svd_rw_con_by(x = SVD_RW(HFD, sd = 0, con = "by", n_comp = 2),
+                       n_along = 4,
+                       n_by = 2,
+                       n_draw = 3,
+                       sd_init = 0)
+})
+
+test_that("'generate' with SVD_RW con by maps the free coefficient walks, finite df", {
+  expect_svd_rw_con_by(x = SVD_RW(HFD, con = "by", n_comp = 2, df = 4),
+                       n_along = 4,
+                       n_by = 2,
+                       n_draw = 3,
+                       sd_init = 1)
+})
+
+test_that("'generate' with SVD_RW con by and n_by = 1 is zero", {
+  x <- SVD_RW(HFD, con = "by", n_comp = 2)
+  ans <- generate(x, n_along = 4, n_by = 1, n_draw = 2)
+  expect_equal(ans[["value"]], rep(0, nrow(ans)))
+})
+
 test_that("'generate' works with bage_prior_svd_rw2random - no sex, n_by = 2", {
   x <- SVD_RW2(HFD)
   set.seed(0)
@@ -8515,6 +10712,335 @@ test_that("'generate' works with bage_prior_svd_rw2zero - no sex, n_by = 2, con 
   n_draw <- 5
   ans_obtained <- generate(x, n_along = n_along, n_by = n_by, n_draw = n_draw)
   expect_setequal(names(ans_obtained), c("draw", "by", "along", "sex", "age", "value"))
+})
+
+draw_alpha_svd_dynamic <- function(x, n_draw) {
+  cls <- class(x)[[1L]]
+  if (cls == "bage_prior_svd_ar") {
+    function(matrix_along_by) {
+      coef <- draw_vals_coef(prior = x, n_sim = n_draw)
+      sd <- draw_vals_sd(prior = x, n_sim = n_draw)
+      n_level_svd <- length(matrix_along_by)
+      levels_effect_svd <- seq_len(n_level_svd)
+      draw_vals_ar(coef = coef,
+                   sd = sd,
+                   matrix_along_by = matrix_along_by,
+                   levels_effect = levels_effect_svd)
+    }
+  }
+  else if (cls == "bage_prior_svd_drwrandom") {
+    sd_init <- x[["specific"]][["sd"]]
+    function(matrix_along_by) {
+      sd_innov <- draw_vals_sd(prior = x, n_sim = n_draw)
+      coef <- draw_vals_coef_drw(prior = x, n_sim = n_draw)
+      df <- df_innov(x)
+      n_level_svd <- length(matrix_along_by)
+      levels_effect_svd <- seq_len(n_level_svd)
+      draw_vals_drw(sd = sd_innov,
+                    sd_init = sd_init,
+                    coef = coef,
+                    matrix_along_by = matrix_along_by,
+                    levels_effect = levels_effect_svd,
+                    df = df)
+    }
+  }
+  else if (cls == "bage_prior_svd_drwzero") {
+    function(matrix_along_by) {
+      sd_innov <- draw_vals_sd(prior = x, n_sim = n_draw)
+      coef <- draw_vals_coef_drw(prior = x, n_sim = n_draw)
+      df <- df_innov(x)
+      n_level_svd <- length(matrix_along_by)
+      levels_effect_svd <- seq_len(n_level_svd)
+      draw_vals_drw(sd = sd_innov,
+                    sd_init = 0,
+                    coef = coef,
+                    matrix_along_by = matrix_along_by,
+                    levels_effect = levels_effect_svd,
+                    df = df)
+    }
+  }
+  else if (cls == "bage_prior_svd_drw2random") {
+    sd_init <- x[["specific"]][["sd"]]
+    sd_slope <- x[["specific"]][["sd_slope"]]
+    function(matrix_along_by) {
+      sd_innov <- draw_vals_sd(prior = x, n_sim = n_draw)
+      coef <- draw_vals_coef_drw(prior = x, n_sim = n_draw)
+      df <- df_innov(x)
+      n_level_svd <- length(matrix_along_by)
+      levels_effect_svd <- seq_len(n_level_svd)
+      draw_vals_drw2(sd = sd_innov,
+                     sd_init = sd_init,
+                     sd_slope = sd_slope,
+                     coef = coef,
+                     matrix_along_by = matrix_along_by,
+                     levels_effect = levels_effect_svd,
+                     df = df)
+    }
+  }
+  else if (cls == "bage_prior_svd_drw2zero") {
+    sd_slope <- x[["specific"]][["sd_slope"]]
+    function(matrix_along_by) {
+      sd_innov <- draw_vals_sd(prior = x, n_sim = n_draw)
+      coef <- draw_vals_coef_drw(prior = x, n_sim = n_draw)
+      df <- df_innov(x)
+      n_level_svd <- length(matrix_along_by)
+      levels_effect_svd <- seq_len(n_level_svd)
+      draw_vals_drw2(sd = sd_innov,
+                     sd_init = 0,
+                     sd_slope = sd_slope,
+                     coef = coef,
+                     matrix_along_by = matrix_along_by,
+                     levels_effect = levels_effect_svd,
+                     df = df)
+    }
+  }
+  else if (cls == "bage_prior_svd_lin") {
+    mean_slope <- x[["specific"]][["mean_slope"]]
+    sd_slope <- x[["specific"]][["sd_slope"]]
+    function(matrix_along_by) {
+      slope <- draw_vals_slope(mean_slope = mean_slope,
+                               sd_slope = sd_slope,
+                               matrix_along_by = matrix_along_by,
+                               n_sim = n_draw)
+      sd <- draw_vals_sd(prior = x, n_sim = n_draw)
+      n_level_svd <- length(matrix_along_by)
+      levels_effect_svd <- seq_len(n_level_svd)
+      draw_vals_lin(slope = slope,
+                    sd = sd,
+                    matrix_along_by = matrix_along_by,
+                    labels = levels_effect_svd)
+    }
+  }
+  else if (cls == "bage_prior_svd_linex") {
+    mean_slope <- x[["specific"]][["mean_slope"]]
+    sd_slope <- x[["specific"]][["sd_slope"]]
+    function(matrix_along_by) {
+      slope <- draw_vals_slope(mean_slope = mean_slope,
+                               sd_slope = sd_slope,
+                               matrix_along_by = matrix_along_by,
+                               n_sim = n_draw)
+      n_level_svd <- length(matrix_along_by)
+      levels_effect_svd <- seq_len(n_level_svd)
+      draw_vals_lintrend(slope = slope,
+                         matrix_along_by = matrix_along_by,
+                         labels = levels_effect_svd)
+    }
+  }
+  else if (cls == "bage_prior_svd_rw2random") {
+    sd_init <- x[["specific"]][["sd"]]
+    sd_slope <- x[["specific"]][["sd_slope"]]
+    function(matrix_along_by) {
+      sd_innov <- draw_vals_sd(prior = x, n_sim = n_draw)
+      df <- df_innov(x)
+      n_level_svd <- length(matrix_along_by)
+      levels_effect_svd <- seq_len(n_level_svd)
+      draw_vals_rw2(sd = sd_innov,
+                    sd_init = sd_init,
+                    sd_slope = sd_slope,
+                    matrix_along_by = matrix_along_by,
+                    levels_effect = levels_effect_svd,
+                    df = df)
+    }
+  }
+  else if (cls == "bage_prior_svd_rw2zero") {
+    sd_slope <- x[["specific"]][["sd_slope"]]
+    function(matrix_along_by) {
+      sd_innov <- draw_vals_sd(prior = x, n_sim = n_draw)
+      df <- df_innov(x)
+      n_level_svd <- length(matrix_along_by)
+      levels_effect_svd <- seq_len(n_level_svd)
+      draw_vals_rw2(sd = sd_innov,
+                    sd_init = 0,
+                    sd_slope = sd_slope,
+                    matrix_along_by = matrix_along_by,
+                    levels_effect = levels_effect_svd,
+                    df = df)
+    }
+  }
+  else
+    stop("No free-series draw for ", cls)
+}
+
+expect_svd_dynamic_con_by <- function(x, n_along, n_by, n_draw) {
+  draw_alpha <- draw_alpha_svd_dynamic(x = x, n_draw = n_draw)
+  set.seed(0)
+  ans_obtained <- generate(x,
+                           n_along = n_along,
+                           n_by = n_by,
+                           n_draw = n_draw)
+  set.seed(0)
+  l <- generate_prior_svd_helper(x = x,
+                                 n_along = n_along,
+                                 n_by = n_by,
+                                 n_draw = n_draw)
+  ans <- l[["ans"]]
+  levels_age <- unique(ans[["age"]])
+  levels_age <- as.character(levels_age)
+  has_sex <- "sex" %in% names(ans)
+  if (has_sex) {
+    levels_sex <- unique(ans[["sex"]])
+    levels_sex <- as.character(levels_sex)
+    dimnames_term <- list(age = levels_age,
+                          sex = levels_sex,
+                          time = seq_len(n_along),
+                          by = seq_len(n_by))
+    var_sexgender <- "sex"
+  }
+  else {
+    dimnames_term <- list(age = levels_age,
+                          time = seq_len(n_along),
+                          by = seq_len(n_by))
+    var_sexgender <- NULL
+  }
+  matrix_along_by <- make_matrix_along_by_effectfree_inner(prior = x,
+                                                           dimnames_term = dimnames_term,
+                                                           var_time = "time",
+                                                           var_age = "age",
+                                                           var_sexgender = var_sexgender,
+                                                           append_zero = FALSE)
+  alpha <- draw_alpha(matrix_along_by)
+  matrix <- make_matrix_effectfree_effect_inner(prior = x,
+                                                dimnames_term = dimnames_term,
+                                                var_time = "time",
+                                                var_age = "age",
+                                                var_sexgender = var_sexgender,
+                                                append_zero = FALSE,
+                                                con = "by")
+  offset <- make_offset_effectfree_effect_svd(prior = x,
+                                              dimnames_term = dimnames_term,
+                                              var_time = "time",
+                                              var_age = "age",
+                                              var_sexgender = var_sexgender)
+  value <- matrix %*% alpha + offset
+  ans[["value"]] <- as.double(value)
+  expect_equal(ans_obtained, ans)
+  sum_age <- tapply(ans_obtained[["value"]],
+                    ans_obtained[c("draw", "along", "by")],
+                    sum)
+  expect_lt(max(abs(sum_age)), 1e-8)
+  sum_by <- tapply(ans_obtained[["value"]],
+                   ans_obtained[c("draw", "along", "age")],
+                   sum)
+  expect_lt(max(abs(sum_by)), 1e-8)
+}
+
+test_that("'generate' with SVD_RW2 con by maps the free coefficient walks", {
+  expect_svd_dynamic_con_by(x = SVD_RW2(HFD, con = "by", n_comp = 2),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 3)
+})
+
+test_that("'generate' with SVD_RW2 con by maps the free coefficient walks, indep", {
+  expect_svd_dynamic_con_by(x = SVD_RW2(LFP, indep = TRUE, con = "by", n_comp = 2),
+                            n_along = 4,
+                            n_by = 3,
+                            n_draw = 2)
+})
+
+test_that("'generate' with SVD_RW2 con by maps the free coefficient walks, sd = 0", {
+  expect_svd_dynamic_con_by(x = SVD_RW2(HFD, sd = 0, con = "by", n_comp = 2),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 3)
+})
+
+test_that("'generate' with SVD_RW2 con by maps the free coefficient walks, finite df", {
+  expect_svd_dynamic_con_by(x = SVD_RW2(HFD, con = "by", n_comp = 2, df = 4),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 3)
+})
+
+test_that("'generate' with SVD_DRW con by maps the free coefficient walks", {
+  expect_svd_dynamic_con_by(x = SVD_DRW(HFD, con = "by", n_comp = 2),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 3)
+})
+
+test_that("'generate' with SVD_DRW con by maps the free coefficient walks, sd = 0", {
+  expect_svd_dynamic_con_by(x = SVD_DRW(HFD, sd = 0, con = "by", n_comp = 2),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 3)
+})
+
+test_that("'generate' with SVD_DRW con by maps the free coefficient walks, finite df", {
+  expect_svd_dynamic_con_by(x = SVD_DRW(HFD, con = "by", n_comp = 2, df = 4),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 3)
+})
+
+test_that("'generate' with SVD_DRW2 con by maps the free coefficient walks", {
+  expect_svd_dynamic_con_by(x = SVD_DRW2(HFD, con = "by", n_comp = 2),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 3)
+})
+
+test_that("'generate' with SVD_DRW2 con by maps the free coefficient walks, sd = 0", {
+  expect_svd_dynamic_con_by(x = SVD_DRW2(HFD, sd = 0, con = "by", n_comp = 2, df = 4),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 2)
+})
+
+test_that("'generate' with SVD_Lin con by maps the free coefficient series", {
+  expect_svd_dynamic_con_by(x = SVD_Lin(HFD, con = "by", n_comp = 2),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 3)
+})
+
+test_that("'generate' with SVD_Lin con by maps the free coefficient series, s = 0", {
+  expect_svd_dynamic_con_by(x = SVD_Lin(HFD, s = 0, con = "by", n_comp = 2),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 3)
+})
+
+test_that("'generate' with SVD_Lin con by maps the free coefficient series, indep", {
+  expect_svd_dynamic_con_by(x = SVD_Lin(LFP, indep = TRUE, con = "by", n_comp = 2),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 2)
+})
+
+test_that("'generate' with SVD_AR con by maps the free coefficient series", {
+  expect_svd_dynamic_con_by(x = SVD_AR(HFD, con = "by", n_comp = 2),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 3)
+})
+
+test_that("'generate' with SVD_AR1 con by maps the free coefficient series", {
+  expect_svd_dynamic_con_by(x = SVD_AR1(HFD, con = "by", n_comp = 2),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 3)
+})
+
+test_that("'generate' with SVD_AR con by maps the free coefficient series, indep", {
+  expect_svd_dynamic_con_by(x = SVD_AR(LFP, indep = TRUE, con = "by", n_comp = 2),
+                            n_along = 4,
+                            n_by = 2,
+                            n_draw = 2)
+})
+
+test_that("'generate' with dynamic SVD con by and n_by = 1 is zero", {
+  priors <- list(SVD_RW2(HFD, con = "by", n_comp = 2),
+                 SVD_DRW(HFD, con = "by", n_comp = 2),
+                 SVD_DRW2(HFD, con = "by", n_comp = 2),
+                 SVD_Lin(HFD, con = "by", n_comp = 2),
+                 SVD_Lin(HFD, s = 0, con = "by", n_comp = 2),
+                 SVD_AR(HFD, con = "by", n_comp = 2),
+                 SVD_AR1(HFD, con = "by", n_comp = 2))
+  for (x in priors) {
+    ans <- generate(x, n_along = 4, n_by = 1, n_draw = 2)
+    expect_equal(ans[["value"]], rep(0, nrow(ans)))
+  }
 })
 
 
@@ -8575,6 +11101,17 @@ test_that("'is_prior_ok_for_term' works with bage_prior_drwrandom", {
                                      var_time = "time",
                                      var_age = "age",
                                      var_sexgender = "sex"))
+    expect_true(is_prior_ok_for_term(prior = DRW(),
+                                     dimnames_term = list(time = 2001:2002),
+                                     var_time = "time",
+                                     var_age = "age",
+                                     var_sexgender = "sex"))
+    expect_error(is_prior_ok_for_term(prior = DRW(),
+                                      dimnames_term = list(time = 2001),
+                                      var_time = "time",
+                                      var_age = "age",
+                                      var_sexgender = "sex"),
+                 "`DRW\\(\\)` prior cannot be used for `time` term.")
 })
 
 test_that("'is_prior_ok_for_term' works with bage_prior_drwzero", {
@@ -8583,6 +11120,17 @@ test_that("'is_prior_ok_for_term' works with bage_prior_drwzero", {
                                      var_time = "time",
                                      var_age = "age",
                                      var_sexgender = "sex"))
+    expect_true(is_prior_ok_for_term(prior = DRW(sd = 0),
+                                     dimnames_term = list(time = 2001:2002),
+                                     var_time = "time",
+                                     var_age = "age",
+                                     var_sexgender = "sex"))
+    expect_error(is_prior_ok_for_term(prior = DRW(sd = 0),
+                                      dimnames_term = list(time = 2001),
+                                      var_time = "time",
+                                      var_age = "age",
+                                      var_sexgender = "sex"),
+                 "`DRW\\(sd=0\\)` prior cannot be used for `time` term.")
 })
 
 test_that("'is_prior_ok_for_term' works with bage_prior_drw2random", {
@@ -8665,6 +11213,17 @@ test_that("'is_prior_ok_for_term' works with bage_prior_rwrandom - n_by = 1", {
                                      var_time = "time",
                                      var_age = "age",
                                      var_sexgender = "sex"))
+    expect_true(is_prior_ok_for_term(prior = RW(),
+                                     dimnames_term = list(time = 2001:2002),
+                                     var_time = "time",
+                                     var_age = "age",
+                                     var_sexgender = "sex"))
+    expect_error(is_prior_ok_for_term(prior = RW(),
+                                      dimnames_term = list(time = 2001),
+                                      var_time = "time",
+                                      var_age = "age",
+                                      var_sexgender = "sex"),
+                 "`RW\\(\\)` prior cannot be used for `time` term.")
 })
 
 test_that("'is_prior_ok_for_term' throws correct error with bage_prior_rwrandom - n_by = 3", {
@@ -8678,7 +11237,7 @@ test_that("'is_prior_ok_for_term' throws correct error with bage_prior_rwrandom 
 
 test_that("'is_prior_ok_for_term' works with bage_prior_rwrandomseasfix", {
     expect_true(is_prior_ok_for_term(prior = RW_Seas(n_seas = 2, s_seas = 0),
-                                     dimnames_term = list(time = 2001:2003),
+                                     dimnames_term = list(time = 2001:2002),
                                      var_time = "time",
                                      var_age = "age",
                                      var_sexgender = "sex"))
@@ -8698,6 +11257,17 @@ test_that("'is_prior_ok_for_term' works with bage_prior_rwzero - n_by = 1", {
                                      var_time = "time",
                                      var_age = "age",
                                      var_sexgender = "sex"))
+    expect_true(is_prior_ok_for_term(prior = RW(sd = 0),
+                                     dimnames_term = list(time = 2001:2002),
+                                     var_time = "time",
+                                     var_age = "age",
+                                     var_sexgender = "sex"))
+    expect_error(is_prior_ok_for_term(prior = RW(sd = 0),
+                                      dimnames_term = list(time = 2001),
+                                      var_time = "time",
+                                      var_age = "age",
+                                      var_sexgender = "sex"),
+                 "`RW\\(sd=0\\)` prior cannot be used for `time` term.")
 })
 
 test_that("'is_prior_ok_for_term' throws correct error with bage_prior_rwzero - n_by = 3", {
@@ -8711,7 +11281,7 @@ test_that("'is_prior_ok_for_term' throws correct error with bage_prior_rwzero - 
 
 test_that("'is_prior_ok_for_term' works with bage_prior_rwzeroseasfix", {
     expect_true(is_prior_ok_for_term(prior = RW_Seas(n_seas = 2, s_seas = 0, sd = 0),
-                                     dimnames_term = list(time = 2001:2003),
+                                     dimnames_term = list(time = 2001:2002),
                                      var_time = "time",
                                      var_age = "age",
                                      var_sexgender = "sex"))
@@ -8723,6 +11293,43 @@ test_that("'is_prior_ok_for_term' works with bage_prior_rwzeroseasvary", {
                                      var_time = "time",
                                      var_age = "age",
                                      var_sexgender = "sex"))
+})
+
+test_that("'is_prior_ok_for_term' requires RW_Seas along length at least max of n_seas and 2", {
+  priors_short <- list(RW_Seas(n_seas = 2, s_seas = 0),
+                       RW_Seas(n_seas = 2, s_seas = 1),
+                       RW_Seas(n_seas = 2, s_seas = 0, sd = 0),
+                       RW_Seas(n_seas = 2, sd = 0, s_seas = 1))
+  for (prior in priors_short) {
+    expect_true(is_prior_ok_for_term(prior = prior,
+                                     dimnames_term = list(time = 2001:2002),
+                                     var_time = "time",
+                                     var_age = "age",
+                                     var_sexgender = "sex"))
+    expect_error(is_prior_ok_for_term(prior = prior,
+                                      dimnames_term = list(time = 2001),
+                                      var_time = "time",
+                                      var_age = "age",
+                                      var_sexgender = "sex"),
+                 "at least 2 elements")
+  }
+  priors_long <- list(RW_Seas(n_seas = 4, s_seas = 0),
+                      RW_Seas(n_seas = 4, s_seas = 1),
+                      RW_Seas(n_seas = 4, s_seas = 0, sd = 0),
+                      RW_Seas(n_seas = 4, sd = 0, s_seas = 1))
+  for (prior in priors_long) {
+    expect_true(is_prior_ok_for_term(prior = prior,
+                                     dimnames_term = list(time = 2001:2004),
+                                     var_time = "time",
+                                     var_age = "age",
+                                     var_sexgender = "sex"))
+    expect_error(is_prior_ok_for_term(prior = prior,
+                                      dimnames_term = list(time = 2001:2003),
+                                      var_time = "time",
+                                      var_age = "age",
+                                      var_sexgender = "sex"),
+                 "at least 4 elements")
+  }
 })
 
 test_that("'is_prior_ok_for_term' works with bage_prior_rw2infant", {
@@ -8752,6 +11359,36 @@ test_that("'is_prior_ok_for_term' works with bage_prior_rw2randomar - n_by = 1",
                                      dimnames_term = list(time = 2001:2010),
                                      var_time = "time",
                                      var_age = "age"))
+})
+
+test_that("'is_prior_ok_for_term' requires RW2_AR along length at least max of 3 and n_coef + 1", {
+  expect_true(is_prior_ok_for_term(prior = RW2_AR(),
+                                   dimnames_term = list(time = 2001:2003),
+                                   var_time = "time",
+                                   var_age = "age"))
+  expect_error(is_prior_ok_for_term(prior = RW2_AR(),
+                                    dimnames_term = list(time = 2001:2002),
+                                    var_time = "time",
+                                    var_age = "age"),
+               "at least 3 elements")
+  expect_true(is_prior_ok_for_term(prior = RW2_AR(n_coef = 1),
+                                   dimnames_term = list(time = 2001:2003),
+                                   var_time = "time",
+                                   var_age = "age"))
+  expect_error(is_prior_ok_for_term(prior = RW2_AR(n_coef = 1),
+                                    dimnames_term = list(time = 2001:2002),
+                                    var_time = "time",
+                                    var_age = "age"),
+               "at least 3 elements")
+  expect_true(is_prior_ok_for_term(prior = RW2_AR(n_coef = 4),
+                                   dimnames_term = list(reg = 1:2, time = 2001:2005),
+                                   var_time = "time",
+                                   var_age = "age"))
+  expect_error(is_prior_ok_for_term(prior = RW2_AR(n_coef = 4),
+                                    dimnames_term = list(reg = 1:2, time = 2001:2004),
+                                    var_time = "time",
+                                    var_age = "age"),
+               "at least 5 elements")
 })
 
 test_that("'is_prior_ok_for_term' works with bage_prior_rw2randomseasfix", {
@@ -8790,6 +11427,36 @@ test_that("'is_prior_ok_for_term' works with bage_prior_rw2zeroar - n_by = 1", {
                                      dimnames_term = list(time = 2001:2010),
                                      var_time = "time",
                                      var_age = "age"))
+})
+
+test_that("'is_prior_ok_for_term' requires RW2_AR sd 0 along length at least max of 3 and n_coef + 1", {
+  expect_true(is_prior_ok_for_term(prior = RW2_AR(sd = 0),
+                                   dimnames_term = list(time = 2001:2003),
+                                   var_time = "time",
+                                   var_age = "age"))
+  expect_error(is_prior_ok_for_term(prior = RW2_AR(sd = 0),
+                                    dimnames_term = list(time = 2001:2002),
+                                    var_time = "time",
+                                    var_age = "age"),
+               "at least 3 elements")
+  expect_true(is_prior_ok_for_term(prior = RW2_AR(sd = 0, n_coef = 1),
+                                   dimnames_term = list(time = 2001:2003),
+                                   var_time = "time",
+                                   var_age = "age"))
+  expect_error(is_prior_ok_for_term(prior = RW2_AR(sd = 0, n_coef = 1),
+                                    dimnames_term = list(time = 2001:2002),
+                                    var_time = "time",
+                                    var_age = "age"),
+               "at least 3 elements")
+  expect_true(is_prior_ok_for_term(prior = RW2_AR(sd = 0, n_coef = 4),
+                                   dimnames_term = list(reg = 1:2, time = 2001:2005),
+                                   var_time = "time",
+                                   var_age = "age"))
+  expect_error(is_prior_ok_for_term(prior = RW2_AR(sd = 0, n_coef = 4),
+                                    dimnames_term = list(reg = 1:2, time = 2001:2004),
+                                    var_time = "time",
+                                    var_age = "age"),
+               "at least 5 elements")
 })
 
 test_that("'is_prior_ok_for_term' works with bage_prior_rw2zeroseasfix", {
@@ -8913,6 +11580,65 @@ test_that("'is_prior_ok_for_term' works with bage_prior_svd_rwzero, correct inpu
                                    var_time = "year",
                                    var_age = "age",
                                    var_sexgender = "sex"))
+})
+
+test_that("'is_prior_ok_for_term' requires the dynamic SVD time lengths", {
+  ages <- c(0:59, "60+")
+  expect_ok <- function(prior, years) {
+    expect_true(is_prior_ok_for_term(prior = prior,
+                                     dimnames_term = list(age = ages,
+                                                          sex = 1:2,
+                                                          year = years),
+                                     var_time = "year",
+                                     var_age = "age",
+                                     var_sexgender = "sex"))
+  }
+  expect_short <- function(prior, years, msg) {
+    expect_error(is_prior_ok_for_term(prior = prior,
+                                      dimnames_term = list(age = ages,
+                                                           sex = 1:2,
+                                                           year = years),
+                                      var_time = "year",
+                                      var_age = "age",
+                                      var_sexgender = "sex"),
+                 msg)
+  }
+  for (prior in list(SVD_RW2(HMD), SVD_RW2(HMD, sd = 0),
+                     SVD_DRW2(HMD), SVD_DRW2(HMD, sd = 0))) {
+    expect_ok(prior, 2001:2003)
+    expect_short(prior, 2001:2002, "at least 3 elements")
+  }
+  for (prior in list(SVD_DRW(HMD), SVD_DRW(HMD, sd = 0),
+                     SVD_Lin(HMD), SVD_Lin(HMD, s = 0),
+                     SVD_AR1(HMD))) {
+    expect_ok(prior, 2001:2002)
+    expect_short(prior, 2001, "at least 2 elements")
+  }
+  expect_ok(SVD_AR(HMD), 2001:2003)
+  expect_short(SVD_AR(HMD), 2001:2002, "at least 3 elements")
+  expect_ok(SVD_AR(HMD, n_coef = 4), 2001:2005)
+  expect_short(SVD_AR(HMD, n_coef = 4), 2001:2004, "at least 5 elements")
+})
+
+test_that("'is_prior_ok_for_term' requires SVD_RW time length at least 2", {
+  priors <- list(SVD_RW(HMD), SVD_RW(HMD, sd = 0))
+  for (prior in priors) {
+    expect_true(is_prior_ok_for_term(prior = prior,
+                                     dimnames_term = list(age = c(0:59, "60+"),
+                                                          sex = 1:2,
+                                                          year = 2001:2002),
+                                     var_time = "year",
+                                     var_age = "age",
+                                     var_sexgender = "sex"))
+    expect_error(is_prior_ok_for_term(prior = prior,
+                                      dimnames_term = list(age = c(0:59, "60+"),
+                                                           sex = 1:2,
+                                                           year = 2001),
+                                      var_time = "year",
+                                      var_age = "age",
+                                      var_sexgender = "sex"),
+                 "at least 2 elements")
+  }
 })
 
 test_that("'is_prior_ok_for_term' works with bage_prior_svd_rw2random, correct inputs", {
@@ -9560,6 +12286,66 @@ test_that("'levels_hyper' works with 'bage_prior_svd_rw2zero'", {
                    "sd")
 })
 
+
+test_that("'levels_hyper' works with RW priors with and without df", {
+  expect_identical(levels_hyper(RW()), "sd")
+  expect_identical(levels_hyper(RW(df = 4)), "scale")
+  expect_identical(levels_hyper(RW(sd = 0)), "sd")
+  expect_identical(levels_hyper(RW(sd = 0, df = Inf)), "scale")
+  expect_identical(levels_hyper(SVD_RW(HMD)), "sd")
+  expect_identical(levels_hyper(SVD_RW(HMD, df = 4)), "scale")
+  expect_identical(levels_hyper(SVD_RW(HMD, sd = 0)), "sd")
+  expect_identical(levels_hyper(SVD_RW(HMD, sd = 0, df = 4)), "scale")
+  expect_identical(levels_hyper(RW2()), "sd")
+  expect_identical(levels_hyper(RW2(df = 4)), "scale")
+  expect_identical(levels_hyper(RW2(sd = 0, df = 4)), "scale")
+  expect_identical(levels_hyper(SVD_RW2(HMD)), "sd")
+  expect_identical(levels_hyper(SVD_RW2(HMD, sd = 0, df = 4)), "scale")
+})
+
+test_that("'levels_hyper' works with seasonal priors with and without df", {
+  expect_identical(levels_hyper(RW_Seas(n_seas = 2, s_seas = 0)), "sd")
+  expect_identical(levels_hyper(RW_Seas(n_seas = 2, s_seas = 0, df = 4)), "scale")
+  expect_identical(levels_hyper(RW_Seas(n_seas = 2, s_seas = 1)), c("sd_seas", "sd"))
+  expect_identical(levels_hyper(RW_Seas(n_seas = 2, s_seas = 1, df = 4)), c("sd_seas", "scale"))
+  expect_identical(levels_hyper(RW_Seas(n_seas = 2, s_seas = 0, sd = 0, df = 4)), "scale")
+  expect_identical(levels_hyper(RW_Seas(n_seas = 2, s_seas = 1, sd = 0, df = 4)),
+                   c("sd_seas", "scale"))
+  expect_identical(levels_hyper(RW2_Seas(n_seas = 2, s_seas = 0, df = 4)), "scale")
+  expect_identical(levels_hyper(RW2_Seas(n_seas = 2, s_seas = 1, df = 4)), c("sd_seas", "scale"))
+  expect_identical(levels_hyper(RW2_Seas(n_seas = 2, s_seas = 0, sd = 0)), "sd")
+  expect_identical(levels_hyper(RW2_Seas(n_seas = 2, s_seas = 1, sd = 0, df = 4)),
+                   c("sd_seas", "scale"))
+})
+
+test_that("'levels_hyper' works with RW2_AR priors with and without df", {
+  expect_identical(levels_hyper(RW2_AR()), c("sd_rw", "coef1", "coef2", "sd_ar"))
+  expect_identical(levels_hyper(RW2_AR(df = 4)), c("scale_rw", "coef1", "coef2", "sd_ar"))
+  expect_identical(levels_hyper(RW2_AR1(sd = 0)), c("sd_rw", "coef", "sd_ar"))
+  expect_identical(levels_hyper(RW2_AR1(sd = 0, df = Inf)), c("scale_rw", "coef", "sd_ar"))
+})
+
+test_that("'levels_hyper' works with DRW priors with and without df", {
+  for (prior in list(DRW(), DRW(sd = 0), DRW2(), DRW2(sd = 0),
+                     SVD_DRW(HMD), SVD_DRW(HMD, sd = 0),
+                     SVD_DRW2(HMD), SVD_DRW2(HMD, sd = 0)))
+    expect_identical(levels_hyper(prior), c("sd", "coef"))
+  for (prior in list(DRW(df = 4), DRW(sd = 0, df = Inf), DRW2(df = 1), DRW2(sd = 0, df = 4),
+                     SVD_DRW(HMD, df = 4), SVD_DRW(HMD, sd = 0, df = 4),
+                     SVD_DRW2(HMD, df = 4), SVD_DRW2(HMD, sd = 0, df = 4)))
+    expect_identical(levels_hyper(prior), c("scale", "coef"))
+})
+
+test_that("'levels_hyper' works with RW2_Infant priors with and without df", {
+  expect_identical(levels_hyper(RW2_Infant()), "sd")
+  expect_identical(levels_hyper(RW2_Infant(df = Inf)), "scale")
+})
+
+test_that("'transform_hyper' names match 'levels_hyper' for RW2_AR priors", {
+  for (prior in list(RW2_AR(), RW2_AR(df = 4), RW2_AR1(sd = 0, df = 4)))
+    expect_identical(sub("[0-9]+$", "", names(transform_hyper(prior))),
+                     sub("[0-9]+$", "", levels_hyper(prior)))
+})
 
 ## levels_hyperrand -----------------------------------------------------------
 
@@ -10497,8 +13283,8 @@ test_that("'make_implied_comp' works with bage_prior_linex - con is 'none'", {
   ans_expected <- tibble::tibble(term = "year:reg",
                                  component = "hyper",
                                  level = c("slope.a", "slope.b"),
-                                 .fitted = c(components$.fitted[3] - components$.fitted[2],
-                                             components$.fitted[8] - components$.fitted[7]))
+                                 .fitted = c(components[[".fitted"]][3] - components[[".fitted"]][2],
+                                             components[[".fitted"]][8] - components[[".fitted"]][7]))
   expect_identical(ans_obtained, ans_expected)  
 })
 
@@ -10530,8 +13316,8 @@ test_that("'make_implied_comp' works with bage_prior_linex - con is 'by'", {
   ans_expected <- tibble::tibble(term = "year:reg",
                                  component = "hyper",
                                  level = c("slope.a", "slope.b"),
-                                 .fitted = c(components$.fitted[3] - components$.fitted[2],
-                                             components$.fitted[8] - components$.fitted[7]))
+                                 .fitted = c(components[[".fitted"]][3] - components[[".fitted"]][2],
+                                             components[[".fitted"]][8] - components[[".fitted"]][7]))
   expect_identical(ans_obtained, ans_expected)  
 })
 
@@ -10559,7 +13345,7 @@ test_that("'make_implied_comp' works with bage_prior_svd_linex - con is 'none'",
   ans_expected <- tibble::tibble(term = "age:time",
                                  component = "hyper",
                                  level = c("slope.comp1", "slope.comp2", "slope.comp3"),
-                                 .fitted = components$.fitted[4:6] - components$.fitted[1:3])
+                                 .fitted = components[[".fitted"]][4:6] - components[[".fitted"]][1:3])
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -10589,8 +13375,8 @@ test_that("'make_implied_comp' works with bage_prior_svd_linex - con is 'by'", {
                                  component = "hyper",
                                  level = c("slope.comp1.reg1", "slope.comp2.reg1", "slope.comp3.reg1",
                                            "slope.comp1.reg2", "slope.comp2.reg2", "slope.comp3.reg2"),
-                                 .fitted = c(components$.fitted[4:6] - components$.fitted[1:3],
-                                             components$.fitted[13:15] - components$.fitted[10:12]))
+                                 .fitted = c(components[[".fitted"]][4:6] - components[[".fitted"]][1:3],
+                                             components[[".fitted"]][13:15] - components[[".fitted"]][10:12]))
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -10880,6 +13666,25 @@ test_that("'make_matrix_along_by_effectfree' works - bage_prior_rw2randomseasvar
   expect_identical(ans_obtained, ans_expected)
 })
 
+test_that("'make_matrix_along_by_effectfree' respects along and con for RW2_Seas", {
+  dimnames_term <- list(age = 0:2, time = 2021:2026)
+  for (sd in c(0, 1)) {
+    for (s_seas in c(0, 1)) {
+      for (con in c("none", "by")) {
+        prior <- RW2_Seas(n_seas = 3, sd = sd, s_seas = s_seas, con = con)
+        ans_obtained <- make_matrix_along_by_effectfree(prior = prior,
+                                                        dimnames_term = dimnames_term,
+                                                        var_time = "time",
+                                                        var_age = "age",
+                                                        var_sexgender = NULL)
+        n_by <- if (con == "by") 2L else 3L
+        ans_expected <- t(matrix(seq_len(6L * n_by) - 1L, nrow = n_by))
+        expect_identical(ans_obtained, ans_expected)
+      }
+    }
+  }
+})
+
 test_that("'make_matrix_along_by_effectfree' works - bage_prior_rw2zero, 1 dimension", {
   prior <- RW2(sd = 0)
   ans_obtained <- make_matrix_along_by_effectfree(prior = prior,
@@ -10904,7 +13709,7 @@ test_that("'make_matrix_along_by_effectfree' works with 'bage_prior_rw2zero', 2 
 })
 
 test_that("'make_matrix_along_by_effectfree' works - bage_prior_rw2zeroseasfix", {
-  prior <- RW2_Seas(n_seas = 5, s_seas = 0)
+  prior <- RW2_Seas(n_seas = 5, s_seas = 0, sd = 0)
   ans_obtained <- make_matrix_along_by_effectfree(prior = prior,
                                                   dimnames_term = list(time = 2001:2010),
                                                   var_time = "time",
@@ -10915,7 +13720,7 @@ test_that("'make_matrix_along_by_effectfree' works - bage_prior_rw2zeroseasfix",
 })
 
 test_that("'make_matrix_along_by_effectfree' works - bage_prior_rw2zeroseasvary", {
-  prior <- RW2_Seas(n_seas = 4, s_seas = 1)
+  prior <- RW2_Seas(n_seas = 4, s_seas = 1, sd = 0)
   ans_obtained <- make_matrix_along_by_effectfree(prior = prior,
                                                   dimnames_term = list(time = 2001:2010),
                                                   var_time = "time",
@@ -12115,7 +14920,7 @@ test_that("'make_matrix_effectfree_effect' works with bage_prior_svd - age main 
                                                 var_time = var_time,
                                                 var_age = var_age,
                                                 var_sexgender = var_sexgender)
-  ans_expected <- s$data$matrix[s$data$type == "total"][[1L]][,1:3]
+  ans_expected <- s[["data"]][["matrix"]][s[["data"]][["type"]] == "total"][[1L]][,1:3]
   ans_expected <- Matrix::sparseMatrix(i = row(ans_expected),
                                        j = col(ans_expected),
                                        x = as.double(ans_expected))
@@ -12135,7 +14940,7 @@ test_that("'make_matrix_effectfree_effect' works with bage_prior_svd - age-sex i
                                                 var_time = var_time,
                                                 var_age = var_age,
                                                 var_sexgender = var_sexgender)
-  ans_expected <- s$data$matrix[s$data$type == "joint"][[1L]][c(1,3,2,4),1:3]
+  ans_expected <- s[["data"]][["matrix"]][s[["data"]][["type"]] == "joint"][[1L]][c(1,3,2,4),1:3]
   ans_expected <- Matrix::sparseMatrix(i = row(ans_expected),
                                        j = col(ans_expected),
                                        x = as.double(ans_expected))
@@ -12155,7 +14960,7 @@ test_that("'make_matrix_effectfree_effect' works with bage_prior_svd - age x reg
                                                 var_time = var_time,
                                                 var_age = var_age,
                                                 var_sexgender = var_sexgender)
-  m2 <- s$data$matrix[s$data$type == "total"][[1L]][,1:3]
+  m2 <- s[["data"]][["matrix"]][s[["data"]][["type"]] == "total"][[1L]][,1:3]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(2), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 2L, i_sexgender = 0L, dim_after = c(2, 2))
   ans_expected <- m1 %*% m2
@@ -12175,7 +14980,7 @@ test_that("'make_matrix_effectfree_effect' works with bage_prior_svd - sex x reg
                                                 var_time = var_time,
                                                 var_age = var_age,
                                                 var_sexgender = var_sexgender)
-  m2 <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m2 <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(2), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 3L, i_sexgender = 1L, dim_after = c(2, 2, 14))
   ans_expected <- m1 %*% m2
@@ -12474,7 +15279,7 @@ test_that("'make_matrix_sub_orig' works with bage_prior_svd - age main effect", 
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = 2L)
-  ans_expected <- s$data$matrix[s$data$type == "total"][[1L]][,1:3]
+  ans_expected <- s[["data"]][["matrix"]][s[["data"]][["type"]] == "total"][[1L]][,1:3]
   ans_expected <- Matrix::sparseMatrix(i = row(ans_expected),
                                        j = col(ans_expected),
                                        x = as.double(ans_expected))
@@ -12495,7 +15300,7 @@ test_that("'make_matrix_sub_orig' works with bage_prior_svd - age-sex interactio
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = c(2L, 2L))
-  ans_expected <- s$data$matrix[s$data$type == "joint"][[1L]][c(1,3,2,4),1:3]
+  ans_expected <- s[["data"]][["matrix"]][s[["data"]][["type"]] == "joint"][[1L]][c(1,3,2,4),1:3]
   ans_expected <- Matrix::sparseMatrix(i = row(ans_expected),
                                        j = col(ans_expected),
                                        x = as.double(ans_expected))
@@ -12516,7 +15321,7 @@ test_that("'make_matrix_sub_orig_svd' works with bage_prior_svd - age x reg inte
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = c(2L, 2L))
-  ans_expected <- s$data$matrix[s$data$type == "total"][[1L]][,1:3]
+  ans_expected <- s[["data"]][["matrix"]][s[["data"]][["type"]] == "total"][[1L]][,1:3]
   ans_expected <- Matrix::kronecker(Matrix::.sparseDiagonal(2), ans_expected)
   expect_identical(unname(as.matrix(ans_obtained)),
                    as.matrix(ans_expected))
@@ -12536,7 +15341,7 @@ test_that("'make_matrix_sub_orig_svd' works with bage_prior_svd - sex x reg x ag
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = lengths(dimnames_term))
-  m2 <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m2 <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(2), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 2L,
                                            i_sexgender = 1L,
@@ -12559,7 +15364,7 @@ test_that("'make_matrix_sub_orig_svd' works with bage_prior_svd_ar - sex x time 
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = lengths(dimnames_term))
-  m2 <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m2 <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(10), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 3L,
                                            i_sexgender = 1L,
@@ -12582,7 +15387,7 @@ test_that("'make_matrix_sub_orig' works with bage_prior_svd_ar - sex x time x ag
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = c(1L, 10L, 13L))
-  m <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m <- t(make_matrix_unconstr_constr(c(2, 14))) %*% m
   m <- Matrix::kronecker(Matrix::.sparseDiagonal(10), m)
   ans_expected <- make_matrix_perm_agesex_from_front(i_age = 3L,
@@ -12605,7 +15410,7 @@ test_that("'make_matrix_sub_orig' works with bage_prior_svd_drwrandom - sex x ti
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = lengths(dimnames_term))
-  m2 <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m2 <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(10), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 3L,
                                            i_sexgender = 1L,
@@ -12628,7 +15433,7 @@ test_that("'make_matrix_sub_orig' works with bage_prior_svd_drwzero - sex x time
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = lengths(dimnames_term))
-  m2 <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m2 <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(10), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 3L,
                                            i_sexgender = 1L,
@@ -12651,7 +15456,7 @@ test_that("'make_matrix_sub_orig' works with bage_prior_svd_drw2random - sex x t
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = lengths(dimnames_term))
-  m2 <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m2 <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(10), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 3L,
                                            i_sexgender = 1L,
@@ -12674,7 +15479,7 @@ test_that("'make_matrix_sub_orig' works with bage_prior_svd_drw2zero - sex x tim
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = lengths(dimnames_term))
-  m2 <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m2 <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(10), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 3L,
                                            i_sexgender = 1L,
@@ -12697,7 +15502,7 @@ test_that("'make_matrix_sub_orig' works with bage_prior_svd_lin - sex x time x a
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = lengths(dimnames_term))
-  m2 <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m2 <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(10), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 3L,
                                            i_sexgender = 1L,
@@ -12720,7 +15525,7 @@ test_that("'make_matrix_sub_orig' works with bage_prior_svd_linex - sex x time x
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = lengths(dimnames_term))
-  m2 <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m2 <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(10), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 3L,
                                            i_sexgender = 1L,
@@ -12743,7 +15548,7 @@ test_that("'make_matrix_sub_orig' works with bage_prior_svd_rwrandom - sex x tim
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = lengths(dimnames_term))
-  m2 <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m2 <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(10), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 3L,
                                            i_sexgender = 1L,
@@ -12766,7 +15571,7 @@ test_that("'make_matrix_sub_orig' works with bage_prior_svd_rwzero - sex x time 
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = lengths(dimnames_term))
-  m2 <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m2 <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(10), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 3L,
                                            i_sexgender = 1L,
@@ -12789,7 +15594,7 @@ test_that("'make_matrix_sub_orig' works with bage_prior_svd_rw2random - sex x ti
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = lengths(dimnames_term))
-  m2 <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m2 <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(10), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 3L,
                                            i_sexgender = 1L,
@@ -12812,7 +15617,7 @@ test_that("'make_matrix_sub_orig' works with bage_prior_svd_rw2zero - sex x time
                                        var_age = var_age,
                                        var_sexgender = var_sexgender,
                                        dim_after = lengths(dimnames_term))
-  m2 <- HMD$data$matrix[[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
+  m2 <- HMD[["data"]][["matrix"]][[35]][as.integer(t(matrix(1:28,nr=14))), c(1:3, 6:8)]
   m2 <- Matrix::kronecker(Matrix::.sparseDiagonal(10), m2)
   m1 <- make_matrix_perm_agesex_from_front(i_age = 3L,
                                            i_sexgender = 1L,
@@ -12851,7 +15656,8 @@ test_that("'make_offset_effectfree_effect' works with bage_prior_svd - age main 
                                                 var_time = var_time,
                                                 var_age = var_age,
                                                 var_sexgender = var_sexgender)
-  ans_expected <- unname(s$data$offset[s$data$type == "total"][[1L]])
+  offset <- s[["data"]][["offset"]][s[["data"]][["type"]] == "total"][[1L]][[3L]]
+  ans_expected <- unname(offset)
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -12868,7 +15674,8 @@ test_that("'make_offset_effectfree_effect' works with bage_prior_svd - age-sex i
                                                 var_time = var_time,
                                                 var_age = var_age,
                                                 var_sexgender = var_sexgender)
-  ans_expected <- unname(s$data$offset[s$data$type == "joint"][[1L]][c(1,3,2,4)])
+  offset <- s[["data"]][["offset"]][s[["data"]][["type"]] == "joint"][[1L]][[3L]]
+  ans_expected <- unname(offset[c(1, 3, 2, 4)])
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -13334,7 +16141,76 @@ test_that("'print' works", {
 })
 
 
+test_that("'print' works with RW priors with df", {
+  skip_on_cran()
+  expect_snapshot(print(RW(df = 4)))
+  expect_snapshot(print(RW(sd = 0, df = Inf)))
+  expect_snapshot(print(SVD_RW(HMD, df = 4)))
+  expect_snapshot(print(SVD_RW(HMD, sd = 0, df = 4)))
+  expect_snapshot(print(RW2(df = 4)))
+  expect_snapshot(print(RW2(sd = 0, df = 3)))
+  expect_snapshot(print(SVD_RW2(HMD, df = 4)))
+  expect_snapshot(print(SVD_RW2(HMD, sd = 0, df = 4)))
+  expect_snapshot(print(RW_Seas(n_seas = 4, s_seas = 0, df = 4)))
+  expect_snapshot(print(RW_Seas(n_seas = 4, s_seas = 1, sd = 0, df = 4)))
+  expect_snapshot(print(RW2_Seas(n_seas = 4, s_seas = 1, df = 4)))
+  expect_snapshot(print(RW2_Seas(n_seas = 4, s_seas = 0, sd = 0, df = 4)))
+  expect_snapshot(print(RW2_AR(df = 4)))
+  expect_snapshot(print(RW2_AR1(sd = 0, df = 4)))
+  expect_snapshot(print(RW2_Infant(df = 4)))
+  expect_snapshot(print(DRW(df = 4)))
+  expect_snapshot(print(DRW(sd = 0, df = 4)))
+  expect_snapshot(print(DRW2(df = 4)))
+  expect_snapshot(print(DRW2(sd = 0, df = 4)))
+  expect_snapshot(print(SVD_DRW(HMD, df = 4)))
+  expect_snapshot(print(SVD_DRW(HMD, sd = 0, df = 4)))
+  expect_snapshot(print(SVD_DRW2(HMD, df = 4)))
+  expect_snapshot(print(SVD_DRW2(HMD, sd = 0, df = 4)))
+})
+
 ## 'str_call_prior' -----------------------------------------------------------
+
+test_that("'str_call_prior' works with RW priors with df", {
+  expect_identical(str_call_prior(RW(df = 4)), "RW(df=4)")
+  expect_identical(str_call_prior(RW(s = 0.3, df = Inf)), "RW(s=0.3,df=Inf)")
+  expect_identical(str_call_prior(RW(sd = 0, along = "age", df = 2.5)),
+                   "RW(sd=0,along=\"age\",df=2.5)")
+  expect_identical(str_call_prior(SVD_RW(HMD, df = 4)), "SVD_RW(HMD,df=4)")
+  expect_identical(str_call_prior(SVD_RW(HMD, sd = 0, con = "by", df = 4)),
+                   "SVD_RW(HMD,sd=0,con=\"by\",df=4)")
+  expect_identical(str_call_prior(RW2(df = 4)), "RW2(df=4)")
+  expect_identical(str_call_prior(RW2(sd = 0, sd_slope = 0.5, df = 2)),
+                   "RW2(sd=0,sd_slope=0.5,df=2)")
+  expect_identical(str_call_prior(SVD_RW2(HMD, df = 4)), "SVD_RW2(HMD,df=4)")
+  expect_identical(str_call_prior(SVD_RW2(HMD, sd = 0, df = 4)),
+                   "SVD_RW2(HMD,sd=0,df=4)")
+  expect_identical(str_call_prior(RW_Seas(n_seas = 4, s_seas = 0, df = 4)),
+                   "RW_Seas(n_seas=4,s_seas=0,df=4)")
+  expect_identical(str_call_prior(RW_Seas(n_seas = 4, s_seas = 1, sd = 0, df = 4)),
+                   "RW_Seas(n_seas=4,s_seas=1,sd=0,df=4)")
+  expect_identical(str_call_prior(RW2_Seas(n_seas = 4, s_seas = 1, df = Inf)),
+                   "RW2_Seas(n_seas=4,s_seas=1,df=Inf)")
+  expect_identical(str_call_prior(RW2_Seas(n_seas = 4, s_seas = 0, sd = 0, con = "by", df = 2)),
+                   "RW2_Seas(n_seas=4,s_seas=0,sd=0,con=\"by\",df=2)")
+  expect_identical(str_call_prior(RW2_AR(df = 4)), "RW2_AR(df=4)")
+  expect_identical(str_call_prior(RW2_AR(sd = 0, n_coef = 3, df = 2)),
+                   "RW2_AR(sd=0,n_coef=3,df=2)")
+  expect_identical(str_call_prior(RW2_AR1(df = Inf)), "RW2_AR1(df=Inf)")
+  expect_identical(str_call_prior(RW2_AR1(sd = 0, con = "by", df = 4)),
+                   "RW2_AR1(sd=0,con=\"by\",df=4)")
+  expect_identical(str_call_prior(RW2_Infant(df = 4)), "RW2_Infant(df=4)")
+  expect_identical(str_call_prior(RW2_Infant(s = 0.5, con = "by", df = 2)),
+                   "RW2_Infant(s=0.5,con=\"by\",df=2)")
+  expect_identical(str_call_prior(DRW(df = 4)), "DRW(df=4)")
+  expect_identical(str_call_prior(DRW(sd = 0, min = 0, df = 4)), "DRW(sd=0,min=0,df=4)")
+  expect_identical(str_call_prior(DRW2(df = Inf)), "DRW2(df=Inf)")
+  expect_identical(str_call_prior(DRW2(sd = 0, con = "by", df = 2)),
+                   "DRW2(sd=0,con=\"by\",df=2)")
+  expect_identical(str_call_prior(SVD_DRW(HMD, df = 4)), "SVD_DRW(HMD,df=4)")
+  expect_identical(str_call_prior(SVD_DRW(HMD, sd = 0, df = 4)), "SVD_DRW(HMD,sd=0,df=4)")
+  expect_identical(str_call_prior(SVD_DRW2(HMD, df = 4)), "SVD_DRW2(HMD,df=4)")
+  expect_identical(str_call_prior(SVD_DRW2(HMD, sd = 0, df = 4)), "SVD_DRW2(HMD,sd=0,df=4)")
+})
 
 test_that("'str_call_prior' works with bage_prior_ar - AR1", {
     expect_identical(str_call_prior(AR1()), "AR1()")
@@ -13429,9 +16305,9 @@ test_that("'str_call_prior' works with bage_prior_linar - AR1 format", {
                      "Lin_AR1(sd_slope=0.5,along=\"age\")")
     expect_identical(str_call_prior(Lin_AR1(sd=2L,s = 0.95)), "Lin_AR1(s=0.95,sd_slope=2)")
     expect_identical(str_call_prior(Lin_AR1(sd = 0.1, mean_slope = 0.2,
-                                            con = "by", max=1,s = 0.95, min = 0.5,
+                                            con = "by", max=0.9,s = 0.95, min = 0.5,
                                             shape1 = 1, shape2 = 0.1)),
-                     "Lin_AR1(s=0.95,shape1=1,shape2=0.1,min=0.5,max=1,mean_slope=0.2,sd_slope=0.1,con=\"by\")")
+                     "Lin_AR1(s=0.95,shape1=1,shape2=0.1,min=0.5,max=0.9,mean_slope=0.2,sd_slope=0.1,con=\"by\")")
 })
 
 test_that("'str_call_prior' works with bage_prior_linex", {
@@ -13716,7 +16592,7 @@ test_that("'str_nm_prior' works with bage_prior_linar - AR", {
 })
 
 test_that("'str_nm_prior' works with bage_prior_linar - AR1", {
-   expect_identical(str_nm_prior(Lin_AR1(max = 1)), "Lin_AR1()")
+   expect_identical(str_nm_prior(Lin_AR1(max = 0.9)), "Lin_AR1()")
    expect_identical(str_nm_prior(Lin_AR1(sd = 3, s = 0.3)), "Lin_AR1()")
 })
 
@@ -14167,6 +17043,46 @@ test_that("'transform_hyper' works with 'bage_prior_svd_rw2zero'", {
 })
 
 
+## transform_hyper_draws ------------------------------------------------------
+
+test_that("'transform_hyper_draws' default method applies transforms row by row", {
+  x <- matrix(c(0.35, -1.2, 0.4), nrow = 1)
+  ans <- transform_hyper_draws(prior = RW(), x = x)
+  expect_equal(ans, exp(x))
+  x <- matrix(double(), nrow = 0, ncol = 3)
+  expect_identical(transform_hyper_draws(prior = NFix(), x = x), x)
+})
+
+test_that("'transform_hyper_draws' leaves AR1 coefficient as partial autocorrelation", {
+  x <- rbind(c(0.35, -1.2), c(0.1, 0.2))
+  ans <- transform_hyper_draws(prior = AR1(), x = x)
+  expect_equal(ans[1, ], 0.18 * plogis(x[1, ]) + 0.8)
+  expect_equal(ans[2, ], exp(x[2, ]))
+})
+
+test_that("'transform_hyper_draws' converts partial autocorrelations - AR, Lin_AR, SVD_AR", {
+  x <- rbind(c(0.35, -1.2), c(1, -0.5), c(0.1, 0.2))
+  r <- 2 * plogis(x[1:2, ]) - 1
+  phi <- rbind(r[1, ] * (1 - r[2, ]), r[2, ])
+  for (prior in list(AR(), Lin_AR(), SVD_AR(HMD))) {
+    ans <- transform_hyper_draws(prior = prior, x = x)
+    expect_equal(ans[1:2, ], phi)
+    expect_equal(ans[3, ], exp(x[3, ]))
+  }
+})
+
+test_that("'transform_hyper_draws' converts partial autocorrelations - RW2_AR", {
+  x <- rbind(c(0.3, 0.4), c(0.35, -1.2), c(1, -0.5), c(0.1, 0.2))
+  r <- 2 * plogis(x[2:3, ]) - 1
+  phi <- rbind(r[1, ] * (1 - r[2, ]), r[2, ])
+  for (prior in list(RW2_AR(), RW2_AR(sd = 0))) {
+    ans <- transform_hyper_draws(prior = prior, x = x)
+    expect_equal(ans[1, ], exp(x[1, ]))
+    expect_equal(ans[2:3, ], phi)
+    expect_equal(ans[4, ], exp(x[4, ]))
+  }
+})
+
 ## uses_along -----------------------------------------------------------------
 
 test_that("'uses_along' works with valid inputs", {
@@ -14252,7 +17168,10 @@ test_that("'uses_hyperrandfree' returns TRUE with priors do use hyperrandfree pa
 ## uses_matrix_effectfree_effect ----------------------------------------------
 
 test_that("'uses_matrix_effectfree_effect' works with valid inputs", {
-  expect_false(uses_matrix_effectfree_effect(AR()))
+  expect_true(uses_matrix_effectfree_effect(AR()))
+  expect_true(uses_matrix_effectfree_effect(AR(con = "by")))
+  expect_true(uses_matrix_effectfree_effect(AR1()))
+  expect_true(uses_matrix_effectfree_effect(AR1(con = "by")))
   expect_true(uses_matrix_effectfree_effect(DRW()))
   expect_true(uses_matrix_effectfree_effect(DRW(sd=0)))
   expect_true(uses_matrix_effectfree_effect(DRW2()))

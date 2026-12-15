@@ -39,16 +39,28 @@ dataset supplied in the original call to
 \code{\link[=mod_pois]{mod_pois()}}, \code{\link[=mod_binom]{mod_binom()}}, or \code{\link[=mod_norm]{mod_norm()}}.
 
 \code{set_covariates()} processes the covariate data before
-adding it to the model:
+adding it to the model. The mean, standard deviation, and
+category levels are calculated from the cells that enter the
+likelihood. Rows with missing values are removed. Where the
+model aggregates duplicate cells, the calculations use the
+aggregated cells. Where no cells enter the likelihood, as when
+every value of the outcome is missing in a model used only for
+simulation, the calculations use all rows of the data.
 \itemize{
 \item All numeric variables are standardized, using
 \code{x <- scale(x)}.
-\item Categorical variables are converted to sets of indicator
-variables, using \link[stats:contr.treatment]{treatment} contrasts.
+A numeric variable must have positive standard deviation.
+\item Categorical variables, including ordered factors, are converted
+to sets of indicator variables, using
+\link[stats:contr.treatment]{treatment} contrasts.
 For instance, variable \code{x} with categories
 \code{"high"}, \code{"medium"}, and \code{"low"},
 is converted into two indicator variables, one called \code{xmedium} and one
 called \code{xlow}.
+A categorical variable must have at least two categories.
+\item Logical variables are converted to indicator variables
+for \code{TRUE}. A logical variable must take both values,
+\code{TRUE} and \code{FALSE}.
 }
 }
 

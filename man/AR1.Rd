@@ -15,15 +15,18 @@ AR1(
 )
 }
 \arguments{
-\item{s}{Scale for the prior for the innovations.
-Default is \code{1}.}
+\item{s}{Scale for the prior for the marginal standard deviation
+of the AR process. Default is \code{1}. Must be positive.}
 
 \item{shape1, shape2}{Parameters for beta-distribution prior
-for coefficients. Defaults are \code{5} and \code{5}.}
+for the AR coefficient. Defaults are \code{5} and \code{5}.
+Must be positive.}
 
 \item{min, max}{Minimum and maximum values
 for autocorrelation coefficient.
-Defaults are \code{0.8} and \code{0.98}.}
+Defaults are \code{0.8} and \code{0.98}.
+Must lie between \code{-1} and \code{1}.
+The coefficient lies strictly between these values.}
 
 \item{along}{Name of the variable to be used
 as the 'along' variable. Only used with
@@ -45,7 +48,7 @@ Typically used with time effects or with
 interactions that involve time.
 }
 \details{
-If \code{AR()} is used with an interaction,
+If \code{AR1()} is used with an interaction,
 separate AR processes are constructed along
 the 'along' variable, within each combination of the
 'by' variables.
@@ -53,8 +56,8 @@ the 'along' variable, within each combination of the
 Arguments \code{min} and \code{max} can be used to specify
 the permissible range for autocorrelation.
 
-Argument \code{s} controls the size of innovations. Smaller values
-for \code{s} tend to give smoother estimates.
+Argument \code{s} controls the amount of variation.
+Smaller values for \code{s} tend to shrink the series towards zero.
 }
 \section{Mathematical details}{
 
@@ -85,10 +88,10 @@ has a half-normal prior
 where \code{s} is provided by the user.
 
 Coefficient \eqn{\phi} is constrained
-to lie between \code{min} and \code{max}.
+to lie strictly between \code{min} and \code{max}.
 Its prior distribution is
 
-\deqn{\phi = (\mathtt{max} - \mathtt{min}) \phi' - \mathtt{min}}
+\deqn{\phi = (\mathtt{max} - \mathtt{min}) \phi' + \mathtt{min}}
 
 where
 
@@ -114,13 +117,15 @@ Current options for \code{con} are:
 \item \code{"by"} Only used in interaction terms that include 'along' and
 'by' dimensions. Within each value of the 'along'
 dimension, terms across each 'by' dimension are constrained
-to sum to 0.
+to sum to 0. When the term is the sum of two series, such as a
+random walk and a seasonal effect, or a random walk and an AR
+series, each series sums to zero as well.
 }
 }
 
 \examples{
 AR1()
-AR1(min = 0, max = 1, s = 2.4)
+AR1(min = 0, max = 0.95, s = 2.4)
 AR1(along = "cohort")
 }
 \references{

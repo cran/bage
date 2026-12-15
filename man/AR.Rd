@@ -17,11 +17,12 @@ AR(
 \item{n_coef}{Number of lagged terms in the
 model, ie the order of the model. Default is \code{2}.}
 
-\item{s}{Scale for the prior for the innovations.
-Default is \code{1}.}
+\item{s}{Scale for the prior for the marginal standard deviation
+of the AR process. Default is \code{1}. Must be positive.}
 
 \item{shape1, shape2}{Parameters for beta-distribution prior
-for coefficients. Defaults are \code{5} and \code{5}.}
+for partial autocorrelations. Defaults are \code{5} and \code{5}.
+Must be positive.}
 
 \item{along}{Name of the variable to be used
 as the 'along' variable. Only used with
@@ -51,8 +52,8 @@ By default, the autoregressive processes
 have order 2. Alternative choices can be
 specified through the \code{n_coef} argument.
 
-Argument \code{s} controls the size of innovations.
-Smaller values for \code{s} tend to give smoother estimates.
+Argument \code{s} controls the amount of variation.
+Smaller values for \code{s} tend to shrink the series towards zero.
 }
 \section{Mathematical details}{
 
@@ -82,10 +83,21 @@ has a half-normal prior
 
 \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2).}
 
-The correlation coefficients \eqn{\phi_1, \cdots, \phi_{\mathtt{n\_coef}}}
-each have prior
+The AR coefficients \eqn{\phi_1, \cdots, \phi_{\mathtt{n\_coef}}}
+are derived from partial autocorrelations
+\eqn{r_1, \cdots, r_{\mathtt{n\_coef}}} (with \eqn{r_1 = \phi_1} when \eqn{\mathtt{n\_coef} = 1}).
+Partial autocorrelation \eqn{r_k} is the correlation
+between values \eqn{k} steps apart, after removing
+the effect of the values in between.
+Any set of partial autocorrelations between
+\eqn{-1} and \eqn{1} gives a stationary AR process,
+and every stationary AR process has exactly one such set.
+Each partial autocorrelation has prior
 
-\deqn{\phi_k \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
+\deqn{\frac{r_k + 1}{2} \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
+
+Function \code{\link[=components]{components()}} reports the AR coefficients
+\eqn{\phi_k}, not the partial autocorrelations.
 }
 
 \section{Constraints}{
@@ -107,7 +119,9 @@ Current options for \code{con} are:
 \item \code{"by"} Only used in interaction terms that include 'along' and
 'by' dimensions. Within each value of the 'along'
 dimension, terms across each 'by' dimension are constrained
-to sum to 0.
+to sum to 0. When the term is the sum of two series, such as a
+random walk and a seasonal effect, or a random walk and an AR
+series, each series sums to zero as well.
 }
 }
 

@@ -21,10 +21,14 @@ typically created with \code{\link[=mod_pois]{mod_pois()}},
 \code{\link[=mod_binom]{mod_binom()}}, or \code{\link[=mod_norm]{mod_norm()}}.}
 
 \item{newdata}{Data frame with data for
-future periods.}
+future periods. The first time period to appear in
+\code{newdata} is treated as one period after the last period
+in \code{data}, the second as two periods, and so on.}
 
 \item{labels}{A non-empty vector of distinct, non-missing labels for
-future time periods. Labels must not overlap with historical periods.}
+future time periods. Labels must not overlap with historical periods.
+The first label is treated as one period after the last period
+in \code{data}, the second as two periods, and so on.}
 
 \item{output}{Type of output returned.
 \code{"augment"} (the default) or \code{"components"}.}
@@ -111,6 +115,16 @@ from historical data via \code{\link[=fit]{fit()}}, and
 are time-varying, then future values for these
 covariates are supplied via the \code{newdata} argument.
 }
+
+Future rows of \eqn{\pmb{Z}} use the standardization from the
+cells that enter the likelihood. Rows with missing values are
+removed, and, where the model aggregates, duplicate cells are
+combined. A numeric covariate is transformed with the mean and
+standard deviation from those cells. A categorical covariate,
+including an ordered factor, keeps the treatment coding from
+those cells: the same levels, the same omitted level, and the
+same columns. A level that does not appear in a future row has
+zeros in its column.
 }
 
 \section{Forecasting with data models}{
@@ -138,9 +152,12 @@ The resulting forecasts reflect data and priors.
 
 \code{forecast()} can, however, be used with an
 unfitted model. In this case, the forecasts
-are based entirely on the priors. See below for
+are based on the priors. In a normal model,
+the forecast is placed on the original scale
+using the outcome and weights already stored
+in the model. See below for
 an example. Experimenting with forecasts
-based entirely on the priors can be helpful for
+based on the priors can be helpful for
 choosing an appropriate model.
 }
 

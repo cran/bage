@@ -26,9 +26,14 @@ and \code{"inner-outer"}.
 See below for details.}
 
 \item{vars_inner}{Names of variables to use
-for inner model when \code{method} is \verb{"inner-outer". If }NULL\verb{(the default)}vars_inner` is the
+for the inner model when \code{method} is \code{"inner-outer"}.
+If \code{NULL} (the default), \code{vars_inner} is whichever of the
 \link[=set_var_age]{age}, \link[=set_var_sexgender]{sex/gender},
-and \link[=set_var_time]{time} variables.}
+and \link[=set_var_time]{time} variables are present.
+When fewer than three of these variables are present,
+the fit reports the variables it is using.
+The fit stops when none of them are present, when the
+selected variables form no term, or when they form every term.}
 
 \item{optimizer}{Which optimizer to use.
 Current choices are \code{"multi"},
@@ -72,9 +77,24 @@ In Step 1, a model only using the \code{inner} variables
 is fitted to the data.
 In Step 2, a model only using the
 \code{outer} variables is fitted to the data.
-In Step 3, values for dispersion are calculated.
-Parameter estimates from steps 1, 2, and 3
-are then combined.
+In Step 3, when the model has covariates, the intercept
+and the covariate coefficients are re-estimated, with the
+other parameters held at their point estimates.
+In Step 4, when the model has a dispersion term,
+values for dispersion are calculated.
+Steps 1 and 2 are always carried out.
+Steps 3 and 4 are carried out only when the model
+has covariates or a dispersion term.
+
+In Poisson and binomial models, Steps 1 and 2 are
+carried out with dispersion set to 0. When the model
+has a dispersion term, the \code{"inner-outer"} method
+therefore understates uncertainty about expected
+values (column \code{.expected} in the results from \code{\link[=augment]{augment()}})
+and about the terms returned by \code{\link[=components]{components()}},
+sometimes severely. Uncertainty about rates
+and probabilities (column \code{.fitted}) is approximately
+correct. Normal models are not affected.
 }
 
 \section{Optimizer}{
@@ -87,7 +107,7 @@ restart from the parameter values where \code{"nlminb"} stopped,
 using \code{"BFGS"}. The default.
 \item \code{"nlminb"} \code{\link[stats:nlminb]{stats::nlminb()}}
 \item \code{"BFGS"} \code{\link[stats:optim]{stats::optim()}} using method \code{"BFGS"}.
-\item \code{"GC"} \code{\link[stats:optim]{stats::optim()}} using method \code{"CG"} (conjugate gradient).
+\item \code{"CG"} \code{\link[stats:optim]{stats::optim()}} using method \code{"CG"} (conjugate gradient).
 }
 }
 
@@ -104,9 +124,8 @@ reducing accuracy. If the Cholesky factorization
 initially fails, \code{bage} will try again with progressively
 larger quantities added to the diagonal, up to the
 maximum set by \code{max_jitter}. Increasing the value of
-\code{max_jitter} can help suppress numerical problems.
-A safer strategy, however, is to simplify
-the model, or to use more informative priors.
+\code{max_jitter} can help suppress numerical problems,
+at some cost in accuracy.
 }
 
 \section{Aggregation}{
@@ -125,8 +144,19 @@ before fitting the model. From
 version 0.9.9, \code{fit()}
 only aggregates across cells with identical
 values if no data model is used,
-and if the model is Poisson with
-dispersion set to 0 or is normal.
+and if the model is Poisson or binomial with
+dispersion set to 0.
+A model with a confidentialization procedure
+is not aggregated. Normal models are not
+aggregated, since aggregation discards
+information on variation within cells,
+which is needed to estimate dispersion.
+(Up to version 0.10.11, normal models
+without a data model or confidentialization
+were aggregated.) With \code{method = "inner-outer"},
+the inner model of a normal model is aggregated,
+using a weighted mean of the outcome, since
+the inner model's estimate of dispersion is not used.
 Note that this change in behavior has no effect
 on most models, since most models include all
 variables used to classify outcomes.

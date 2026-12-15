@@ -1,4 +1,40 @@
 
+## HAS_TESTS
+#' Convert AR Coefficients to Partial Autocorrelations
+#'
+#' Inverse of 'pacf_to_ar()'. Uses the reverse
+#' Durbin-Levinson ("step-down") recursion:
+#' r_K = phi^(K)_K, and for k = K, ..., 2,
+#' phi^(k-1)_j = (phi^(k)_j + r_k phi^(k)_(k-j)) / (1 - r_k^2),
+#' r_(k-1) = phi^(k-1)_(k-1).
+#' Assumes the coefficients are stationary,
+#' so that every |r_k| < 1.
+#'
+#' @param coef Matrix of AR coefficients,
+#' one row per lag, one column per draw
+#'
+#' @returns A matrix with the same dimensions
+#' and dimnames as 'coef'
+#'
+#' @noRd
+ar_to_pacf <- function(coef) {
+  n_coef <- nrow(coef)
+  ans <- coef
+  phi <- coef
+  for (k in rev(seq_len(n_coef))) {
+    r_k <- phi[k, ]
+    ans[k, ] <- r_k
+    if (k > 1L) {
+      prev <- phi[seq_len(k - 1L), , drop = FALSE]
+      prev_rev <- phi[(k - 1L):1L, , drop = FALSE]
+      phi <- (prev + rep(r_k, each = k - 1L) * prev_rev) /
+        rep(1 - r_k^2, each = k - 1L)
+    }
+  }
+  ans
+}
+
+
 #' Coerce Symmetric Matrix to Class Suitable for Cholesky
 #'
 #' Prefers sparse symmetric (`dsCMatrix`) so
@@ -123,7 +159,7 @@ draw_true_given_obs_pois_skellam_approx <- function(y_obs,
                                                     p0_thresh) {
   mu_post  <- lambda + (lambda / (lambda + 2 * m)) * (y_obs - lambda)
   var_post <- (lambda * 2 * m) / (lambda + 2 * m)
-  var_post <- max(var_post, .Machine$double.eps)
+  var_post <- max(var_post, .Machine[["double.eps"]])
   sd_post  <- sqrt(var_post)
   ## heuristics for choosing discrete window vs truncnorm + rounding
   near_boundary <- (mu_post < 3 * sd_post)
@@ -212,6 +248,96 @@ draw_true_given_obs_pois_skellam_exact <- function(y_obs,
 
 
 ## HAS_TESTS
+#' Make Constants for a Prior with a Random Walk
+#'
+#' Builds the vector of constants passed to TMB from
+#' the prior's `specific` field, rather than storing it,
+#' so that priors created by versions of bage without
+#' a `df` field still work. The degrees of freedom
+#' come from `df_innov()`, so `NULL` gives `Inf`.
+#'
+#' @param prior An object of class `"bage_prior"`.
+#' @param nms Names of constants, in the order
+#' expected by the C++ code. `"df"` is the degrees
+#' of freedom; all other names are fields of
+#' `prior[["specific"]]`.
+#'
+#' @returns A named numeric vector.
+#'
+#' @noRd
+make_const_rw <- function(prior, nms) {
+  specific <- prior[["specific"]]
+  ans <- vapply(nms,
+                function(nm) {
+                  if (nm == "df")
+                    df_innov(prior)
+                  else
+                    as.double(specific[[nm]])
+                },
+                0)
+  names(ans) <- nms
+  ans
+}
+
+## HAS_TESTS
+#' Name of the Innovation Scale Hyper-Parameter in RW2_AR Priors
+#'
+#' `"sd_rw"` when innovations are normal (`df` is `NULL`),
+#' `"scale_rw"` when `df` is supplied. Used by `RW2_AR()`
+#' and `RW2_AR1()`, whose AR part has its own `"sd_ar"`.
+#'
+#' @param prior An object of class `"bage_prior"`.
+#'
+#' @returns `"sd_rw"` or `"scale_rw"`.
+#'
+#' @noRd
+nm_sd_innov_rw <- function(prior)
+  paste0(nm_sd_innov(prior), "_rw")
+
+## HAS_TESTS
+#' Degrees of Freedom for Random-Walk Innovations
+#'
+#' Returns the degrees of freedom used internally:
+#' `Inf` (normal innovations) when `df` is `NULL`,
+#' including priors created by versions of bage
+#' without a `df` field, and otherwise the value
+#' of `df`.
+#'
+#' @param prior An object of class `"bage_prior"`.
+#'
+#' @returns A positive number, possibly `Inf`.
+#'
+#' @noRd
+df_innov <- function(prior) {
+  df <- prior[["specific"]][["df"]]
+  if (is.null(df))
+    Inf
+  else
+    df
+}
+
+
+## HAS_TESTS
+#' Name of Scale Hyper-Parameter for Random-Walk Innovations
+#'
+#' `"sd"` when `df` is `NULL` (normal innovations,
+#' as requested by the user), and `"scale"` when
+#' `df` is supplied, including `df = Inf`.
+#'
+#' @param prior An object of class `"bage_prior"`.
+#'
+#' @returns `"sd"` or `"scale"`.
+#'
+#' @noRd
+nm_sd_innov <- function(prior) {
+  if (is.null(prior[["specific"]][["df"]]))
+    "sd"
+  else
+    "scale"
+}
+
+
+## HAS_TESTS
 #' Skellam Density
 #'
 #' Uses approximation when numbers large.
@@ -294,6 +420,52 @@ dskellam_exact <- function(x, mu1, mu2) {
           0.5 * x * (log(mu1) - log(mu2)) +
           log(besselI(v, nu, expon.scaled = TRUE)) + v
   exp(logp)
+}
+
+
+## HAS_TESTS
+#' Evaluate the Right-Hand Side of a Prior Formula
+#'
+#' Evaluates the expression in 'env', which is
+#' normally the environment of the formula, ie
+#' the environment where the user wrote the formula.
+#' This is the standard rule for formulas in R.
+#' Objects inside 'set_prior()' are not visible.
+#'
+#' @param rhs An expression, eg `formula[[3L]]`
+#' @param env An environment
+#'
+#' @returns The value of the expression,
+#' typically an object of class 'bage_prior'
+#'
+#' @noRd
+eval_prior_rhs <- function(rhs, env) {
+  eval(rhs, envir = env)
+}
+
+
+## HAS_TESTS
+#' Find bage Functions Used in an Expression
+#' that are Not Visible from an Environment
+#'
+#' Used to give a hint when evaluating a prior
+#' formula fails because bage is not attached.
+#'
+#' @param rhs An expression, eg `formula[[3L]]`
+#' @param env An environment
+#'
+#' @returns A character vector, possibly empty
+#'
+#' @noRd
+find_hidden_bage_fns <- function(rhs, env) {
+  nms <- intersect(all.names(rhs), getNamespaceExports("bage"))
+  is_visible <- vapply(nms,
+                       exists,
+                       TRUE,
+                       envir = env,
+                       mode = "function",
+                       USE.NAMES = FALSE)
+  nms[!is_visible]
 }
 
 
@@ -442,14 +614,47 @@ log_skellam_safe <- function(x, m, threshold) {
 make_scaled_eigen <- function(prec) {
     tolerance <- 1e-6
     eigen <- eigen(prec, symmetric = TRUE)
-    vals <- eigen$values
-    vecs <- eigen$vectors
+    vals <- eigen[["values"]]
+    vecs <- eigen[["vectors"]]
     min_valid_val <- -tolerance * abs(vals[[1L]]) ## based on MASS::mvrnorm
     if (any(vals < min_valid_val))
-        cli::cli_abort("Estimated precision matrix not positive definite.")  ## nocov
+        abort_msg("Estimated precision matrix not positive definite.",
+                  call = user_frame())  ## nocov
     vals <- pmax(vals, abs(min_valid_val))
     sqrt_inv_vals <- sqrt(1 / vals)
     vecs %*% diag(sqrt_inv_vals)
+}
+
+
+## HAS_TESTS
+#' Convert Partial Autocorrelations to AR Coefficients
+#'
+#' Uses the Durbin-Levinson recursion:
+#' phi^(1) = r_1, and for k = 2, ..., K,
+#' phi^(k)_j = phi^(k-1)_j - r_k phi^(k-1)_(k-j), j < k,
+#' phi^(k)_k = r_k.
+#' If every r_k lies in (-1, 1), the resulting
+#' AR process is stationary, and every stationary
+#' AR process has exactly one such set of r_k.
+#' Mirrors function 'pacf_to_ar' in 'src/bage.cpp'.
+#'
+#' @param r Matrix of partial autocorrelations,
+#' one row per lag, one column per draw
+#'
+#' @returns A matrix with the same dimensions
+#' and dimnames as 'r'
+#'
+#' @noRd
+pacf_to_ar <- function(r) {
+  n_coef <- nrow(r)
+  ans <- r[1L, , drop = FALSE]
+  for (k in seq_len(n_coef)[-1L]) {
+    r_k <- rep(r[k, ], each = k - 1L)
+    ans <- rbind(ans - r_k * ans[(k - 1L):1L, , drop = FALSE],
+                 r[k, ])
+  }
+  dimnames(ans) <- dimnames(r)
+  ans
 }
 
 
@@ -462,6 +667,28 @@ make_scaled_eigen <- function(prec) {
 #'
 #' @noRd
 paste_dot <- function(x, y) paste(x, y, sep = ".")
+
+
+## HAS_TESTS
+#' Paste Variables Into a Single Key
+#'
+#' Pastes the elements of a list or data frame
+#' together, separated by dots, giving a character
+#' vector. Unlike 'Reduce(paste_dot, x)', always converts
+#' to character, including when 'x' has a single element,
+#' so that keys built from, eg, POSIXct or numeric variables
+#' can be matched against character levels.
+#'
+#' @param x A list or data frame
+#'
+#' @returns A character vector, or NULL if 'x' has length 0
+#'
+#' @noRd
+paste_key <- function(x) {
+  if (length(x) == 0L)
+    return(NULL)
+  do.call(paste, c(unname(as.list(x)), sep = "."))
+}
 
 
 ## HAS_TESTS
@@ -487,7 +714,7 @@ paste_dot <- function(x, y) paste(x, y, sep = ".")
 rbinom_guarded <- function(size, prob) {
   threshold <- 1e8
   if (!identical(length(size), length(prob)))
-    cli::cli_abort("Internal error: size and prob have different lengths.")
+    abort_msg("size and prob have different lengths.", .internal = TRUE)
   is_rvec_size <- rvec::is_rvec(size)
   is_rvec_prob <- rvec::is_rvec(prob)
   has_rvec <- is_rvec_size || is_rvec_prob
@@ -515,12 +742,13 @@ rbinom_guarded <- function(size, prob) {
   if (n_gt > 0L) {
     pc <- 100 * mean(is_gt)
     pc <- signif(pc, digits = 2)
-    cli::cli_warn(c("Large values for {.arg size} * {.arg prob} used to generate binomial variates.",
-                    i = "{.val {pc}} percent of values exceed {.val {threshold}}.",
-                    i = "Using deterministic approximation to generate variates for these values."))
+    warn_msg(c("Large values for {.arg size} * {.arg prob} used to generate binomial variates.",
+               i = "{.val {pc}} percent of values exceed {.val {threshold}}.",
+               i = "Using deterministic approximation to generate variates for these values."),
+             call = user_frame())
   }
-  ans <- mean
-  is_lt <- !is_gt
+  ans <- round(mean)
+  is_lt <- !is_gt & !is.na(mean)
   ans[is_lt] <- stats::rbinom(n = sum(is_lt),
                               size = size[is_lt],
                               prob = prob[is_lt])
@@ -530,6 +758,22 @@ rbinom_guarded <- function(size, prob) {
     ans <- rvec::rvec_dbl(ans)
   }
   ans
+}
+
+
+## HAS_TESTS
+#' Identify Elements With Missing Values in Any Draw
+#'
+#' @param x An rvec or a numeric vector
+#'
+#' @returns A logical vector, the same length as 'x'
+#'
+#' @noRd
+is_na_any_draw <- function(x) {
+  if (rvec::is_rvec(x))
+    rvec::draws_any(is.na(x))
+  else
+    is.na(x)
 }
 
 
@@ -549,51 +793,9 @@ rmvnorm_chol <- function(n, mean, CH) {
   Z <- matrix(stats::rnorm(n = n_val * n),
               nrow = n_val,
               ncol = n)
-  L <- Matrix::expand(CH)$L           # lower triangular, sparseMatrix
+  L <- Matrix::expand(CH)[["L"]]           # lower triangular, sparseMatrix
   E <- Matrix::solve(Matrix::t(L), Z) # solve L^T E = Z  => E = L^{-T} Z
   mean + E
-}
-
-
-## HAS_TESTS
-#' Version of 'nbinom' With Upper Limit on Mean
-#'
-#' Negative binomial can have numerical problems
-#' and valgrind errors with very large lambda, so switch
-#' to just setting random variate to lambda, above a
-#' given threshold. Warn the user that this is happening.
-#'
-#' @param lambda Expected values. A numeric vector
-#' or an rvec.
-#'
-#' @returns A numeric vector or an rvec
-#'
-#' @noRd
-rpois_guarded <- function(lambda) {
-  threshold <- 1e8
-  is_rvec <- rvec::is_rvec(lambda)
-  if (is_rvec) {
-    n_val <- length(lambda)
-    n_draw <- rvec::n_draw(lambda)
-    lambda <- as.numeric(lambda)
-  }
-  is_gt <- !is.na(lambda) & (lambda > threshold)
-  n_gt <- sum(is_gt)
-  if (n_gt > 0L) {
-    pc <- 100 * mean(is_gt)
-    pc <- signif(pc, digits = 2)
-    cli::cli_warn(c("Large values for {.arg lambda} used to generate Poisson variates.",
-                    i = "{.val {pc}} percent of values for {.arg lambda} are above {.val {threshold}}.",
-                    i = "Using deterministic approximation to generate variates for these values."))
-  }
-  ans <- lambda
-  is_lt <- !is_gt
-  ans[is_lt] <- stats::rpois(n = sum(is_lt), lambda = lambda[is_lt])
-  if (is_rvec) {
-    ans <- matrix(ans, nrow = n_val, ncol = n_draw)
-    ans <- rvec::rvec_dbl(ans)
-  }
-  ans
 }
 
 
@@ -604,6 +806,8 @@ rpois_guarded <- function(lambda) {
 #' and valgrind errors with very large lambda, so switch
 #' to just setting random variate to lambda, above a
 #' given threshold. Warn the user that this is happening.
+#' The approximation is rounded, so that all values are integers.
+#' Where 'lambda' is NA, the variate is NA, with no warning.
 #'
 #' @param lambda Expected values. A numeric vector
 #' or an rvec.
@@ -624,12 +828,13 @@ rpois_guarded <- function(lambda) {
   if (n_gt > 0L) {
     pc <- 100 * mean(is_gt)
     pc <- signif(pc, digits = 2)
-    cli::cli_warn(c("Large values for {.arg lambda} used to generate Poisson variates.",
-                    i = "{.val {pc}} percent of values for {.arg lambda} are above {.val {threshold}}.",
-                    i = "Using deterministic approximation to generate variates for these values."))
+    warn_msg(c("Large values for {.arg lambda} used to generate Poisson variates.",
+               i = "{.val {pc}} percent of values for {.arg lambda} are above {.val {threshold}}.",
+               i = "Using deterministic approximation to generate variates for these values."),
+             call = user_frame())
   }
-  ans <- lambda
-  is_lt <- !is_gt
+  ans <- round(lambda)
+  is_lt <- !is_gt & !is.na(lambda)
   ans[is_lt] <- stats::rpois(n = sum(is_lt), lambda = lambda[is_lt])
   if (is_rvec) {
     ans <- matrix(ans, nrow = n_val, ncol = n_draw)
@@ -650,7 +855,7 @@ rpois_guarded <- function(lambda) {
 #' @noRd
 rmvn_from_sparse_CH <- function(CH, mu, n_draw, prec) {
   if (!inherits(CH, "CHMfactor"))
-    cli::cli_abort("Internal error: {.arg CH} has class {.cls {class(CH)}}.")
+    abort_msg("{.arg CH} has class {.cls {class(CH)}}.", .internal = TRUE)
   ## try LL-tr with original CH
   t_ans <- try(
     sparseMVN::rmvn.sparse(n = n_draw, mu = mu, CH = CH, prec = TRUE),
@@ -685,26 +890,6 @@ rmvn_from_sparse_CH <- function(CH, mu, n_draw, prec) {
   ans
 }
 
-#' Multiple Matrix by rvec
-#'
-#' Temporary hack to accommodate pre 4.3.0 versions of R.
-#' Will remove eventually.
-#'
-#' @param A Matrix
-#' @param x Rvec
-#' @param use_new_matrixops Whether to use post-4.3.0 operator
-#'
-#' @returns An rvec
-#'
-#' @noRd
-rvec_matmult <- function(A, x, use_new_matrixops = getRversion() >= "4.3.0") {
-  if (use_new_matrixops)
-    A %*% x
-  else
-    rvec::rvec_dbl(A %*% as.matrix(x))
-}
-
-
 ## HAS_TESTS
 #' Convert Rvec Columns to Numeric Columns by Taking Means
 #'
@@ -735,14 +920,12 @@ safe_chol_prec <- function(Q, max_jitter) {
   jitter0 <- 1e-12
   symmetry_grade <- symmetry_grade(Q)
   if (symmetry_grade == "severe") {
-    cli::cli_abort("Internal error: precision matrix estimated by TMB is severely asymmetric.")
+    abort_msg("precision matrix estimated by TMB is severely asymmetric.", .internal = TRUE)
   }
   if (symmetry_grade == "moderate") {
-    cli::cli_warn(c("Precision matrix returned by TMB is moderately asymmetric.",
-                    i = "Proceeding after forcing matrix to be symmetric.",
-                    i = paste("Asymmetry sometimes implies that a model is too complex,",
-                              "or is weakly identified."),
-                    i = "Consider simplifying the model or using more informative priors?"))
+    warn_msg(c("Precision matrix returned by TMB is moderately asymmetric.",
+               "*" = "The matrix was made symmetric before drawing from the posterior."),
+             call = user_frame())
   }
   ## drop upper triangle and force symmetry
   Q <- Matrix::forceSymmetric(Q, uplo = "L")
@@ -766,25 +949,45 @@ safe_chol_prec <- function(Q, max_jitter) {
     succeeded <- !inherits(ans, "try-error")
     if (succeeded) {
       if (jitter > 0) {
-        cli::cli_warn(c("Cholesky factorization only possible after adding small quantity to diagonal.",
-                        i = sprintf("Quantity added: %.1e", jitter),
-                        i = paste("Factorization problems sometimes imply that a model is too complex,",
-                                  "or is weakly identified."),
-                        i = "Consider simplifying the model or using more informative priors?"))
+        jitter_str <- sprintf("%.1e", jitter)
+        warn_msg(c(paste("Cholesky factorization of the precision matrix needed",
+                         "a quantity added to the diagonal."),
+                   "*" = "Quantity added: {jitter_str}.",
+                   "*" = paste("Adding to the diagonal reduces the accuracy",
+                               "of draws from the posterior.")),
+                 call = user_frame())
       }
       return(ans)
     }
     jitter <- if (jitter == 0) jitter0 else jitter * 10
     iter <- iter + 1L
-    if (jitter > max_jitter) {
-      cli::cli_abort(c("Cholesky factorization failed.",
-                       i = paste("Factorization problems sometimes imply that a model is too complex,",
-                                 "or is weakly identified."),
-                       i = "Consider simplifying the model or using more informative priors?",
-                       i = paste("Increasing {.arg max_jitter} may allow factorization to proceed,",
-                                 "with reduced accuracy.")))
-    }
+    if (jitter > max_jitter)
+      abort_chol_failed(max_jitter = max_jitter, call = NULL)
   }
+}
+
+
+## HAS_TESTS
+#' Signal That Cholesky Factorization Failed
+#'
+#' Called by 'safe_chol_prec()', with 'call = NULL', and
+#' by 'fit()', which catches the error (class 'bage_error_chol')
+#' and signals it again with 'fit()' as the call.
+#'
+#' @param max_jitter Largest quantity added to the diagonal
+#' @param call Call to report in the error
+#'
+#' @returns Does not return
+#'
+#' @noRd
+abort_chol_failed <- function(max_jitter, call) {
+  abort_msg(c("Can't do Cholesky factorization of the precision matrix.",
+              "*" = paste("Factorization failed even after adding {.val {max_jitter}}",
+                          "(the value of {.arg max_jitter}) to the diagonal."),
+              i = "Increase {.arg max_jitter}, at some cost in accuracy?"),
+            class = "bage_error_chol",
+            max_jitter = max_jitter,
+            call = call)
 }
 
 
@@ -902,7 +1105,7 @@ sample_post_binom_betabinom_inner <- function(n, y, mu, xi, pi) {
 #' @noRd
 split_matrix_rows <- function(m, nrows) {
   if (sum(nrows) != nrow(m))
-    cli::cli_abort("Internal error: sum(nrows) != nrow(m)")
+    abort_msg("sum(nrows) != nrow(m).", .internal = TRUE)
   ends <- cumsum(nrows)
   n <- length(ends)
   starts <- c(1L, ends[-n] + 1L)
@@ -923,7 +1126,7 @@ split_matrix_rows <- function(m, nrows) {
 #' @noRd
 split_vector_lengths <- function(v, lengths) {
   if (sum(lengths) != length(v))
-    cli::cli_abort("Internal error: sum(lengths) != length(v)")
+    abort_msg("sum(lengths) != length(v).", .internal = TRUE)
   ends <- cumsum(lengths)
   n <- length(ends)
   starts <- c(1L, ends[-n] + 1L)
@@ -992,8 +1195,9 @@ symmetry_grade <- function(Q,
 #' Function Used to Convert Variables in Data to Factors
 #'
 #' If a variable is already a factor, leave it unchanged.
-#' If a variable is numeric, order levels by value.
-#' Otherwise, order levels by first appearance.
+#' If a variable is numeric, a date, or a date-time,
+#' order levels by value. Otherwise, order levels by
+#' first appearance.
 #'
 #' @param x A vector
 #'
@@ -1003,8 +1207,52 @@ symmetry_grade <- function(Q,
 to_factor <- function(x) {
   if (is.factor(x))
     x
-  else if (is.numeric(x))
+  else if (is.numeric(x) || inherits(x, c("Date", "POSIXt")))
     factor(x)
   else
     factor(x, levels = unique(x))
+}
+
+
+## HAS_TESTS
+#' Put Age Labels in Age Order
+#'
+#' Temporary helper, until 'bage' depends on 'agetime' (issue #133),
+#' which will supply the parsing and ordering of age labels.
+#'
+#' @param labels A character vector of distinct age labels
+#'
+#' @returns 'labels', in age order, or NULL if the labels
+#' cannot be parsed as a set of age groups
+#'
+#' @noRd
+order_age_labels <- function(labels) {
+  age <- tryCatch(poputils::reformat_age(labels, factor = TRUE),
+                  error = function(e) NULL)
+  if (is.null(age))
+    return(NULL)
+  labels[order(as.integer(age))]
+}
+
+
+## HAS_TESTS
+#' Apply a List of Functions to the Rows of a Matrix
+#'
+#' Applies the i'th function to the i'th row.
+#' Rows with a NULL function are left unchanged.
+#'
+#' @param x A matrix
+#' @param transforms A list of functions (or NULLs),
+#' with one element per row of 'x'
+#'
+#' @returns A matrix with the same dimensions as 'x'
+#'
+#' @noRd
+transform_rows <- function(x, transforms) {
+  for (i in seq_along(transforms)) {
+    transform <- transforms[[i]]
+    if (!is.null(transform))
+      x[i, ] <- transform(x[i, ])
+  }
+  x
 }

@@ -249,7 +249,7 @@ test_that("'make_i_along_inner' throws correct error when 'along' has length 2",
                                   dimnames_term = dimnames_term,
                                   var_time = var_time,
                                   var_age = var_age),
-               "Internal error: `along` does not have length 1.")
+               "`along` does not have length 1.")
 })
 
 test_that("'make_i_along_inner' throws correct error when 'along' has length 2", {
@@ -263,7 +263,7 @@ test_that("'make_i_along_inner' throws correct error when 'along' has length 2",
                                   dimnames_term = dimnames_term,
                                   var_time = var_time,
                                   var_age = var_age),
-               "Internal error: `along` does not have length 1.")
+               "`along` does not have length 1.")
 })
 
 test_that("'make_i_along_inner' works when 'along' supplied", {
@@ -960,6 +960,14 @@ test_that("'make_matrix_perm_agesex_from_front' works - just age, age first", {
   expect_identical(unname(as.matrix(m)), diag(20))
 })
 
+test_that("'make_matrix_perm_agesex_from_front' gives a 0-by-0 matrix when a dimension has length 0", {
+  m <- make_matrix_perm_agesex_from_front(i_age = 1L,
+                                          i_sexgender = 2L,
+                                          dim_after = c(age = 3L, sex = 1L, time = 4L, by = 0L))
+  expect_identical(dim(m), c(0L, 0L))
+  expect_identical(typeof(m@Dim), "integer")
+})
+
 
 ## 'make_matrix_perm_along_from_front' ----------------------------------------
 
@@ -1000,6 +1008,20 @@ test_that("'make_matrix_perm_along_to_front' works with 3 dimensions, along seco
   expect_identical(array(m %*% as.integer(x), dim = c(2, 3, 2)),
                    1 * aperm(x, perm = c(2, 1, 3)))
   expect_identical(as.matrix(crossprod(m)), diag(12))
+})
+
+test_that("'make_matrix_perm_along_to_front' gives a 0-by-0 matrix when a dimension has length 0", {
+  m <- make_matrix_perm_along_to_front(i_along = 2L,
+                                       dim_after = c(4L, 2L, 0L))
+  expect_identical(dim(m), c(0L, 0L))
+  expect_identical(typeof(m@Dim), "integer")
+})
+
+test_that("'make_matrix_perm_along_from_front' gives a 0-by-0 matrix when a dimension has length 0", {
+  m <- make_matrix_perm_along_from_front(i_along = 2L,
+                                         dim_after = c(4L, 0L, 2L))
+  expect_identical(dim(m), c(0L, 0L))
+  expect_identical(typeof(m@Dim), "integer")
 })
 
 
@@ -1071,8 +1093,8 @@ test_that("'make_matrix_val_outcome' works with valid inputs - multiple rows", {
   data <- expand.grid(age = 0:4, time = 2000:2005, sex = c("F", "M"))
   by_val <- unique(data[c("sex", "age")])
   ans_obtained <- make_matrix_val_outcome(data = data, by_val = by_val)
-  j <- match(paste(data$sex, data$age),
-             paste(by_val$sex, by_val$age))
+  j <- match(paste(data[["sex"]], data[["age"]]),
+             paste(by_val[["sex"]], by_val[["age"]]))
   ans_expected <- Matrix::sparseMatrix(x = 1,
                                        i = seq_len(nrow(data)),
                                        j = j)
@@ -1222,8 +1244,8 @@ test_that("'make_offset_sub_orig_svd' works with bage_prior_svd - age x time int
                                            var_sexgender = var_sexgender,
                                            dim_after = c(2L, 3L),
                                            con = "none")
-  ans_expected <- s$data$offset[s$data$type == "total"][[1L]]
-  ans_expected <- unname(rep(ans_expected, 3))
+  offset <- s[["data"]][["offset"]][s[["data"]][["type"]] == "total"][[1L]][[2L]]
+  ans_expected <- unname(rep(offset, 3))
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -1242,8 +1264,8 @@ test_that("'make_offset_sub_orig_svd' works with bage_prior_svd - age x time int
                                            var_sexgender = var_sexgender,
                                            dim_after = c(2L, 3L),
                                            con = "none")
-  ans_expected <- s$data$offset[s$data$type == "total"][[1L]]
-  ans_expected <- unname(rep(ans_expected, 3))
+  offset <- s[["data"]][["offset"]][s[["data"]][["type"]] == "total"][[1L]][[2L]]
+  ans_expected <- unname(rep(offset, 3))
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -1261,7 +1283,7 @@ test_that("'make_offset_sub_orig_svd' works with bage_prior_svd_ar - age x time 
                                            var_sexgender = var_sexgender,
                                            dim_after = c(1L, 3L),
                                            con = "by")
-  ans_expected <- s$data$offset[s$data$type == "total"][[1L]]
+  ans_expected <- s[["data"]][["offset"]][s[["data"]][["type"]] == "total"][[1L]]
   ans_expected <- unname(rep(sqrt(0.5), 3))
   expect_equal(ans_obtained, ans_expected)
 })
@@ -1281,8 +1303,8 @@ test_that("'make_offset_sub_orig_svd' works with bage_prior_svd_rw - age x time 
                                            var_sexgender = var_sexgender,
                                            dim_after = c(2L, 3L),
                                            con = "none")
-  ans_expected <- s$data$offset[s$data$type == "total"][[1L]]
-  ans_expected <- unname(rep(ans_expected, 3))
+  offset <- s[["data"]][["offset"]][s[["data"]][["type"]] == "total"][[1L]][[2L]]
+  ans_expected <- unname(rep(offset, 3))
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -1300,7 +1322,8 @@ test_that("'make_offset_sub_orig_svd' works with bage_prior_svd - sex x age inte
                                            var_sexgender = var_sexgender,
                                            dim_after = c(2L, 2L),
                                            con = "none")
-  ans_expected <- unname(s$data$offset[s$data$type == "indep"][[1L]][c(1,3,2,4)])
+  offset <- s[["data"]][["offset"]][s[["data"]][["type"]] == "indep"][[1L]][[2L]]
+  ans_expected <- unname(offset[c(1, 3, 2, 4)])
   expect_identical(ans_obtained, ans_expected)
 })
 
@@ -1319,7 +1342,8 @@ test_that("'make_offset_sub_orig_svd' works with bage_prior_svd - sex x age inte
                                            var_sexgender = var_sexgender,
                                            dim_after = c(2L, 2L),
                                            con = "none")
-  ans_expected <- unname(s$data$offset[s$data$type == "joint"][[1L]][c(1,3,2,4)])
+  offset <- s[["data"]][["offset"]][s[["data"]][["type"]] == "joint"][[1L]][[2L]]
+  ans_expected <- unname(offset[c(1, 3, 2, 4)])
   expect_identical(ans_obtained, ans_expected)
 })
 

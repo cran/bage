@@ -19,20 +19,20 @@ Lin_AR(
 \item{n_coef}{Number of lagged terms in the
 model, ie the order of the model. Default is \code{2}.}
 
-\item{s}{Scale for the innovations in the
-AR process. Default is \code{1}.}
+\item{s}{Scale for the prior for the marginal standard deviation
+of the AR process. Default is \code{1}. Must be positive.}
 
 \item{shape1, shape2}{Parameters for
 beta-distribution prior
-for coefficients in the AR process.
-Defaults are \code{5} and \code{5}.}
+for partial autocorrelations in the AR process.
+Defaults are \code{5} and \code{5}. Must be positive.}
 
 \item{mean_slope}{Mean in prior for slope
 of line. Default is 0.}
 
 \item{sd_slope}{Standard deviation in the prior for
 the slope of the line. Larger values imply
-steeper slopes. Default is 1.}
+steeper slopes. Default is 1. Must be positive.}
 
 \item{along}{Name of the variable to be used
 as the 'along' variable. Only used with
@@ -60,8 +60,11 @@ The order of the autoregressive errors is
 controlled by the \code{n_coef} argument. The
 default is 2.
 
-Argument \code{s} controls the size of the innovations.
-Smaller values tend to give smoother estimates.
+The 'along' dimension must have length at least
+\code{n_coef + 1}.
+
+Argument \code{s} controls the amount of variation.
+Smaller values for \code{s} tend to shrink the series towards zero.
 
 Argument \code{sd_slope} controls the slopes of
 the lines. Larger values can give more steeply
@@ -103,10 +106,21 @@ variance of \eqn{\tau^2}. Parameter \eqn{\tau}
 has a half-normal prior
 \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2).}
 
-The correlation coefficients \eqn{\phi_1, \cdots, \phi_{\mathtt{n\_coef}}}
-each have prior
+The AR coefficients \eqn{\phi_1, \cdots, \phi_{\mathtt{n\_coef}}}
+are derived from partial autocorrelations
+\eqn{r_1, \cdots, r_{\mathtt{n\_coef}}}.
+Partial autocorrelation \eqn{r_k} is the correlation
+between values \eqn{k} steps apart, after removing
+the effect of the values in between.
+Any set of partial autocorrelations between
+\eqn{-1} and \eqn{1} gives a stationary AR process,
+and every stationary AR process has exactly one such set.
+Each partial autocorrelation has prior
 
-\deqn{0.5 \phi_k - 0.5 \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
+\deqn{\frac{r_k + 1}{2} \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
+
+Function \code{\link[=components]{components()}} reports the AR coefficients
+\eqn{\phi_k}, not the partial autocorrelations.
 }
 
 \section{Constraints}{
@@ -128,7 +142,9 @@ Current options for \code{con} are:
 \item \code{"by"} Only used in interaction terms that include 'along' and
 'by' dimensions. Within each value of the 'along'
 dimension, terms across each 'by' dimension are constrained
-to sum to 0.
+to sum to 0. When the term is the sum of two series, such as a
+random walk and a seasonal effect, or a random walk and an AR
+series, each series sums to zero as well.
 }
 }
 

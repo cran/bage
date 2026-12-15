@@ -32,10 +32,17 @@ generics::augment
 #'
 #' `augment()` can, however, be called on an
 #' unfitted model. In this case, the modeled values
-#' are draws from the joint prior distribution.
-#' In other words, the modeled values are informed by
-#' model priors, and by values for `exposure`, `size`, or `weights`,
-#' but not by observed outcomes.
+#' are draws from the joint prior distribution,
+#' and the outcome column is replaced by the simulated outcome.
+#' Exposure, size, or weights enter the Poisson or binomial draw.
+#' In a normal model, the simulated mean and standard deviation
+#' also use the mean and standard deviation of the outcome,
+#' and the mean of the weights, already stored in the model.
+#' Where a data model or confidentialization is present,
+#' the outcome column holds the simulated observed or
+#' confidentialized value, and `.<outcome>` holds the true value.
+#' An exposure data model replaces the exposure with the
+#' simulated observed exposure and retains the true exposure.
 #'
 #' @section Imputed values for outcome variable:
 #'
@@ -77,8 +84,8 @@ generics::augment
 #' - `.fitted` Draws of rates, probabilities,
 #'   or means.
 #' - `.expected` Draws of expected values for
-#'   rates or probabilities (in Poisson
-#'   that include exposure, or in binomial models.)
+#'   rates or probabilities (in Poisson and binomial
+#'   models that have a dispersion term.)
 #'
 #' Uncertain quantities are represented using
 #' [rvecs][rvec::rvec()].
@@ -137,7 +144,7 @@ augment.bage_mod <- function(x,
   check_old_version(x = x, nm_x = "x")
   is_fitted <- is_fitted(x)
   rows <- rlang::enquo(rows)
-  data <- x$data
+  data <- x[["data"]]
   rows <- make_rows(rows = rows, data = data)
   check_flag(x = quiet, nm_x = "quiet")
   check_has_no_dots(...)
@@ -174,20 +181,42 @@ can_aggregate <- function(mod) {
 ## HAS_TESTS
 #' @export
 can_aggregate.bage_mod_pois <- function(mod) {
-  disp_fixed <- isTRUE(all.equal(mod$mean_disp, 0))
-  disp_fixed && !has_datamod(mod)
+  !has_disp(mod) && !has_datamod(mod) && !has_confidential(mod)
 }
 
 ## HAS_TESTS
 #' @export
 can_aggregate.bage_mod_binom <- function(mod) {
-  FALSE
+  !has_disp(mod) && !has_datamod(mod) && !has_confidential(mod)
 }
 
 ## HAS_TESTS
 #' @export
 can_aggregate.bage_mod_norm <- function(mod) {
-  !has_datamod(mod)
+  FALSE
+}
+
+
+## HAS_TESTS
+#' Test Whether the Inner Model of an Inner-Outer Fit
+#' Can Be Aggregated
+#'
+#' Same as 'can_aggregate()', except that normal models
+#' without a data model or confidentialization are
+#' aggregated. The dispersion estimated by the inner
+#' model is not used, so aggregation loses nothing
+#' that the fit keeps.
+#'
+#' @param mod The inner model. Object of class 'bage_mod'
+#'
+#' @returns TRUE or FALSE
+#'
+#' @noRd
+can_aggregate_inner <- function(mod) {
+  if (inherits(mod, "bage_mod_norm"))
+    !has_datamod(mod) && !has_confidential(mod)
+  else
+    can_aggregate(mod)
 }
 
 
@@ -221,9 +250,11 @@ generics::components
 #' `components()` can, however, be called on an
 #' unfitted model. In this case, the values returned
 #' are draws from the joint *prior* distribution.
-#' In other words, the values incorporate
-#' model priors, and any `exposure`, `size`, or `weights`
-#' argument, but not observed outcomes.
+#' These draws do not use the exposure, size, weights,
+#' or observed outcome. In a normal model,
+#' `original_scale = TRUE` then rescales the reported
+#' intercept, effect, trend, season, error, and dispersion
+#' using the outcome and weights stored in the model.
 #'
 #' @section Scaling and Normal models:
 #'
@@ -333,7 +364,7 @@ components.bage_mod <- function(object,
   else {
     if (!quiet)
       cli::cli_alert_info("Model not fitted, so values drawn straight from prior distribution.")
-    n_draw <- object$n_draw
+    n_draw <- object[["n_draw"]]
     ans <- draw_vals_components_unfitted(mod = object, n_sim = n_draw)
   }
   ans <- append_implied_comp(components = ans, mod = object)
@@ -364,7 +395,13 @@ components.bage_mod <- function(object,
 #' - `time_max` Seconds used for optimisiation.
 #' - `time_draw` Seconds used by function [TMB::sdreport()].
 #' - `iter` Number of iterations required for optimization.
-#' - `message` Message about convergence returned by optimizer.
+#' - `converged` Whether the optimizer converged.
+#' - `message` Message about convergence returned by the optimizer.
+#'   With [stats::nlminb()], a message such as
+#'   `"relative convergence (4)"` or `"X-convergence (3)"`
+#'   indicates successful convergence. Messages such as
+#'   `"false convergence (8)"` or `"iteration limit reached"`
+#'   indicate problems. Printing a model does not show `message`.
 #'
 #' @seealso
 #' - [mod_pois()],[mod_binom()],[mod_norm()] Specify a model
@@ -388,7 +425,7 @@ computations <- function(object) {
 computations.bage_mod <- function(object) {
   check_old_version(x = object, nm_x = "object")
   if (is_fitted(object))
-    object$computations
+    object[["computations"]]
   else {
     cli::cli_alert_warning("Model not fitted.")
     NULL
@@ -495,21 +532,22 @@ dispersion.bage_mod <- function(object,
                               "{.fun dispersion} for details."))
   if (has_disp) {
     if (is_fitted) {
-      ans <- object$draws_disp
+      ans <- object[["draws_disp"]]
       ans <- matrix(ans, nrow = 1L)
       ans <- rvec::rvec_dbl(ans)
     }
     else {
-      n_draw <- object$n_draw
-      seed_components <- object$seed_components
+      n_draw <- object[["n_draw"]]
+      seed_components <- object[["seed_components"]]
       seed_restore <- make_seed()
       set.seed(seed_components)
       ans <- draw_vals_disp(object, n_sim = n_draw)
       set.seed(seed_restore)
     }
     if (is_norm && original_scale) {
-      outcome_sd <- object$outcome_sd
-      offset_mean <- object$offset_mean
+      scale <- make_norm_scale(object)
+      outcome_sd <- scale[["outcome_sd"]]
+      offset_mean <- scale[["offset_mean"]]
       ans <- sqrt(offset_mean) * outcome_sd * ans
     }
   }
@@ -682,6 +720,9 @@ draw_fitted_full <- function(outcome, offset, expected, disp, calc) {
 
 #' Gamma Draws for One Block of the Poisson '.fitted' Values
 #'
+#' Where 'expected' is NA (eg because a covariate is missing),
+#' the draw is NA.
+#'
 #' @param outcome Outcome values, with NAs replaced by 0.
 #' @param offset Offset values, with NAs replaced by 0.
 #' @param expected Expected rates.
@@ -691,13 +732,27 @@ draw_fitted_full <- function(outcome, offset, expected, disp, calc) {
 #'
 #' @noRd
 calc_fitted_pois <- function(outcome, offset, expected, disp) {
-  stats::rgamma(n = length(expected),
-                shape = outcome + 1 / disp,
-                rate = offset + 1 / (disp * expected))
+  is_ok <- !is.na(expected)
+  if (all(is_ok))
+    return(stats::rgamma(n = length(expected),
+                         shape = outcome + 1 / disp,
+                         rate = offset + 1 / (disp * expected)))
+  n <- length(expected)
+  outcome <- rep_len(outcome, n)
+  offset <- rep_len(offset, n)
+  disp <- rep_len(disp, n)
+  ans <- rep(NA_real_, times = n)
+  ans[is_ok] <- stats::rgamma(n = sum(is_ok),
+                              shape = outcome[is_ok] + 1 / disp[is_ok],
+                              rate = offset[is_ok] + 1 / (disp[is_ok] * expected[is_ok]))
+  ans
 }
 
 
 #' Beta Draws for One Block of the Binomial '.fitted' Values
+#'
+#' Where 'expected' is NA (eg because a covariate is missing),
+#' the draw is NA.
 #'
 #' @param outcome Outcome values, with NAs replaced by 0.
 #' @param offset Offset values, with NAs replaced by 0.
@@ -708,9 +763,20 @@ calc_fitted_pois <- function(outcome, offset, expected, disp) {
 #'
 #' @noRd
 calc_fitted_binom <- function(outcome, offset, expected, disp) {
-  stats::rbeta(n = length(expected),
-               shape1 = outcome + expected / disp,
-               shape2 = offset - outcome + (1 - expected) / disp)
+  is_ok <- !is.na(expected)
+  if (all(is_ok))
+    return(stats::rbeta(n = length(expected),
+                        shape1 = outcome + expected / disp,
+                        shape2 = offset - outcome + (1 - expected) / disp))
+  n <- length(expected)
+  outcome <- rep_len(outcome, n)
+  offset <- rep_len(offset, n)
+  disp <- rep_len(disp, n)
+  ans <- rep(NA_real_, times = n)
+  ans[is_ok] <- stats::rbeta(n = sum(is_ok),
+                             shape1 = outcome[is_ok] + expected[is_ok] / disp[is_ok],
+                             shape2 = offset[is_ok] - outcome[is_ok] + (1 - expected[is_ok]) / disp[is_ok])
+  ans
 }
 
 
@@ -763,13 +829,13 @@ draw_vals_augment_fitted <- function(mod, rows, quiet) {
 #' @export
 draw_vals_augment_fitted.bage_mod <- function(mod, rows, quiet) {
   ## extract values
-  data <- mod$data
-  dimnames_terms <- mod$dimnames_terms
-  outcome <- mod$outcome
-  offset <- mod$offset
-  seed_augment <- mod$seed_augment
-  confidential <- mod$confidential
-  datamod <- mod$datamod
+  data <- mod[["data"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
+  outcome <- mod[["outcome"]]
+  offset <- mod[["offset"]]
+  seed_augment <- mod[["seed_augment"]]
+  confidential <- mod[["confidential"]]
+  datamod <- mod[["datamod"]]
   nm_distn <- nm_distn(mod)
   disp <- get_disp(mod)
   nm_outcome_data <- get_nm_outcome_data(mod)
@@ -784,6 +850,8 @@ draw_vals_augment_fitted.bage_mod <- function(mod, rows, quiet) {
   if (!is.null(rows)) {
     outcome <- outcome[rows]
     offset <- offset[rows]
+    datamod <- subset_datamod_rows(datamod = datamod, rows = rows)
+    mod[["datamod"]] <- datamod
   }
   linpred <- make_linpred_from_components(mod = mod,
                                           components = components,
@@ -798,11 +866,11 @@ draw_vals_augment_fitted.bage_mod <- function(mod, rows, quiet) {
   has_disp <- has_disp(mod)
   user_specified_offset <- user_specified_offset(mod)
   ## create return object, possibly including '.observed'
-  ans <- mod$data
+  ans <- mod[["data"]]
   if (!is.null(rows))
     ans <- ans[rows, , drop = FALSE]
   if (user_specified_offset)
-    ans$.observed <- outcome / offset
+    ans[[".observed"]] <- outcome / offset
   ## draw values for outcome and offset, where necessary
   if (has_confidential) {
     expected_obs <- make_expected_obs(mod = mod,
@@ -841,15 +909,15 @@ draw_vals_augment_fitted.bage_mod <- function(mod, rows, quiet) {
                                    disp = disp)
   ## derive '.fitted' and, in models with dispersion, '.expected'
   if (has_disp) {
-    ans$.fitted <- draw_fitted_given_outcome(mod = mod,
+    ans[[".fitted"]] <- draw_fitted_given_outcome(mod = mod,
                                              outcome = outcome,
                                              offset = offset,
                                              expected = expected,
                                              disp = disp)
-    ans$.expected <- expected
+    ans[[".expected"]] <- expected
   }
   else
-    ans$.fitted <- expected
+    ans[[".fitted"]] <- expected
   ## restore seed
   set.seed(seed_restore) ## set randomly-generated seed, to restore randomness
   ## assemble and return answer
@@ -888,11 +956,11 @@ draw_vals_augment_fitted.bage_mod <- function(mod, rows, quiet) {
 #' @export
 draw_vals_augment_fitted.bage_mod_norm <- function(mod, rows, quiet) {
   ## extract values
-  data <- mod$data
-  outcome <- mod$outcome
-  offset <- mod$offset
-  seed_augment <- mod$seed_augment
-  datamod <- mod$datamod
+  data <- mod[["data"]]
+  outcome <- mod[["outcome"]]
+  offset <- mod[["offset"]]
+  seed_augment <- mod[["seed_augment"]]
+  datamod <- mod[["datamod"]]
   nm_distn <- nm_distn(mod)
   disp <- get_disp(mod)
   ## prepare seeds
@@ -903,6 +971,8 @@ draw_vals_augment_fitted.bage_mod_norm <- function(mod, rows, quiet) {
   if (!is.null(rows)) {
     outcome <- outcome[rows]
     offset <- offset[rows]
+    datamod <- subset_datamod_rows(datamod = datamod, rows = rows)
+    mod[["datamod"]] <- datamod
   }
   linpred <- make_linpred_from_stored_draws(mod = mod,
                                             point = FALSE,
@@ -910,14 +980,13 @@ draw_vals_augment_fitted.bage_mod_norm <- function(mod, rows, quiet) {
   disp <- get_disp(mod)
   has_datamod_outcome <- has_datamod(mod)
   fun_orig_scale_linpred <- get_fun_orig_scale_linpred(mod)
-  fun_orig_scale_offset <- get_fun_orig_scale_offset(mod)
   fun_orig_scale_disp <- get_fun_orig_scale_disp(mod)
-  outcome_orig_scale <- fun_orig_scale_linpred(outcome)
-  offset_orig_scale <- fun_orig_scale_offset(offset)
+  outcome_orig_scale <- outcome
+  offset_orig_scale <- offset
   expected_orig_scale <- fun_orig_scale_linpred(linpred)
   disp_orig_scale <- fun_orig_scale_disp(disp)
   ## create return object
-  ans <- mod$data
+  ans <- mod[["data"]]
   if (!is.null(rows))
     ans <- ans[rows, , drop = FALSE]
   ## draw values for outcome, where necessary
@@ -942,7 +1011,7 @@ draw_vals_augment_fitted.bage_mod_norm <- function(mod, rows, quiet) {
   ## restore seed
   set.seed(seed_restore) ## set randomly-generated seed, to restore randomness
   ## derive '.fitted', on original scale
-  ans$.fitted <- expected_orig_scale
+  ans[[".fitted"]] <- expected_orig_scale
   ## assemble and return answer
   has_modified_outcome <- (has_datamod_outcome || has_missing_outcome)
   if (has_modified_outcome) {
@@ -981,12 +1050,12 @@ draw_vals_augment_unfitted <- function(mod, rows, quiet) {
 #' @export
 draw_vals_augment_unfitted.bage_mod <- function(mod, rows, quiet) {
   ## extract values
-  data <- mod$data
-  offset <- mod$offset
-  seed_augment <- mod$seed_augment
-  confidential <- mod$confidential
-  datamod <- mod$datamod
-  dimnames_terms <- mod$dimnames_terms
+  data <- mod[["data"]]
+  offset <- mod[["offset"]]
+  seed_augment <- mod[["seed_augment"]]
+  confidential <- mod[["confidential"]]
+  datamod <- mod[["datamod"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
   n_draw <- n_draw(mod)
   nm_distn <- nm_distn(mod)
   disp <- get_disp(mod)
@@ -1003,10 +1072,12 @@ draw_vals_augment_unfitted.bage_mod <- function(mod, rows, quiet) {
   has_datamod_outcome <- has_datamod_outcome(mod)
   has_datamod_offset <- has_datamod && !has_datamod_outcome
   has_disp <- has_disp(mod)
-  ans <- mod$data
+  ans <- mod[["data"]]
   if (!is.null(rows)) {
     offset <- offset[rows]
     ans <- ans[rows, , drop = FALSE]
+    datamod <- subset_datamod_rows(datamod = datamod, rows = rows)
+    mod[["datamod"]] <- datamod
   }
   ## draw values for components
   components <- draw_vals_components_unfitted(mod = mod,
@@ -1020,8 +1091,8 @@ draw_vals_augment_unfitted.bage_mod <- function(mod, rows, quiet) {
   expected <- inv_transform(linpred)
   ## obtain values for 'fitted', and, in models with dispersion, 'disp'
   if (has_disp) {
-    is_disp <- components$component == "disp"
-    disp <- components$.fitted[is_disp]
+    is_disp <- components[["component"]] == "disp"
+    disp <- components[[".fitted"]][is_disp]
     fitted <- draw_fitted(nm_distn = nm_distn,
                           expected = expected,
                           disp = disp)
@@ -1082,8 +1153,8 @@ draw_vals_augment_unfitted.bage_mod <- function(mod, rows, quiet) {
     nm_offset_data_true <- paste0(".", nm_offset_data)
     if (!quiet)
       cli::cli_alert_info(paste("Adding variable {.var {nm_offset_data_true}}",
-                                "with true values for ",
-                                "{.var {nm_outcome_data}}."))
+                                "with true values for",
+                                "{.var {nm_offset_data}}."))
     ans <- insert_after(df = ans,
                         nm_after = nm_offset_data,
                         x = offset,
@@ -1095,10 +1166,10 @@ draw_vals_augment_unfitted.bage_mod <- function(mod, rows, quiet) {
   ## with dispersion, '.expected', and return
   user_specified_offset <- user_specified_offset(mod)
   if (user_specified_offset)
-    ans$.observed <- ans[[nm_outcome_data]] / ans[[nm_offset_data]]
-  ans$.fitted <- fitted
+    ans[[".observed"]] <- ans[[nm_outcome_data]] / ans[[nm_offset_data]]
+  ans[[".fitted"]] <- fitted
   if (has_disp)
-    ans$.expected <- expected
+    ans[[".expected"]] <- expected
   ans
 }
 
@@ -1109,15 +1180,14 @@ draw_vals_augment_unfitted.bage_mod <- function(mod, rows, quiet) {
 #' @export
 draw_vals_augment_unfitted.bage_mod_norm <- function(mod, rows, quiet) {
   ## extract values
-  data <- mod$data
-  offset <- mod$offset
-  seed_augment <- mod$seed_augment
-  datamod <- mod$datamod
-  dimnames_terms <- mod$dimnames_terms
-  n_draw <- mod$n_draw
+  data <- mod[["data"]]
+  offset <- mod[["offset"]]
+  seed_augment <- mod[["seed_augment"]]
+  datamod <- mod[["datamod"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
+  n_draw <- mod[["n_draw"]]
   nm_distn <- nm_distn(mod)
   fun_orig_scale_linpred <- get_fun_orig_scale_linpred(mod)
-  fun_orig_scale_offset <- get_fun_orig_scale_offset(mod)
   fun_orig_scale_disp <- get_fun_orig_scale_disp(mod)
   nm_outcome_data <- get_nm_outcome_data(mod)
   is_outcome_in_data <- is_outcome_in_data(mod)
@@ -1126,10 +1196,12 @@ draw_vals_augment_unfitted.bage_mod_norm <- function(mod, rows, quiet) {
   set.seed(seed_augment) ## set pre-determined seed
   ## prepare inputs
   has_datamod <- has_datamod(mod)
-  ans <- mod$data
+  ans <- mod[["data"]]
   if (!is.null(rows)) {
     offset <- offset[rows]
     ans <- ans[rows, , drop = FALSE]
+    datamod <- subset_datamod_rows(datamod = datamod, rows = rows)
+    mod[["datamod"]] <- datamod
   }
   ## draw values for components
   components <- draw_vals_components_unfitted(mod = mod,
@@ -1142,9 +1214,9 @@ draw_vals_augment_unfitted.bage_mod_norm <- function(mod, rows, quiet) {
                                           rows = rows)
   ## obtain values for 'fitted', 'disp',
   ## and 'offset' on original scale
-  is_disp <- components$component == "disp"
-  disp <- components$.fitted[is_disp]
-  offset_orig_scale <- fun_orig_scale_offset(offset)
+  is_disp <- components[["component"]] == "disp"
+  disp <- components[[".fitted"]][is_disp]
+  offset_orig_scale <- offset
   fitted_orig_scale <- fun_orig_scale_linpred(linpred)
   disp_orig_scale <- fun_orig_scale_disp(disp)
   ## obtain values for true outcome
@@ -1186,7 +1258,7 @@ draw_vals_augment_unfitted.bage_mod_norm <- function(mod, rows, quiet) {
   ## restore seed
   set.seed(seed_restore) ## set randomly-generated seed, to restore randomness
   ## add '.fitted' and return answer
-  ans$.fitted <- fitted_orig_scale
+  ans[[".fitted"]] <- fitted_orig_scale
   ans
 }
 
@@ -1224,9 +1296,24 @@ generics::fit
 #' is fitted to the data.
 #' In Step 2, a model only using the
 #' `outer` variables is fitted to the data.
-#' In Step 3, values for dispersion are calculated.
-#' Parameter estimates from steps 1, 2, and 3
-#' are then combined.
+#' In Step 3, when the model has covariates, the intercept
+#' and the covariate coefficients are re-estimated, with the
+#' other parameters held at their point estimates.
+#' In Step 4, when the model has a dispersion term,
+#' values for dispersion are calculated.
+#' Steps 1 and 2 are always carried out.
+#' Steps 3 and 4 are carried out only when the model
+#' has covariates or a dispersion term.
+#'
+#' In Poisson and binomial models, Steps 1 and 2 are
+#' carried out with dispersion set to 0. When the model
+#' has a dispersion term, the `"inner-outer"` method
+#' therefore understates uncertainty about expected
+#' values (column `.expected` in the results from [augment()])
+#' and about the terms returned by [components()],
+#' sometimes severely. Uncertainty about rates
+#' and probabilities (column `.fitted`) is approximately
+#' correct. Normal models are not affected.
 #'
 #' @section Optimizer:
 #'
@@ -1237,7 +1324,7 @@ generics::fit
 #'   using `"BFGS"`. The default.
 #' - `"nlminb"` [stats::nlminb()]
 #' - `"BFGS"` [stats::optim()] using method `"BFGS"`.
-#' - `"GC"` [stats::optim()] using method `"CG"` (conjugate gradient).
+#' - `"CG"` [stats::optim()] using method `"CG"` (conjugate gradient).
 #'
 #' @section Cholesky factorization and `max_jitter`:
 #'
@@ -1251,9 +1338,8 @@ generics::fit
 #' initially fails, `bage` will try again with progressively
 #' larger quantities added to the diagonal, up to the
 #' maximum set by `max_jitter`. Increasing the value of
-#' `max_jitter` can help suppress numerical problems.
-#' A safer strategy, however, is to simplify
-#' the model, or to use more informative priors.
+#' `max_jitter` can help suppress numerical problems,
+#' at some cost in accuracy.
 #'
 #' @section Aggregation:
 #'
@@ -1270,8 +1356,19 @@ generics::fit
 #' version 0.9.9, `fit()`
 #' only aggregates across cells with identical
 #' values if no data model is used,
-#' and if the model is Poisson with
-#' dispersion set to 0 or is normal.
+#' and if the model is Poisson or binomial with
+#' dispersion set to 0.
+#' A model with a confidentialization procedure
+#' is not aggregated. Normal models are not
+#' aggregated, since aggregation discards
+#' information on variation within cells,
+#' which is needed to estimate dispersion.
+#' (Up to version 0.10.11, normal models
+#' without a data model or confidentialization
+#' were aggregated.) With `method = "inner-outer"`,
+#' the inner model of a normal model is aggregated,
+#' using a weighted mean of the outcome, since
+#' the inner model's estimate of dispersion is not used.
 #' Note that this change in behavior has no effect
 #' on most models, since most models include all
 #' variables used to classify outcomes. 
@@ -1284,10 +1381,14 @@ generics::fit
 #' and `"inner-outer"`.
 #' See below for details.
 #' @param vars_inner Names of variables to use
-#' for inner model when `method` is `"inner-outer".
-#' If `NULL` (the default) `vars_inner` is the
+#' for the inner model when `method` is `"inner-outer"`.
+#' If `NULL` (the default), `vars_inner` is whichever of the
 #' [age][set_var_age()], [sex/gender][set_var_sexgender()],
-#' and [time][set_var_time()] variables.
+#' and [time][set_var_time()] variables are present.
+#' When fewer than three of these variables are present,
+#' the fit reports the variables it is using.
+#' The fit stops when none of them are present, when the
+#' selected variables form no term, or when they form every term.
 #' @param optimizer Which optimizer to use.
 #' Current choices are `"multi"`,
 #' `"nlminb"`, `"BFGS"`, and `"CG"`. Default
@@ -1355,12 +1456,14 @@ fit.bage_mod <- function(object,
                          ...) {
   check_old_version(x = object, nm_x = "object")
   if (!is_outcome_in_data(object)) {
-    formula <- object$formula
+    formula <- object[["formula"]]
     nm_outcome_data <- get_nm_outcome_data(object)
-    cli::cli_abort(c("Model cannot be fitted if outcome variable not in {.arg data}.",
-                     i = "Formula: {.code {deparse(formula)}}.",
-                     i = "Outcome variable: {.var {nm_outcome_data}}.",
-                     i = "Variables in {.arg data}: {.var {names(data)}}."))
+    nms_data <- names(object[["data"]])
+    abort_msg(c("Outcome variable {.var {nm_outcome_data}} is not in {.arg data}.",
+                "*" = "A model can only be fitted if {.arg data} includes the outcome.",
+                "*" = "Formula: {.code {deparse1(formula)}}.",
+                "*" = "Variables in {.arg data}: {.var {nms_data}}."),
+              call = user_frame())
   }
   check_mod_has_obs(object)
   method <- match.arg(method)
@@ -1368,26 +1471,46 @@ fit.bage_mod <- function(object,
   check_flag(x = quiet, nm_x = "quiet")
   check_number(x = max_jitter, nm_x = "max_jitter")
   if (max_jitter < 0)
-    cli::cli_abort("{.arg max_jitter} is negative.")
+    abort_msg("{.arg max_jitter} is negative.",
+              call = user_frame())
   check_flag(x = start_oldpar, nm_x = "start_oldpar")
   check_has_no_dots(...)
-  if (method == "standard") {
-    aggregate <- can_aggregate(object)
-    fit_default(object,
-                optimizer = optimizer,
-                quiet = quiet,
-                start_oldpar = start_oldpar,
-                max_jitter = max_jitter,
-                aggregate = aggregate)
-  }
-  else if (method == "inner-outer")
-    fit_inner_outer(mod = object,
-                    optimizer = optimizer,
-                    quiet = quiet,
-                    start_oldpar = start_oldpar,
-                    vars_inner = vars_inner)
-  else
-    cli::cli_abort("Internal error: Unexpected value for {.arg method}.") ## nocov
+  call <- rlang::current_env()
+  tryCatch({
+    if (method == "standard") {
+      aggregate <- can_aggregate(object)
+      fit_default(object,
+                  optimizer = optimizer,
+                  quiet = quiet,
+                  start_oldpar = start_oldpar,
+                  max_jitter = max_jitter,
+                  aggregate = aggregate)
+    }
+    else if (method == "inner-outer")
+      fit_inner_outer(mod = object,
+                      optimizer = optimizer,
+                      quiet = quiet,
+                      start_oldpar = start_oldpar,
+                      max_jitter = max_jitter,
+                      vars_inner = vars_inner)
+    else
+      abort_msg("Unexpected value for {.arg method}.", .internal = TRUE) ## nocov
+  },
+  bage_error_optimizer = function(e) {
+    optimizer_message <- e[["optimizer_message"]]
+    abort_msg(c("Can't find the maximum of the log posterior.",
+                "*" = "The optimizer stopped with an error: {.val {optimizer_message}}.",
+                "*" = paste("This often happens when the data contain too little",
+                            "information for the model, eg when all counts are 0,",
+                            "or when the outcome does not vary.")),
+              call = call)
+  },
+  bage_error_chol = function(e) {
+    abort_chol_failed(max_jitter = e[["max_jitter"]], call = call)
+  },
+  bage_error_posterior_na = function(e) {
+    abort_posterior_na(what = e[["what"]], nm_term = e[["nm_term"]], call = call)
+  })
 }
 
 
@@ -1453,6 +1576,16 @@ generics::forecast
 #'   are time-varying, then future values for these
 #'   covariates are supplied via the `newdata` argument.
 #'
+#' Future rows of \eqn{\pmb{Z}} use the standardization from the
+#' cells that enter the likelihood. Rows with missing values are
+#' removed, and, where the model aggregates, duplicate cells are
+#' combined. A numeric covariate is transformed with the mean and
+#' standard deviation from those cells. A categorical covariate,
+#' including an ordered factor, keeps the treatment coding from
+#' those cells: the same levels, the same omitted level, and the
+#' same columns. A level that does not appear in a future row has
+#' zeros in its column.
+#'
 #' @section Forecasting with data models:
 #'
 #' Models that contain [data models][datamods] can be used
@@ -1473,9 +1606,12 @@ generics::forecast
 #'
 #' `forecast()` can, however, be used with an
 #' unfitted model. In this case, the forecasts
-#' are based entirely on the priors. See below for
+#' are based on the priors. In a normal model,
+#' the forecast is placed on the original scale
+#' using the outcome and weights already stored
+#' in the model. See below for
 #' an example. Experimenting with forecasts
-#' based entirely on the priors can be helpful for
+#' based on the priors can be helpful for
 #' choosing an appropriate model.
 #'
 #' @section Warning:
@@ -1486,9 +1622,13 @@ generics::forecast
 #' typically created with [mod_pois()],
 #' [mod_binom()], or [mod_norm()].
 #' @param newdata Data frame with data for
-#' future periods.
+#' future periods. The first time period to appear in
+#' `newdata` is treated as one period after the last period
+#' in `data`, the second as two periods, and so on.
 #' @param labels A non-empty vector of distinct, non-missing labels for
 #' future time periods. Labels must not overlap with historical periods.
+#' The first label is treated as one period after the last period
+#' in `data`, the second as two periods, and so on.
 #' @param output Type of output returned.
 #' `"augment"` (the default) or `"components"`.
 #' @param include_estimates Whether to
@@ -1583,12 +1723,12 @@ forecast.bage_mod <- function(object,
   check_old_version(x = object, nm_x = "object")
   nm_offset_data <- get_nm_offset_data(object)
   nm_offset_mod <- get_nm_offset_mod(object)
-  data_est <- object$data
-  priors <- object$priors
-  dn_terms_est <- object$dimnames_terms
-  var_time <- object$var_time
-  var_age <- object$var_age
-  var_sexgender <- object$var_sexgender
+  data_est <- object[["data"]]
+  priors <- object[["priors"]]
+  dn_terms_est <- object[["dimnames_terms"]]
+  var_time <- object[["var_time"]]
+  var_age <- object[["var_age"]]
+  var_sexgender <- object[["var_sexgender"]]
   output <- match.arg(output)
   check_flag(x = quiet, nm_x = "quiet")
   check_flag(x = include_estimates, nm_x = "include_estimates")
@@ -1597,21 +1737,24 @@ forecast.bage_mod <- function(object,
                       output = output,
                       include_estimates = include_estimates)
   if (is.null(var_time))
-    cli::cli_abort(c("Can't forecast when time variable not identified.",
-                     i = "Use {.fun set_var_time} to identify time variable?"))
+    abort_msg(c("Can't forecast when time variable not identified.",
+                i = "Use {.fun set_var_time} to identify time variable?"),
+              call = user_frame())
   check_along_is_time(object)
-  if (is_not_testing_or_snapshot())
+  if (!quiet && is_not_testing_or_snapshot())
     cli::cli_progress_message("{.fun components} for past values...") # nocov
   quiet_comp <- quiet || identical(output, "augment")
   comp_est <- components(object, quiet = quiet_comp)
   has_newdata <- !is.null(newdata)
   has_labels <- !is.null(labels)
   if (has_newdata && has_labels)
-    cli::cli_abort(c("Values supplied for {.arg newdata} and for {.arg labels}.",
-                     i = paste("Please supply a value for {.arg newdata}",
-                               "or for {.arg labels} but not for both.")))
+    abort_msg(c("Values supplied for {.arg newdata} and for {.arg labels}.",
+                i = paste("Please supply a value for {.arg newdata}",
+                          "or for {.arg labels} but not for both.")),
+              call = user_frame())
   if (!has_newdata && !has_labels)
-    cli::cli_abort("No value supplied for {.arg newdata} or for {.arg labels}.")
+    abort_msg("No value supplied for {.arg newdata} or for {.arg labels}.",
+              call = user_frame())
   if (has_newdata) {
     data_forecast <- make_data_forecast_newdata(mod = object,
                                                 newdata = newdata)
@@ -1622,9 +1765,13 @@ forecast.bage_mod <- function(object,
                                                labels_forecast = labels)
     labels <- unique(data_forecast[[var_time]])
   }
+  warn_forecast_labels_not_next(labels = labels,
+                                time_est = object[["data"]][[var_time]],
+                                var_time = var_time,
+                                nm_arg = if (has_newdata) "newdata" else "labels")
   nms_data_forecast <- names(data_forecast)
-  seed_forecast_components <- object$seed_forecast_components
-  if (is_not_testing_or_snapshot())
+  seed_forecast_components <- object[["seed_forecast_components"]]
+  if (!quiet && is_not_testing_or_snapshot())
     cli::cli_progress_message("{.fun components} for future values...") # nocov
   seed_restore <- make_seed() ## create randomly-generated seed
   set.seed(seed_forecast_components) ## set pre-determined seed
@@ -1649,7 +1796,7 @@ forecast.bage_mod <- function(object,
                                                     time_only = FALSE)
   if (output == "augment") {
     comp_comb <- vctrs::vec_rbind(comp_est, comp_forecast)
-    if (is_not_testing_or_snapshot())
+    if (!quiet && is_not_testing_or_snapshot())
       cli::cli_progress_message("{.fun augment} for future values...") # nocov
     rows <- make_rows(rows = rows, data = data_forecast)
     linpred_forecast <- make_linpred_from_components(mod = object,
@@ -1659,7 +1806,7 @@ forecast.bage_mod <- function(object,
                                                      rows = rows)
     if (!is.null(rows))
       data_forecast <- data_forecast[rows, , drop = FALSE]
-    seed_forecast_augment <- object$seed_forecast_augment
+    seed_forecast_augment <- object[["seed_forecast_augment"]]
     seed_restore <- make_seed() ## create randomly-generated seed
     set.seed(seed_forecast_augment) ## set pre-determined seed
     ans <- forecast_augment(mod = object,
@@ -1670,7 +1817,7 @@ forecast.bage_mod <- function(object,
                             has_newdata = has_newdata)
     set.seed(seed_restore) ## set randomly-generated seed, to restore randomness
     if (include_estimates) {
-      if (is_not_testing_or_snapshot())
+      if (!quiet && is_not_testing_or_snapshot())
         cli::cli_progress_message("{.fun augment} for past values...") # nocov
       augment_est <- augment(x = object, quiet = quiet)
       ans <- vctrs::vec_rbind(augment_est, ans)
@@ -1684,7 +1831,7 @@ forecast.bage_mod <- function(object,
     }
   }
   else
-    cli::cli_abort("Internal error: Unexpected value for {.arg output}.") ## nocov
+    abort_msg("Unexpected value for {.arg output}.", .internal = TRUE) ## nocov
   ans
 }
 
@@ -1727,10 +1874,10 @@ forecast_augment.bage_mod <- function(mod,
                                       has_offset_forecast,
                                       has_newdata) {
   ## extract values
-  outcome_est <- mod$outcome
-  datamod <- mod$datamod
-  confidential <- mod$confidential
-  seed_augment <- mod$seed_augment
+  outcome_est <- mod[["outcome"]]
+  datamod <- mod[["datamod"]]
+  confidential <- mod[["confidential"]]
+  seed_augment <- mod[["seed_augment"]]
   nm_distn <- nm_distn(mod)
   nm_outcome_data <- get_nm_outcome_data(mod)
   nm_outcome_data_true <- paste0(".", nm_outcome_data)
@@ -1739,7 +1886,7 @@ forecast_augment.bage_mod <- function(mod,
   has_offset_est <- user_specified_offset(mod)
   has_disp <- has_disp(mod)
   inv_transform <- get_fun_inv_transform(mod)
-  var_time <- mod$var_time
+  var_time <- mod[["var_time"]]
   ## prepare inputs
   has_confidential <- has_confidential(mod)
   has_datamod_outcome <- has_datamod_outcome(mod)
@@ -1816,10 +1963,10 @@ forecast_augment.bage_mod <- function(mod,
   set.seed(seed_restore) ## set randomly-generated seed, to restore randomness
   ## finish object and return
   if (has_offset_est)
-    ans$.observed <- blank
-  ans$.fitted <- fitted
+    ans[[".observed"]] <- blank
+  ans[[".fitted"]] <- fitted
   if (has_disp)
-    ans$.expected <- expected
+    ans[[".expected"]] <- expected
   ans
 }
 
@@ -1834,16 +1981,16 @@ forecast_augment.bage_mod_norm <- function(mod,
                                            has_offset_forecast,
                                            has_newdata) {
   ## extract values
-  outcome_est <- mod$outcome
-  datamod <- mod$datamod
-  seed_augment <- mod$seed_augment
+  outcome_est <- mod[["outcome"]]
+  datamod <- mod[["datamod"]]
+  seed_augment <- mod[["seed_augment"]]
   nm_distn <- nm_distn(mod)
   nm_outcome_data <- get_nm_outcome_data(mod)
   nm_outcome_data_true <- paste0(".", nm_outcome_data)
   nm_offset_data <- get_nm_offset_data(mod)
   fun_orig_scale_linpred <- get_fun_orig_scale_linpred(mod)
   fun_orig_scale_disp <- get_fun_orig_scale_disp(mod)
-  var_time <- mod$var_time
+  var_time <- mod[["var_time"]]
   ## prepare inputs
   has_datamod_outcome <- has_datamod(mod)
   has_imputed_outcome_est <- anyNA(outcome_est)
@@ -1902,7 +2049,7 @@ forecast_augment.bage_mod_norm <- function(mod,
   ## restore seed
   set.seed(seed_restore) ## set randomly-generated seed, to restore randomness
   ## finish object and return
-  ans$.fitted <- fitted_orig_scale
+  ans[[".fitted"]] <- fitted_orig_scale
   ans
 }
 
@@ -1937,12 +2084,12 @@ get_fun_ag_offset.bage_mod_binom <- function(mod) {
   sum
 }
 
-
 ## HAS_TESTS
 #' @export
 get_fun_ag_offset.bage_mod_norm <- function(mod) {
-  function(x) (length(x)^2) / sum(1 / x)
+  sum
 }
+
 
 
 ## 'get_fun_ag_outcome' --------------------------------------------------------
@@ -1965,7 +2112,9 @@ get_fun_ag_outcome.bage_mod <- function(mod) sum
 
 ## HAS_TESTS
 #' @export
-get_fun_ag_outcome.bage_mod_norm <- function(mod) mean
+get_fun_ag_outcome.bage_mod_norm <- function(mod) {
+  abort_msg("Normal outcomes are aggregated with a weighted mean.", .internal = TRUE)
+}
 
 
 ## 'get_fun_inv_transform' ----------------------------------------------------
@@ -2004,7 +2153,8 @@ get_fun_inv_transform.bage_mod_norm <- function(mod) identity
 #' (ie standard deviation in Normal model).
 #' The scaling consists of multiplying by the
 #' square root of the mean of the weights, and
-#' the standard deviation of the original outcome.
+#' the standard deviation of the outcome,
+#' both calculated from the processed cells.
 #' Applied only to the normal model.
 #'
 #' @param mod Object of class "bage_mod"
@@ -2019,8 +2169,9 @@ get_fun_orig_scale_disp <- function(mod) {
 ## HAS_TESTS
 #' @export
 get_fun_orig_scale_disp.bage_mod_norm <- function(mod) {
-    mean <- mod$offset_mean
-    sd <- mod$outcome_sd
+    scale <- make_norm_scale(mod)
+    mean <- scale[["offset_mean"]]
+    sd <- scale[["outcome_sd"]]
     function(x) sqrt(mean) * sd * x
 }
 
@@ -2032,8 +2183,8 @@ get_fun_orig_scale_disp.bage_mod_norm <- function(mod) {
 #'
 #' Get function to scale and shift linear predictor.
 #' The scaling consists of multiplying by the sd
-#' of the original outcome, and then adding the
-#' mean. Applied only to the normal model.
+#' of the outcome in the processed cells, and then
+#' adding the mean. Applied only to the normal model.
 #'
 #' @param mod Object of class "bage_mod"
 #'
@@ -2047,8 +2198,9 @@ get_fun_orig_scale_linpred <- function(mod) {
 ## HAS_TESTS
 #' @export
 get_fun_orig_scale_linpred.bage_mod_norm <- function(mod) {
-    mean <- mod$outcome_mean
-    sd <- mod$outcome_sd
+    scale <- make_norm_scale(mod)
+    mean <- scale[["outcome_mean"]]
+    sd <- scale[["outcome_sd"]]
     function(x) x * sd + mean
 }
 
@@ -2060,7 +2212,7 @@ get_fun_orig_scale_linpred.bage_mod_norm <- function(mod) {
 #'
 #' Get function to scale offset.
 #' The scaling consists of multiplying by the mean
-#' of the original offset.
+#' of the weights in the processed cells.
 #'
 #' @param mod Object of class "bage_mod"
 #'
@@ -2074,7 +2226,8 @@ get_fun_orig_scale_offset <- function(mod) {
 ## HAS_TESTS
 #' @export
 get_fun_orig_scale_offset.bage_mod_norm <- function(mod) {
-    mean <- mod$offset_mean
+    scale <- make_norm_scale(mod)
+    mean <- scale[["offset_mean"]]
     function(x) x * mean
 }
 
@@ -2094,7 +2247,7 @@ get_nm_offset_data <- function(mod) {
 
 ## HAS_TESTS
 #' @export
-get_nm_offset_data.bage_mod <- function(mod) mod$nm_offset_data
+get_nm_offset_data.bage_mod <- function(mod) mod[["nm_offset_data"]]
 
 
 ## 'get_nm_offset_mod' --------------------------------------------------------
@@ -2143,7 +2296,7 @@ get_nm_outcome_data <- function(mod) {
 ## HAS_TESTS
 #' @export
 get_nm_outcome_data.bage_mod <- function(mod) {
-  formula <- mod$formula
+  formula <- mod[["formula"]]
   ans <- formula[[2L]]
   ans <- deparse1(ans)
   ans
@@ -2166,7 +2319,7 @@ has_confidential <- function(mod) {
 ## HAS_TESTS
 #' @export
 has_confidential.bage_mod <- function(mod) {
-  confidential <- mod$confidential
+  confidential <- mod[["confidential"]]
   !is.null(confidential)
 }
 
@@ -2187,7 +2340,7 @@ has_covariates <- function(mod) {
 ## HAS_TESTS
 #' @export
 has_covariates.bage_mod <- function(mod) {
-  formula_covariates <- mod$formula_covariates
+  formula_covariates <- mod[["formula_covariates"]]
   !is.null(formula_covariates)
 }
 
@@ -2208,7 +2361,7 @@ has_datamod <- function(mod) {
 ## HAS_TESTS
 #' @export
 has_datamod.bage_mod <- function(mod) {
-  datamod <- mod$datamod
+  datamod <- mod[["datamod"]]
   !is.null(datamod)
 }
 
@@ -2229,7 +2382,7 @@ has_datamod_outcome <- function(mod) {
 ## HAS_TESTS
 #' @export
 has_datamod_outcome.bage_mod <- function(mod) {
-  datamod <- mod$datamod
+  datamod <- mod[["datamod"]]
   inherits(datamod, "bage_datamod_outcome")
 }
 
@@ -2253,7 +2406,7 @@ has_datamod_param <- function(mod) {
 has_datamod_param.bage_mod <- function(mod) {
   has_datamod <- has_datamod(mod)
   if (has_datamod) {
-    datamod <- mod$datamod
+    datamod <- mod[["datamod"]]
     param <- make_datamod_param(datamod)
     length(param) > 0L
   }
@@ -2266,7 +2419,12 @@ has_datamod_param.bage_mod <- function(mod) {
 
 #' Test whether a model includes a dispersion parameter
 #'
-#' @param x A model object.
+#' Poisson and binomial models treat a prior mean at or below
+#' `eps_disp()` as the model with dispersion fixed at 0.
+#' A normal model has a dispersion parameter for every
+#' positive prior mean.
+#'
+#' @param mod A model object.
 #'
 #' @returns `TRUE` or `FALSE`
 #'
@@ -2277,9 +2435,41 @@ has_disp <- function(mod) {
 
 ## HAS_TESTS
 #' @export
+has_disp.bage_mod_pois <- function(mod) {
+    mod[["mean_disp"]] > eps_disp()
+}
+
+## HAS_TESTS
+#' @export
+has_disp.bage_mod_binom <- function(mod) {
+    mod[["mean_disp"]] > eps_disp()
+}
+
+## HAS_TESTS
+#' @export
+has_disp.bage_mod_norm <- function(mod) {
+    mod[["mean_disp"]] > 0
+}
+
+## HAS_TESTS
+#' @export
 has_disp.bage_mod <- function(mod) {
-    mean_disp <- mod$mean_disp
-    mean_disp > 0L
+    mod[["mean_disp"]] > 0
+}
+
+
+## 'eps_disp' -----------------------------------------------------------------
+
+#' Cutoff for a Zero Dispersion Prior Mean
+#'
+#' Poisson and binomial prior means at or below this value
+#' select the model with dispersion fixed at 0.
+#'
+#' @returns A double
+#'
+#' @noRd
+eps_disp <- function() {
+    1e-6
 }
 
 
@@ -2313,7 +2503,7 @@ is_fitted <- function(x) {
 ## HAS_TESTS
 #' @export
 is_fitted.bage_mod <- function(x)
-  !is.null(x$draws_effectfree)
+  !is.null(x[["draws_effectfree"]])
 
 
 ## 'is_outcome_in_data' -------------------------------------------------------
@@ -2339,7 +2529,7 @@ is_outcome_in_data <- function(mod) {
 ## HAS_TESTS
 #' @export
 is_outcome_in_data.bage_mod <- function(mod)
-  !is.null(mod$outcome)
+  !is.null(mod[["outcome"]])
 
 
 ## 'make_disp_obs' ------------------------------------------------------------
@@ -2363,7 +2553,7 @@ make_disp_obs <- function(mod, outcome) {
 ## HAS_TESTS
 #' @export
 make_disp_obs.bage_mod_pois <- function(mod, outcome) {
-  datamod <- mod$datamod
+  datamod <- mod[["datamod"]]
   if (inherits(datamod, "bage_datamod_exposure")) {
     disp <- get_datamod_disp(datamod)
     ans <- disp / (3 * disp + 1)
@@ -2419,7 +2609,7 @@ make_expected_obs <- function(mod, components, expected) {
 ## HAS_TESTS
 #' @export
 make_expected_obs.bage_mod_pois <- function(mod, components, expected) {
-  datamod <- mod$datamod
+  datamod <- mod[["datamod"]]
   if (is.null(datamod)) {
     ans <- expected
   }
@@ -2447,8 +2637,8 @@ make_expected_obs.bage_mod_pois <- function(mod, components, expected) {
                                           expected = expected)
     }
     else {
-      cli::cli_abort(paste("Internal error: Can't handle data model",
-                           "with class {.cls {class(datamod)}}"))
+      abort_msg(paste("Can't handle data model",
+                      "with class {.cls {class(datamod)}}."), .internal = TRUE)
     }
   }
   ans
@@ -2457,7 +2647,7 @@ make_expected_obs.bage_mod_pois <- function(mod, components, expected) {
 ## HAS_TESTS
 #' @export
 make_expected_obs.bage_mod_binom <- function(mod, components, expected) {
-  datamod <- mod$datamod
+  datamod <- mod[["datamod"]]
   if (is.null(datamod)) {
     expected
   }
@@ -2467,8 +2657,8 @@ make_expected_obs.bage_mod_binom <- function(mod, components, expected) {
                                  expected = expected)
   }
   else {
-    cli::cli_abort(paste("Internal error: Can't handle data model",
-                         "with class {.cls {class(datamod)}}"))
+    abort_msg(paste("Can't handle data model",
+                    "with class {.cls {class(datamod)}}."), .internal = TRUE)
   }
 }
 
@@ -2508,12 +2698,12 @@ make_i_lik.bage_mod <- function(mod) {
   ans <- make_i_lik_part(mod)
   has_datamod <- has_datamod(mod)
   if (has_datamod) {
-    datamod <- mod$datamod
+    datamod <- mod[["datamod"]]
     ans <- ans + make_i_lik_part(datamod)
   }
   has_confidential <- has_confidential(mod)
   if (has_confidential) {
-    confidential <- mod$confidential
+    confidential <- mod[["confidential"]]
     ans <- ans + make_i_lik_part(confidential)
   }
   ans
@@ -2563,19 +2753,51 @@ make_mod_disp <- function(mod) {
 }
 
 ## HAS_TESTS
+#' Make the Model Used to Re-Estimate the Intercept and
+#' Covariate Coefficients
+#'
+#' Non-intercept terms are held at their point estimates.
+#' In a Poisson or binomial model, dispersion is held at 0.
+#' In a normal model, `disp_fixed` holds the dispersion
+#' parameter at the supplied value. The formula is unchanged,
+#' so aggregation uses the same cells as the assembled model
+#' when that model's `can_aggregate()` value is passed to `fit()`.
+#'
+#' @param mod Fitted combined model. Object of class 'bage_mod'.
+#' @param disp_fixed Point estimate of dispersion for a normal
+#' model, or NULL.
+#'
+#' @returns An unfitted object of class 'bage_mod'.
+#'
+#' @noRd
+make_mod_coef <- function(mod, disp_fixed = NULL) {
+  point_est <- make_point_est_effects(mod)
+  i_intercept <- match("(Intercept)", names(point_est), nomatch = 0L)
+  if (i_intercept > 0L)
+    point_est <- point_est[-i_intercept]
+  ans <- set_priors_known(mod = mod, prior_values = point_est)
+  is_norm <- inherits(ans, "bage_mod_norm")
+  if (!is_norm)
+    ans[["mean_disp"]] <- 0
+  if (!is.null(disp_fixed))
+    ans[["disp_fixed"]] <- disp_fixed
+  ans
+}
+
+## HAS_TESTS
 #' @export
 make_mod_disp.bage_mod_pois <- function(mod) {
   nrow_max <- 10000L
-  n_term <- length(mod$dimnames_terms)
+  n_term <- length(mod[["dimnames_terms"]])
   use_term <- rep(c(TRUE, FALSE), times = c(1L, n_term - 1L))
   ans <- reduce_model_terms(mod = mod, use_term = use_term)
-  nrow_data <- nrow(mod$data)
+  nrow_data <- nrow(mod[["data"]])
   is_reduce_rows <- nrow_data > nrow_max
   if (is_reduce_rows) {
     rows <- sample(nrow_data, size = nrow_max)
-    ans$data <- ans$data[rows, , drop = FALSE]
-    ans$outcome <- ans$outcome[rows]
-    ans$offset <- ans$offset[rows]
+    ans[["data"]] <- ans[["data"]][rows, , drop = FALSE]
+    ans[["outcome"]] <- ans[["outcome"]][rows]
+    ans[["offset"]] <- ans[["offset"]][rows]
   }
   else
     rows <- NULL
@@ -2583,8 +2805,9 @@ make_mod_disp.bage_mod_pois <- function(mod) {
                                             point = TRUE,
                                             rows = rows)
   mu <- exp(linpred)
-  ans$offset <- ans$offset * mu
-  ans$nm_offset_data <- "offset_inner_outer"
+  ans[["offset"]] <- ans[["offset"]] * mu
+  ans[["nm_offset_data"]] <- "offset_inner_outer"
+  ans <- remove_covariates(ans)
   ans
 }
 
@@ -2593,43 +2816,51 @@ make_mod_disp.bage_mod_pois <- function(mod) {
 make_mod_disp.bage_mod_binom <- function(mod) {
   nrow_max <- 10000L
   point_est <- make_point_est_effects(mod)
+  coef_fixed <- mod[["point_coef_covariates"]]
   i_intercept <- match("(Intercept)", names(point_est), nomatch = 0L)
   if (i_intercept > 0L)
     point_est <- point_est[-i_intercept]
   ans <- set_priors_known(mod = mod, prior_values = point_est)
-  nrow_data <- nrow(mod$data)
+  nrow_data <- nrow(mod[["data"]])
   if (nrow_data > nrow_max) {
     i_keep <- sample(nrow_data, size = nrow_max)
-    ans$data <- ans$data[i_keep, , drop = FALSE]
-    ans$outcome <- ans$outcome[i_keep]
-    ans$offset <- ans$offset[i_keep]
+    ans[["data"]] <- ans[["data"]][i_keep, , drop = FALSE]
+    ans[["outcome"]] <- ans[["outcome"]][i_keep]
+    ans[["offset"]] <- ans[["offset"]][i_keep]
   }
-  ans$nm_offset_data <- "offset_inner_outer"
+  ans[["nm_offset_data"]] <- "offset_inner_outer"
+  if (!is.null(coef_fixed))
+    ans[["coef_fixed"]] <- as.numeric(coef_fixed)
   ans
 }
 
 ## HAS_TESTS
 #' @export
 make_mod_disp.bage_mod_norm <- function(mod) {
+  scale <- make_norm_scale(mod)
   nrow_max <- 10000L
-  n_term <- length(mod$dimnames_terms)
+  n_term <- length(mod[["dimnames_terms"]])
   use_term <- rep(c(TRUE, FALSE), times = c(1L, n_term - 1L))
   ans <- reduce_model_terms(mod = mod, use_term = use_term)
-  nrow_data <- nrow(mod$data)
+  nrow_data <- nrow(mod[["data"]])
   is_reduce_rows <- nrow_data > nrow_max
   if (is_reduce_rows) {
     rows <- sample(nrow_data, size = nrow_max)
-    ans$data <- ans$data[rows, , drop = FALSE]
-    ans$outcome <- ans$outcome[rows]
-    ans$offset <- ans$offset[rows]
+    ans[["data"]] <- ans[["data"]][rows, , drop = FALSE]
+    ans[["outcome"]] <- ans[["outcome"]][rows]
+    ans[["offset"]] <- ans[["offset"]][rows]
   }
   else
     rows <- NULL
   linpred <- make_linpred_from_stored_draws(mod = mod,
                                             point = TRUE,
                                             rows = rows)
-  ans$outcome <- ans$outcome - linpred
-  ans$nm_offset_data <- "offset_inner_outer"
+  outcome <- scale_norm_outcome(outcome = ans[["outcome"]], scale = scale)
+  ans[["outcome"]] <- outcome - linpred
+  ans[["offset"]] <- scale_norm_offset(offset = ans[["offset"]], scale = scale)
+  ans[["stored_scale"]] <- scale
+  ans[["nm_offset_data"]] <- "offset_inner_outer"
+  ans <- remove_covariates(ans)
   ans
 }
 
@@ -2654,15 +2885,19 @@ make_mod_inner <- function(mod, use_term) {
 make_mod_inner.bage_mod <- function(mod, use_term) {
   ans <- reduce_model_terms(mod = mod, use_term = use_term)
   ans <- remove_covariates(ans)
-  ans$mean_disp <- 0
+  ans[["mean_disp"]] <- 0
   ans
 }
 
 ## HAS_TESTS
 #' @export
 make_mod_inner.bage_mod_norm <- function(mod, use_term) {
+  scale <- make_norm_scale(mod)
   ans <- reduce_model_terms(mod = mod, use_term = use_term)
   ans <- remove_covariates(ans)
+  ans[["outcome"]] <- scale_norm_outcome(outcome = ans[["outcome"]], scale = scale)
+  ans[["offset"]] <- scale_norm_offset(offset = ans[["offset"]], scale = scale)
+  ans[["stored_scale"]] <- scale
   ans
 }
 
@@ -2693,8 +2928,9 @@ make_mod_outer.bage_mod_pois <- function(mod, mod_inner, use_term) {
   mu_inner <- exp(linpred_inner)
   use_term <- !use_term
   ans <- reduce_model_terms(mod = mod, use_term = use_term)
-  ans$offset <- ans$offset * mu_inner
-  ans$mean_disp <- 0
+  ans[["offset"]] <- ans[["offset"]] * mu_inner
+  ans[["nm_offset_data"]] <- "offset_inner_outer"
+  ans[["mean_disp"]] <- 0
   ans
 }
 
@@ -2703,19 +2939,23 @@ make_mod_outer.bage_mod_pois <- function(mod, mod_inner, use_term) {
 make_mod_outer.bage_mod_binom <- function(mod, mod_inner, use_term) {
   point_est_inner <- make_point_est_effects(mod_inner)
   ans <- set_priors_known(mod = mod, prior_values = point_est_inner)
-  ans$mean_disp <- 0
+  ans[["mean_disp"]] <- 0
   ans
 }
 
 ## HAS_TESTS
 #' @export
 make_mod_outer.bage_mod_norm <- function(mod, mod_inner, use_term) {
+  scale <- make_norm_scale(mod)
   linpred_inner <- make_linpred_from_stored_draws(mod = mod_inner,
                                                   point = TRUE,
                                                   rows = NULL)
   use_term <- !use_term
   ans <- reduce_model_terms(mod = mod, use_term = use_term)
-  ans$outcome <- ans$outcome - linpred_inner
+  outcome <- scale_norm_outcome(outcome = ans[["outcome"]], scale = scale)
+  ans[["outcome"]] <- outcome - linpred_inner
+  ans[["offset"]] <- scale_norm_offset(offset = ans[["offset"]], scale = scale)
+  ans[["stored_scale"]] <- scale
   ans
 }
 
@@ -2738,7 +2978,7 @@ make_sd_obs <- function(mod) {
 ## HAS_TESTS
 #' @export
 make_sd_obs.bage_mod <- function(mod) {
-  datamod <- mod$datamod
+  datamod <- mod[["datamod"]]
   if (inherits(datamod, "bage_datamod_noise"))
     get_datamod_sd(datamod)
   else
@@ -2810,7 +3050,7 @@ model_descr.bage_mod_norm <- function(mod) "normal"
 #' n_draw(mod)
 #' @export
 n_draw.bage_mod <- function(x) {
-  x$n_draw
+  x[["n_draw"]]
 }
 
 
@@ -2910,27 +3150,26 @@ print.bage_mod <- function(x, ...) {
   check_old_version(x = x, nm_x = "x")
   nchar_offset <- 10L
   ## calculations
-  formula <- x$formula
-  priors <- x$priors
-  n_draw <- x$n_draw
-  data <- x$data
+  formula <- x[["formula"]]
+  priors <- x[["priors"]]
+  n_draw <- x[["n_draw"]]
+  data <- x[["data"]]
   nm_offset_data <- get_nm_offset_data(x)
-  var_age <- x$var_age
-  var_sexgender <- x$var_sexgender
-  var_time <- x$var_time
+  var_age <- x[["var_age"]]
+  var_sexgender <- x[["var_sexgender"]]
+  var_time <- x[["var_time"]]
   has_covariates <- has_covariates(x)
   if (has_covariates)
-    formula_covariates <- x$formula_covariates
-  mean_disp <- x$mean_disp
+    formula_covariates <- x[["formula_covariates"]]
   has_datamod <- has_datamod(x)
   if (has_datamod)
-    datamod <- x$datamod
+    datamod <- x[["datamod"]]
   has_confidential <- has_confidential(x)
   if (has_confidential)
-    confidential <- x$confidential
-  vars_inner <- x$vars_inner
-  optimizer <- x$optimizer
-  computations <- x$computations
+    confidential <- x[["confidential"]]
+  vars_inner <- x[["vars_inner"]]
+  optimizer <- x[["optimizer"]]
+  computations <- x[["computations"]]
   is_fitted <- is_fitted(x)
   str_title <- sprintf("    ------ %s %s model ------",
                        if (is_fitted) "Fitted" else "Unfitted",
@@ -2965,11 +3204,11 @@ print.bage_mod <- function(x, ...) {
   }
   terms <- tidy(x)
   terms <- as.data.frame(terms)
-  terms$along[is.na(terms$along)] <- "-"
+  terms[["along"]][is.na(terms[["along"]])] <- "-"
   if (is_fitted) {
-    is_na_std_dev <- is.na(terms$std_dev)
-    terms$std_dev <- sprintf("%0.2f", terms$std_dev)
-    terms$std_dev[is_na_std_dev] <- "-"
+    is_na_std_dev <- is.na(terms[["std_dev"]])
+    terms[["std_dev"]] <- sprintf("%0.2f", terms[["std_dev"]])
+    terms[["std_dev"]][is_na_std_dev] <- "-"
   }
   settings <- data.frame(n_draw = n_draw)
   for (nm in c("var_time", "var_age", "var_sexgender")) {
@@ -2990,10 +3229,12 @@ print.bage_mod <- function(x, ...) {
                       data.frame(method = "inner-outer"))
   if (is_fitted) {
     computations <- as.data.frame(computations)
-    computations$time_total <- sprintf("%0.2f", computations$time_total)
-    computations$time_max <- sprintf("%0.2f",computations$time_max)
-    computations$time_draw <- sprintf("%0.2f",computations$time_draw)
-    computations$message <- paste0("  ", computations$message)
+    computations[["time_total"]] <- sprintf("%0.2f", computations[["time_total"]])
+    computations[["time_max"]] <- sprintf("%0.2f",computations[["time_max"]])
+    computations[["time_draw"]] <- sprintf("%0.2f",computations[["time_draw"]])
+    ## the optimizer's message is left out: its codes are mostly
+    ## uninformative to users, and it is available via 'computations()'
+    computations[["message"]] <- NULL
   }
   is_inner_outer <- is_fitted && !is.null(vars_inner)
   ## printing
@@ -3019,8 +3260,8 @@ print.bage_mod <- function(x, ...) {
   cat("\n")
   if (has_covariates)
     cat(sprintf(" covariates: %s\n\n", deparse1(formula_covariates)))
-  if (mean_disp > 0)
-    cat(sprintf(" disp: mean = %s\n\n", mean_disp))
+  if (has_disp(x))
+    cat(sprintf(" disp: mean = %s\n\n", x[["mean_disp"]]))
   print(settings, row.names = FALSE)
   if (is_fitted) {
     cat("\n")
@@ -3090,7 +3331,7 @@ remove_covariates.bage_mod <- function(mod) {
 #' drawing values for the rates or probabilities,
 #' and finally (iii) conditional on these
 #' rates or probabilities, drawing values for the
-#' outcome variable. The `"expected" option
+#' outcome variable. The `"expected"` option
 #' is only possible in Poisson and binomial models,
 #' and only when dispersion is non-zero.
 #'
@@ -3103,14 +3344,29 @@ remove_covariates.bage_mod <- function(mod) {
 #' of the "expected" values and the original
 #' data.
 #'
-#' @section Data models for outcomes:
+#' With no dispersion term, `condition_on = "expected"`
+#' is rejected and the outcome is drawn from \eqn{\mu_i}.
+#' A normal model uses one replicate distribution,
+#' and a supplied value for `condition_on` is unused.
+#' The outcome is drawn on the original scale, with mean
+#' \eqn{\bar{y} + s\mu_i} and variance
+#' \eqn{\bar{w} s^2 \xi^2 / w_i}.
+#'
+#' @section Data models and confidentialization:
 #'
 #' If a [data model][datamods] has been provided for
-#' the outcome variable, then creation of replicate
-#' data will include a step where errors are added
-#' to outcomes. For instance, if a [rr3][set_confidential_rr3()]
-#' data model is used, then `replicate_data()` rounds
-#' the outcomes to base 3.
+#' the outcome variable, `replicate_data()` draws the
+#' observed outcome from the true replicate outcome.
+#' [Confidentialization][set_confidential_rr3()] is then
+#' applied to that observed outcome. With random rounding
+#' to base 3, the replicate outcomes are rounded to a
+#' multiple of 3.
+#'
+#' An exposure data model is available for a Poisson model
+#' and requires dispersion 0. The replicate outcome is
+#' drawn using a posterior draw of the true exposure.
+#' The exposure column in the returned data remains the
+#' original observed exposure.
 #'
 #' @param x A fitted model, typically created by
 #' calling [mod_pois()], [mod_binom()], or [mod_norm()],
@@ -3162,12 +3418,12 @@ remove_covariates.bage_mod <- function(mod) {
 #'   group_by(.replicate) |>
 #'   count(wt = injuries)
 #'
-#' ## when the overall model includes an rr3 data model,
+#' ## when the overall model includes RR3 confidentialization,
 #' ## replicate data are rounded to base 3
 #' mod_pois(injuries ~ age:sex + ethnicity + year,
 #'          data = nzl_injuries,
 #'          exposure = popn) |>
-#'   set_datamod_outcome_rr3() |>
+#'   set_confidential_rr3() |>
 #'   fit() |>
 #'   replicate_data()
 #' @export
@@ -3191,17 +3447,13 @@ replicate_data.bage_mod_pois <- function(x, condition_on = NULL, n = 19) {
     if (condition_on == "expected")
       check_has_disp_if_condition_on_expected(x)
   }
-  poputils::check_n(n = n,
-                    nm_n = "n",
-                    min = 1L,
-                    max = NULL,
-                    divisible_by = NULL)
+  check_n(n = n, nm_n = "n")
   check_is_fitted(x = x, nm_x = "x")
-  data <- x$data
-  outcome <- x$outcome
-  offset <- x$offset
-  datamod <- x$datamod
-  confidential <- x$confidential
+  data <- x[["data"]]
+  outcome <- x[["outcome"]]
+  offset <- x[["offset"]]
+  datamod <- x[["datamod"]]
+  confidential <- x[["confidential"]]
   nm_distn <- nm_distn(x)
   has_datamod <- has_datamod(x)
   has_datamod_outcome <- has_datamod_outcome(x)
@@ -3214,22 +3466,19 @@ replicate_data.bage_mod_pois <- function(x, condition_on = NULL, n = 19) {
     components <- components(x)
   augment <- augment(x, quiet = TRUE)
   if (has_disp) {
-    expected <- augment$.expected
+    expected <- augment[[".expected"]]
     disp <- get_disp(x)
   }
   else 
-    expected <- augment$.fitted
+    expected <- augment[[".fitted"]]
   if (condition_on == "fitted")
-    fitted <- augment$.fitted
-  else if (condition_on == "expected") {
-    shape <- 1 / disp
-    rate <- 1 / (expected * disp)
-    fitted <- rvec::rgamma_rvec(n = n_obs,
-                                shape = shape,
-                                rate = rate)
-  }
+    fitted <- augment[[".fitted"]]
+  else if (condition_on == "expected")
+    fitted <- draw_fitted(nm_distn = "pois",
+                          expected = expected,
+                          disp = disp)
   else
-    cli::cli_abort("Internal error: Invalid value for 'condition_on'.") ## nocov
+    abort_msg("Invalid value for 'condition_on'.", .internal = TRUE) ## nocov
   if (has_datamod_offset) { ## implies 'has_disp' is FALSE
     offset <- draw_offset_true_given_obs(datamod = datamod,
                                          nm_distn = nm_distn,
@@ -3274,17 +3523,13 @@ replicate_data.bage_mod_binom <- function(x, condition_on = NULL, n = 19) {
     if (condition_on == "expected")
       check_has_disp_if_condition_on_expected(x)
   }
-  poputils::check_n(n = n,
-                    nm_n = "n",
-                    min = 1L,
-                    max = NULL,
-                    divisible_by = NULL)
+  check_n(n = n, nm_n = "n")
   check_is_fitted(x = x, nm_x = "x")
-  data <- x$data
-  outcome <- x$outcome
-  offset <- x$offset
-  datamod <- x$datamod
-  confidential <- x$confidential
+  data <- x[["data"]]
+  outcome <- x[["outcome"]]
+  offset <- x[["offset"]]
+  datamod <- x[["datamod"]]
+  confidential <- x[["confidential"]]
   has_datamod <- has_datamod(x)
   has_confidential <- has_confidential(x)
   nm_outcome_data <- get_nm_outcome_data(x)
@@ -3295,22 +3540,19 @@ replicate_data.bage_mod_binom <- function(x, condition_on = NULL, n = 19) {
     components <- components(x)
   augment <- augment(x, quiet = TRUE)
   if (has_disp) {
-    expected <- augment$.expected
+    expected <- augment[[".expected"]]
     disp <- get_disp(x)
   }
   else 
-    expected <- augment$.fitted
+    expected <- augment[[".fitted"]]
   if (condition_on == "fitted")
-    fitted <- augment$.fitted
-  else if (condition_on == "expected") {
-    shape1 <- expected / disp
-    shape2 <- (1 - expected) / disp
-    fitted <- rvec::rbeta_rvec(n = n_obs,
-                               shape1 = shape1,
-                               shape2 = shape2)
-  }
+    fitted <- augment[[".fitted"]]
+  else if (condition_on == "expected")
+    fitted <- draw_fitted(nm_distn = "binom",
+                          expected = expected,
+                          disp = disp)
   else
-    cli::cli_abort("Internal error: Invalid value for 'condition_on'.") ## nocov
+    abort_msg("Invalid value for 'condition_on'.", .internal = TRUE) ## nocov
   y_rep <- rbinom_guarded(size = offset, prob = fitted)
   if (has_datamod) {
     y_rep <- draw_outcome_obs_given_true(datamod = datamod,
@@ -3335,35 +3577,38 @@ replicate_data.bage_mod_binom <- function(x, condition_on = NULL, n = 19) {
 replicate_data.bage_mod_norm <- function(x, condition_on = NULL, n = 19) {
   check_old_version(x = x, nm_x = "x")
   if (!is.null(condition_on))
-    cli::cli_warn(c("Ignoring value for {.arg condition_on}.",
-                    i = paste("No need to choose which values to condition on",
-                              "when {.arg x} created with {.fun mod_norm}.")))
-  poputils::check_n(n = n,
-                    nm_n = "n",
-                    min = 1L,
-                    max = NULL,
-                    divisible_by = NULL)
+    warn_msg(c("Ignoring value for {.arg condition_on}.",
+               i = paste("No need to choose which values to condition on",
+                         "when {.arg x} created with {.fun mod_norm}.")),
+             call = user_frame())
+  check_n(n = n, nm_n = "n")
   check_is_fitted(x = x, nm_x = "x")
-  data <- x$data
-  formula <- x$formula
-  outcome <- x$outcome
-  offset <- x$offset
-  datamod <- x$datamod
+  data <- x[["data"]]
+  formula <- x[["formula"]]
+  outcome <- x[["outcome"]]
+  offset <- x[["offset"]]
+  datamod <- x[["datamod"]]
   nm_outcome_data <- get_nm_outcome_data(x)
   has_datamod <- has_datamod(x)
-  fun_orig_scale_linpred <- get_fun_orig_scale_linpred(x)
   fun_orig_scale_disp <- get_fun_orig_scale_disp(x)
-  fun_orig_scale_offset <- get_fun_orig_scale_offset(x)
   x <- set_n_draw(x, n_draw = n)
   disp <- get_disp(x)
   augment <- augment(x, quiet = TRUE)
   n_obs <- nrow(data)
-  fitted <- augment$.fitted
-  outcome_orig_scale <- fun_orig_scale_linpred(outcome)
+  fitted <- augment[[".fitted"]]
+  outcome_orig_scale <- outcome
   disp_orig_scale <- fun_orig_scale_disp(disp)
-  offset_orig_scale <- fun_orig_scale_offset(offset)
+  offset_orig_scale <- offset
   sd <- disp_orig_scale / sqrt(offset_orig_scale)
+  is_na <- is_na_any_draw(fitted) | is_na_any_draw(sd) | (offset_orig_scale %in% 0)
+  has_na <- any(is_na)
+  if (has_na) {
+    fitted[is_na] <- 0 ## placeholders, so draws stay aligned
+    sd[is_na] <- 1
+  }
   y_rep <- rvec::rnorm_rvec(n = n_obs, mean = fitted, sd = sd)
+  if (has_na)
+    y_rep[is_na] <- NA
   if (has_datamod) {
     components <- components(x, quiet = TRUE)
     y_rep <- draw_outcome_obs_given_true(datamod = datamod,
@@ -3445,8 +3690,8 @@ generics::tidy
 tidy.bage_mod <- function(x, ...) {
   check_old_version(x = x, nm_x = "x")
   check_has_no_dots(...)
-  priors <- x$priors
-  dimnames_terms <- x$dimnames_terms
+  priors <- x[["priors"]]
+  dimnames_terms <- x[["dimnames_terms"]]
   along <- make_along_mod(x)
   n_par <- make_lengths_effect(dimnames_terms)
   n_par_free <- make_lengths_effectfree(x)
@@ -3455,7 +3700,7 @@ tidy.bage_mod <- function(x, ...) {
   ans <- tibble::tibble(term, prior, along, n_par, n_par_free)
   is_fitted <- is_fitted(x)
   if (is_fitted) {
-    effectfree <- x$point_effectfree
+    effectfree <- x[["point_effectfree"]]
     effects <- make_effects(mod = x, effectfree = effectfree)
     ans[["std_dev"]] <- vapply(effects, stats::sd, 0)
   }

@@ -19,8 +19,8 @@
 #' have order 2. Alternative choices can be
 #' specified through the `n_coef` argument.
 #' 
-#' Argument `s` controls the size of innovations.
-#' Smaller values for `s` tend to give smoother estimates.
+#' Argument `s` controls the amount of variation.
+#' Smaller values for `s` tend to shrink the series towards zero.
 #'
 #' @section Mathematical details:
 #'
@@ -47,10 +47,21 @@
 #'
 #' \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2).}
 #'
-#' The correlation coefficients \eqn{\phi_1, \cdots, \phi_{\mathtt{n\_coef}}}
-#' each have prior
+#' The AR coefficients \eqn{\phi_1, \cdots, \phi_{\mathtt{n\_coef}}}
+#' are derived from partial autocorrelations
+#' \eqn{r_1, \cdots, r_{\mathtt{n\_coef}}} (with \eqn{r_1 = \phi_1} when \eqn{\mathtt{n\_coef} = 1}).
+#' Partial autocorrelation \eqn{r_k} is the correlation
+#' between values \eqn{k} steps apart, after removing
+#' the effect of the values in between.
+#' Any set of partial autocorrelations between
+#' \eqn{-1} and \eqn{1} gives a stationary AR process,
+#' and every stationary AR process has exactly one such set.
+#' Each partial autocorrelation has prior
 #'
-#' \deqn{\phi_k \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
+#' \deqn{\frac{r_k + 1}{2} \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
+#'
+#' Function [components()] reports the AR coefficients
+#' \eqn{\phi_k}, not the partial autocorrelations.
 #'
 #' @section Constraints:
 #'
@@ -70,14 +81,17 @@
 #' - `"by"` Only used in interaction terms that include 'along' and
 #'   'by' dimensions. Within each value of the 'along'
 #'   dimension, terms across each 'by' dimension are constrained
-#'   to sum to 0.
+#'   to sum to 0. When the term is the sum of two series, such as a
+#'   random walk and a seasonal effect, or a random walk and an AR
+#'   series, each series sums to zero as well.
 #' 
 #' @param n_coef Number of lagged terms in the
 #' model, ie the order of the model. Default is `2`.
-#' @param s Scale for the prior for the innovations.
-#' Default is `1`.
+#' @param s Scale for the prior for the marginal standard deviation
+#' of the AR process. Default is `1`. Must be positive.
 #' @param shape1,shape2 Parameters for beta-distribution prior
-#' for coefficients. Defaults are `5` and `5`.
+#' for partial autocorrelations. Defaults are `5` and `5`.
+#' Must be positive.
 #' @param along Name of the variable to be used
 #' as the 'along' variable. Only used with
 #' interactions.
@@ -113,11 +127,7 @@ AR <- function(n_coef = 2,
                shape2 = 5,
                along = NULL,
                con = c("none", "by")) {
-  poputils::check_n(n = n_coef,
-                    nm_n = "n_coef",
-                    min = 1L,
-                    max = NULL,
-                    divisible_by = NULL)
+  check_n(n = n_coef, nm_n = "n_coef")
   check_scale(s, nm_x = "s", zero_ok = FALSE)
   check_scale(shape1, nm_x = "shape1", zero_ok = FALSE)
   check_scale(shape2, nm_x = "shape2", zero_ok = FALSE)
@@ -150,7 +160,7 @@ AR <- function(n_coef = 2,
 #' Typically used with time effects or with
 #' interactions that involve time.
 #'
-#' If `AR()` is used with an interaction,
+#' If `AR1()` is used with an interaction,
 #' separate AR processes are constructed along
 #' the 'along' variable, within each combination of the
 #' 'by' variables.
@@ -158,8 +168,8 @@ AR <- function(n_coef = 2,
 #' Arguments `min` and `max` can be used to specify
 #' the permissible range for autocorrelation.
 #'
-#' Argument `s` controls the size of innovations. Smaller values
-#' for `s` tend to give smoother estimates.
+#' Argument `s` controls the amount of variation.
+#' Smaller values for `s` tend to shrink the series towards zero.
 #'
 #' @section Mathematical details:
 #'
@@ -187,10 +197,10 @@ AR <- function(n_coef = 2,
 #' where `s` is provided by the user.
 #' 
 #' Coefficient \eqn{\phi} is constrained
-#' to lie between `min` and `max`.
+#' to lie strictly between `min` and `max`.
 #' Its prior distribution is
 #' 
-#' \deqn{\phi = (\mathtt{max} - \mathtt{min}) \phi' - \mathtt{min}}
+#' \deqn{\phi = (\mathtt{max} - \mathtt{min}) \phi' + \mathtt{min}}
 #' 
 #' where
 #' 
@@ -199,9 +209,16 @@ AR <- function(n_coef = 2,
 #' @inheritSection AR Constraints
 #' 
 #' @inheritParams AR
+#' @param s Scale for the prior for the marginal standard deviation
+#' of the AR process. Default is `1`. Must be positive.
+#' @param shape1,shape2 Parameters for beta-distribution prior
+#' for the AR coefficient. Defaults are `5` and `5`.
+#' Must be positive.
 #' @param min,max Minimum and maximum values
 #' for autocorrelation coefficient.
 #' Defaults are `0.8` and `0.98`.
+#' Must lie between `-1` and `1`.
+#' The coefficient lies strictly between these values.
 #'
 #' @returns An object of class `"bage_prior_ar"`.
 #'
@@ -223,7 +240,7 @@ AR <- function(n_coef = 2,
 #'
 #' @examples
 #' AR1()
-#' AR1(min = 0, max = 1, s = 2.4)
+#' AR1(min = 0, max = 0.95, s = 2.4)
 #' AR1(along = "cohort")
 #' @export
 AR1 <- function(s = 1,
@@ -302,10 +319,10 @@ AR1 <- function(s = 1,
 #' - \eqn{v} denotes position within the 'along' variable of the interaction.
 #'
 #' Coefficient \eqn{\phi} is constrained
-#' to lie between `min` and `max`.
+#' to lie strictly between `min` and `max`.
 #' Its prior distribution is
 #' 
-#' \deqn{\phi = (\mathtt{max} - \mathtt{min}) \phi' - \mathtt{min}}
+#' \deqn{\phi = (\mathtt{max} - \mathtt{min}) \phi' + \mathtt{min}}
 #' 
 #' where
 #' 
@@ -320,18 +337,26 @@ AR1 <- function(s = 1,
 #' in `DRW()`, \eqn{\tau} controls the variance of the innovations,
 #' but in [AR1()] \eqn{\tau} controls the marginal
 #' variance of each \eqn{\beta_j} or \eqn{\beta_{u,v}}.
-#' 
+#'
+#' @inheritSection RW t-distributed innovations
+#'
 #' @inheritSection AR Constraints
 #' 
 #' @inheritParams AR
+#' @inheritParams RW
+#' @param s Scale for the prior for the innovations.
+#' Default is `1`. Must be positive.
 #' @param sd Standard deviation
 #' of initial value. Default is `1`.
 #' Can be `0`.
 #' @param shape1,shape2 Parameters for beta-distribution prior
 #' for damping coefficient. Defaults are `5` and `5`.
+#' Must be positive.
 #' @param min,max Minimum and maximum values
 #' for damping coefficient.
 #' Defaults are `0.8` and `0.98`.
+#' Must lie between `-1` and `1`.
+#' The coefficient lies strictly between these values.
 #'
 #' @returns An object of class `"bage_prior_drwrandom"`
 #' or `"bage_prior_drwzero"`.
@@ -353,8 +378,11 @@ AR1 <- function(s = 1,
 #'
 #' @examples
 #' DRW()
-#' DRW(min = 0, max = 1)
+#' DRW(min = 0, max = 0.95)
 #' DRW(sd = 0)
+#'
+#' ## t-distributed innovations
+#' DRW(df = 4)
 #' @export
 DRW <- function(s = 1,
                 sd = 1,
@@ -363,16 +391,20 @@ DRW <- function(s = 1,
                 min = 0.8,
                 max = 0.98,
                 along = NULL,
-                con = c("none", "by")) {
+                con = c("none", "by"),
+                df = NULL) {
   check_scale(s, nm_x = "s", zero_ok = FALSE)
   check_scale(sd, nm_x = "sd", zero_ok = TRUE)
   check_scale(shape1, nm_x = "shape1", zero_ok = FALSE)
   check_scale(shape2, nm_x = "shape2", zero_ok = FALSE)
   check_min_max_ar(min = min, max = max)
+  check_df(df, nm_x = "df")
   scale <- as.double(s)
   sd <- as.double(sd)
   shape1 <- as.double(shape1)
   shape2 <- as.double(shape2)
+  if (!is.null(df))
+    df <- as.double(df)
   if (!is.null(along))
     check_string(along, nm_x = "along")
   con <- match.arg(con)
@@ -384,7 +416,8 @@ DRW <- function(s = 1,
                              min = min,
                              max = max,
                              along = along,
-                             con = con)
+                             con = con,
+                             df = df)
   else
     new_bage_prior_drwzero(scale = scale,
                            shape1 = shape1,
@@ -392,7 +425,8 @@ DRW <- function(s = 1,
                            min = min,
                            max = max,
                            along = along,
-                           con = con)
+                           con = con,
+                           df = df)
 }
 
 
@@ -413,7 +447,7 @@ DRW <- function(s = 1,
 #' Damping often improves forecast accuracy.
 #'
 #' If `DRW2()` is used with an interaction,
-#' a separate damped random walk is constructed
+#' a separate damped second-order random walk is constructed
 #' within each combination of the
 #' 'by' variables.
 #'
@@ -436,7 +470,7 @@ DRW <- function(s = 1,
 #'
 #' \deqn{\beta_1 \sim \text{N}(0, \mathtt{sd}^2)}
 #' \deqn{\beta_2 \sim \text{N}(\beta_1, \mathtt{sd\_slope}^2)} 
-#' \deqn{\beta_j \sim \text{N}(\beta_{j-1} + \phi (\beta_{j-1} - \beta_{j-2}), \tau^2), \quad j = 2, \cdots, J}
+#' \deqn{\beta_j \sim \text{N}(\beta_{j-1} + \phi (\beta_{j-1} - \beta_{j-2}), \tau^2), \quad j = 3, \cdots, J}
 #'
 #' and when it is used with an interaction,
 #'
@@ -452,10 +486,10 @@ DRW <- function(s = 1,
 #' - \eqn{v} denotes position within the 'along' variable of the interaction.
 #'
 #' Coefficient \eqn{\phi} is constrained
-#' to lie between `min` and `max`.
+#' to lie strictly between `min` and `max`.
 #' Its prior distribution is
 #' 
-#' \deqn{\phi = (\mathtt{max} - \mathtt{min}) \phi' - \mathtt{min}}
+#' \deqn{\phi = (\mathtt{max} - \mathtt{min}) \phi' + \mathtt{min}}
 #' 
 #' where
 #' 
@@ -466,18 +500,27 @@ DRW <- function(s = 1,
 #' \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2),}
 #' where `s` is provided by the user.
 #'
+#' @inheritSection RW t-distributed innovations
+#'
 #' @inheritSection AR Constraints
 #' 
 #' @inheritParams AR
+#' @inheritParams RW
+#' @param s Scale for the prior for the innovations.
+#' Default is `1`. Must be positive.
 #' @param sd Standard deviation
 #' of initial value. Default is `1`. Can be `0`.
 #' @param sd_slope Standard deviation
 #' of initial slope. Default is `1`.
+#' Must be positive.
 #' @param shape1,shape2 Parameters for beta-distribution prior
 #' for damping coefficient. Defaults are `5` and `5`.
+#' Must be positive.
 #' @param min,max Minimum and maximum values
 #' for damping coefficient.
 #' Defaults are `0.8` and `0.98`.
+#' Must lie between `-1` and `1`.
+#' The coefficient lies strictly between these values.
 #'
 #' @returns An object of class `"bage_prior_drw2random"`
 #' or `"bage_prior_drw2zero"`.
@@ -499,7 +542,10 @@ DRW <- function(s = 1,
 #' @examples
 #' DRW2()
 #' DRW2(s = 0.5)
-#' DRW2(min = 0, max = 1)
+#' DRW2(min = 0, max = 0.95)
+#'
+#' ## t-distributed innovations
+#' DRW2(df = 4)
 #' @export
 DRW2 <- function(s = 1,
                  sd = 1,
@@ -509,13 +555,15 @@ DRW2 <- function(s = 1,
                  min = 0.8,
                  max = 0.98,
                  along = NULL,
-                 con = c("none", "by")) {
+                 con = c("none", "by"),
+                 df = NULL) {
   check_scale(s, nm_x = "s", zero_ok = FALSE)
   check_scale(sd, nm_x = "sd", zero_ok = TRUE)
   check_scale(sd_slope, nm_x = "sd_slope", zero_ok = FALSE)
   check_scale(shape1, nm_x = "shape1", zero_ok = FALSE)
   check_scale(shape2, nm_x = "shape2", zero_ok = FALSE)
   check_min_max_ar(min = min, max = max)
+  check_df(df, nm_x = "df")
   if (!is.null(along))
     check_string(along, nm_x = "along")
   con <- match.arg(con)
@@ -524,6 +572,8 @@ DRW2 <- function(s = 1,
   sd_slope <- as.double(sd_slope)
   shape1 <- as.double(shape1)
   shape2 <- as.double(shape2)
+  if (!is.null(df))
+    df <- as.double(df)
   if (sd > 0)
     new_bage_prior_drw2random(scale = scale,
                               sd = sd,
@@ -533,7 +583,8 @@ DRW2 <- function(s = 1,
                               min = min,
                               max = max,
                               along = along,
-                              con = con)
+                              con = con,
+                              df = df)
   else
     new_bage_prior_drw2zero(scale = scale,
                             sd_slope = sd_slope,
@@ -542,7 +593,8 @@ DRW2 <- function(s = 1,
                             min = min,
                             max = max,
                             along = along,
-                            con = con)
+                            con = con,
+                            df = df)
 }
 
 
@@ -569,7 +621,7 @@ DRW2 <- function(s = 1,
 #' Known(c(0.1, 2, -0.11))
 #' @export
 Known <- function(values) {
-  check_numeric(x = values, nm_x = values)
+  check_numeric(x = values, nm_x = "values")
   values <- as.double(values)
   new_bage_prior_known(values = values)
 }
@@ -629,7 +681,7 @@ Known <- function(values) {
 #'
 #' or
 #'
-#' \deqn{\beta_{u,v} = (v = (V + 1)/2) \eta_u}
+#' \deqn{\beta_{u,v} = (v - (V + 1)/2) \eta_u}
 #' \deqn{\eta_u \sim \text{N}(\mathtt{mean\_slope}, \mathtt{sd\_slope}^2)}.
 #'
 #' @inheritSection AR Constraints
@@ -640,7 +692,7 @@ Known <- function(values) {
 #' @param mean_slope Mean in prior for slope
 #' of line. Default is 0.
 #' @param sd_slope Standard deviation in prior for slope
-#' of line. Default is 1.
+#' of line. Default is 1. Must be positive.
 #'
 #' @returns An object of class `"bage_prior_lin"`.
 #'
@@ -703,9 +755,12 @@ Lin <- function(s = 1,
 #' The order of the autoregressive errors is
 #' controlled by the `n_coef` argument. The
 #' default is 2.
+#'
+#' The 'along' dimension must have length at least
+#' `n_coef + 1`.
 #' 
-#' Argument `s` controls the size of the innovations.
-#' Smaller values tend to give smoother estimates.
+#' Argument `s` controls the amount of variation.
+#' Smaller values for `s` tend to shrink the series towards zero.
 #'
 #' Argument `sd_slope` controls the slopes of
 #' the lines. Larger values can give more steeply
@@ -744,10 +799,21 @@ Lin <- function(s = 1,
 #' has a half-normal prior
 #' \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2).}
 #'
-#' The correlation coefficients \eqn{\phi_1, \cdots, \phi_{\mathtt{n\_coef}}}
-#' each have prior
+#' The AR coefficients \eqn{\phi_1, \cdots, \phi_{\mathtt{n\_coef}}}
+#' are derived from partial autocorrelations
+#' \eqn{r_1, \cdots, r_{\mathtt{n\_coef}}}.
+#' Partial autocorrelation \eqn{r_k} is the correlation
+#' between values \eqn{k} steps apart, after removing
+#' the effect of the values in between.
+#' Any set of partial autocorrelations between
+#' \eqn{-1} and \eqn{1} gives a stationary AR process,
+#' and every stationary AR process has exactly one such set.
+#' Each partial autocorrelation has prior
 #'
-#' \deqn{0.5 \phi_k - 0.5 \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
+#' \deqn{\frac{r_k + 1}{2} \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
+#'
+#' Function [components()] reports the AR coefficients
+#' \eqn{\phi_k}, not the partial autocorrelations.
 #'
 #' @inheritSection AR Constraints
 #' 
@@ -756,13 +822,13 @@ Lin <- function(s = 1,
 #' of line. Default is 0.
 #' @param sd_slope Standard deviation in the prior for
 #' the slope of the line. Larger values imply
-#' steeper slopes. Default is 1.
-#' @param s Scale for the innovations in the
-#' AR process. Default is `1`.
+#' steeper slopes. Default is 1. Must be positive.
+#' @param s Scale for the prior for the marginal standard deviation
+#' of the AR process. Default is `1`. Must be positive.
 #' @param shape1,shape2 Parameters for
 #' beta-distribution prior
-#' for coefficients in the AR process.
-#' Defaults are `5` and `5`.
+#' for partial autocorrelations in the AR process.
+#' Defaults are `5` and `5`. Must be positive.
 #'
 #' @returns An object of class `"bage_prior_linar"`.
 #'
@@ -788,11 +854,7 @@ Lin_AR <- function(n_coef = 2,
                    sd_slope = 1,
                    along = NULL,
                    con = c("none", "by")) {
-  poputils::check_n(n = n_coef,
-                    nm_n = "n_coef",
-                    min = 1L,
-                    max = NULL,
-                    divisible_by = NULL)
+  check_n(n = n_coef, nm_n = "n_coef")
   check_scale(s, nm_x = "s", zero_ok = FALSE)
   check_scale(shape1, nm_x = "shape1", zero_ok = FALSE)
   check_scale(shape2, nm_x = "shape2", zero_ok = FALSE)
@@ -833,11 +895,13 @@ Lin_AR <- function(n_coef = 2,
 #' the 'along' variable, within each combination
 #' of the 'by' variables.
 #'
+#' The 'along' dimension must have length at least 2.
+#'
 #' Arguments `min` and `max` can be used to specify
 #' the permissible range for autocorrelation.
 #' 
-#' Argument `s` controls the size of the innovations.
-#' Smaller values tend to give smoother estimates.
+#' Argument `s` controls the amount of variation.
+#' Smaller values for `s` tend to shrink the series towards zero.
 #'
 #' Argument `sd_slope` controls the slopes of
 #' the lines. Larger values can give more steeply
@@ -850,7 +914,7 @@ Lin_AR <- function(n_coef = 2,
 #' \deqn{\beta_j = \alpha_j + \epsilon_j}
 #' \deqn{\alpha_j = (j - (J+1)/2) \eta}
 #' \deqn{\epsilon_j = \phi \epsilon_{j-1} + \varepsilon_j}
-#' \deqn{\varepsilon \sim \text{N}(0, \omega^2),}
+#' \deqn{\varepsilon_j \sim \text{N}(0, \omega^2),}
 #'
 #' and when it is used with an interaction,
 #'
@@ -878,18 +942,23 @@ Lin_AR <- function(n_coef = 2,
 #' where a value for `s` is provided by the user.
 #'
 #' Coefficient \eqn{\phi} is constrained
-#' to lie between `min` and `max`.
+#' to lie strictly between `min` and `max`.
 #' Its prior distribution is
-#' \deqn{\phi = (\mathtt{max} - \mathtt{min}) \phi' - \mathtt{min}}
+#' \deqn{\phi = (\mathtt{max} - \mathtt{min}) \phi' + \mathtt{min}}
 #' where
 #' \deqn{\phi' \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
 #' 
 #' @inheritSection AR Constraints
 #'
 #' @inheritParams Lin_AR
+#' @param shape1,shape2 Parameters for beta-distribution prior
+#' for the AR coefficient. Defaults are `5` and `5`.
+#' Must be positive.
 #' @param min,max Minimum and maximum values
 #' for autocorrelation coefficient in the AR process.
 #' Defaults are `0.8` and `0.98`.
+#' Must lie between `-1` and `1`.
+#' The coefficient lies strictly between these values.
 #'
 #' @returns An object of class `"bage_prior_linar"`.
 #'
@@ -974,7 +1043,7 @@ Lin_AR1 <- function(s = 1,
 #' where `s` is provided by the user.
 #'
 #' @param s Scale for the standard deviation.
-#' Default is `1`.
+#' Default is `1`. Must be positive.
 #' 
 #' @returns An object of class `"bage_prior_norm"`.
 #'
@@ -1017,6 +1086,7 @@ N <- function(s = 1) {
 #' and a value for `sd` is supplied by the user.
 #'
 #' @param sd Standard deviation. Default is `1`.
+#' Must be positive.
 #'
 #' @returns An object of class `"bage_prior_normfixed"`.
 #'
@@ -1084,13 +1154,45 @@ NFix <- function(sd = 1) {
 #' \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2),}
 #' where `s` is provided by the user.
 #'
+#' @section t-distributed innovations:
+#'
+#' By default, innovations in the random walk
+#' are normally distributed. Supplying a value for `df`
+#' replaces the normal distribution with a t distribution:
+#' each term of the form \eqn{\text{N}(m, \tau^2)}
+#' in the model for innovations becomes
+#' \eqn{\text{t}_{\mathtt{df}}(m, \tau^2)}. Other parts of the
+#' model, such as initial values, are unaffected.
+#'
+#' With t-distributed innovations, most steps in the
+#' random walk are similar in size to steps with
+#' normal innovations, but occasional steps are much larger.
+#' Setting `df` to small values (especially
+#' values of 2 or less) can cause
+#' [fit()][fit.bage_mod] to fail.
+#'
+#' When `df` is supplied, \eqn{\tau} is a scale
+#' parameter, rather than a standard deviation, and
+#' is labelled `"scale"` rather than `"sd"`
+#' in the output of [components()][components.bage_mod()].
+#' When `df` is greater than 2, the standard deviation
+#' of the innovations is
+#' \eqn{\tau \sqrt{\mathtt{df} / (\mathtt{df} - 2)}}.
+#' Otherwise it is infinite.
+#'
 #' @inheritSection AR Constraints
 #' 
 #' @inheritParams AR
+#' @param s Scale for the prior for the innovations.
+#' Default is `1`. Must be positive.
 #' @param sd Standard deviation
 #' of initial value. Default is `1`.
 #' Can be `0`.
-#'
+#' @param df Degrees of freedom for innovations.
+#' If `NULL` (the default), innovations are
+#' normally distributed. If a positive number,
+#' possibly `Inf`, innovations have a t distribution
+#' with `df` degrees of freedom. See below for details.
 #'
 #' @returns An object of class `"bage_prior_rwrandom"`
 #' or `"bage_prior_rwzero"`.
@@ -1113,15 +1215,22 @@ NFix <- function(sd = 1) {
 #' RW(s = 0.5)
 #' RW(sd = 0)
 #' RW(along = "cohort")
+#'
+#' ## t-distributed innovations
+#' RW(df = 4)
 #' @export
 RW <- function(s = 1,
                sd = 1,
                along = NULL,
-               con = c("none", "by")) {
+               con = c("none", "by"),
+               df = NULL) {
   check_scale(s, nm_x = "s", zero_ok = FALSE)
   check_scale(sd, nm_x = "sd", zero_ok = TRUE)
+  check_df(df, nm_x = "df")
   scale <- as.double(s)
   sd <- as.double(sd)
+  if (!is.null(df))
+    df <- as.double(df)
   if (!is.null(along))
     check_string(along, nm_x = "along")
   con <- match.arg(con)
@@ -1129,11 +1238,13 @@ RW <- function(s = 1,
     new_bage_prior_rwrandom(scale = scale,
                             sd = sd,
                             along = along,
-                            con = con)
+                            con = con,
+                            df = df)
   else
     new_bage_prior_rwzero(scale = scale,
                           along = along,
-                          con = con)
+                          con = con,
+                          df = df)
 }
 
 
@@ -1151,6 +1262,9 @@ RW <- function(s = 1,
 #' within each combination of the
 #' 'by' variables.
 #'
+#' The 'along' dimension must have length at least
+#' the larger of `n_seas` and 2.
+#'
 #' Argument `s` controls the size of innovations in the random walk.
 #' Smaller values for `s` tend to produce smoother series.
 #'
@@ -1166,6 +1280,11 @@ RW <- function(s = 1,
 #' each year. Setting `s_seas` to a value
 #' greater than `0` produces seasonal effects
 #' that evolve over time.
+#'
+#' Supplying a value for `df` gives the random walk
+#' t-distributed innovations. Seasonal effects
+#' are not affected: their innovations stay normal.
+#' See the section on t-distributed innovations below.
 #'
 #' @section Mathematical details:
 #'
@@ -1203,22 +1322,25 @@ RW <- function(s = 1,
 #' Parameter \eqn{\tau} has a half-normal prior
 #' \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2).}
 #'
+#' @inheritSection RW t-distributed innovations
+#'
 #' @inheritSection AR Constraints
 #' 
 #' @inheritParams AR
+#' @inheritParams RW
 #' @param n_seas Number of seasons
 #' @param s_seas Scale for innovations
 #' in seasonal effects. Can be `0`. When
 #' greater than 0, seasonal effects vary
 #' from year to year.
 #' @param s Scale for prior for innovations in
-#' random walk. Default is `1`.
+#' random walk. Default is `1`. Must be positive.
 #' @param sd Standard deviation
 #' of initial value. Default is `1`.
 #' Can be `0`.
 #' @param sd_seas Standard deviation for
 #' initial values of seasonal effects.
-#' Default is `1`.
+#' Default is `1`. Must be positive.
 #'
 #' @returns Object of class
 #' `"bage_prior_rwrandomseasvary"`,
@@ -1243,7 +1365,10 @@ RW <- function(s = 1,
 #' RW_Seas(n_seas = 4, s_seas = 1)
 #'
 #' ## first term in random walk fixed at 0
-#' RW_Seas(n_seas = 4, s_seas = 1, sd = 0)       
+#' RW_Seas(n_seas = 4, s_seas = 1, sd = 0)
+#'
+#' ## t-distributed innovations in random walk
+#' RW_Seas(n_seas = 4, s_seas = 1, df = 4)
 #' @export
 RW_Seas <- function(n_seas,
                     s_seas,
@@ -1251,21 +1376,21 @@ RW_Seas <- function(n_seas,
                     sd = 1,
                     sd_seas = 1,
                     along = NULL,
-                    con = c("none", "by")) {
-  poputils::check_n(n = n_seas,
-                    nm_n = "n_seas",
-                    min = 2L,
-                    max = NULL,
-                    divisible_by = NULL)
+                    con = c("none", "by"),
+                    df = NULL) {
+  check_n(n = n_seas, nm_n = "n_seas", min = 2L)
   check_scale(s, nm_x = "s", zero_ok = FALSE)
   check_scale(sd, nm_x = "sd", zero_ok = TRUE)
   check_scale(s_seas, nm_x = "s_seas", zero_ok = TRUE)
   check_scale(sd_seas, nm_x = "sd_seas", zero_ok = FALSE)
+  check_df(df, nm_x = "df")
   n_seas <- as.integer(n_seas)
   scale <- as.double(s)
   sd <- as.double(sd)
   scale_seas <- as.double(s_seas)
   sd_seas <- as.double(sd_seas)
+  if (!is.null(df))
+    df <- as.double(df)
   if (!is.null(along))
     check_string(along, nm_x = "along")
   con <- match.arg(con)
@@ -1277,14 +1402,16 @@ RW_Seas <- function(n_seas,
                                       scale = scale,
                                       sd = sd,
                                       along = along,
-                                      con = con)
+                                      con = con,
+                                      df = df)
     else
       new_bage_prior_rwzeroseasvary(n_seas = n_seas,
                                     scale_seas = scale_seas,
                                     sd_seas = sd_seas,
                                     scale = scale,
                                     along = along,
-                                    con = con)
+                                    con = con,
+                                    df = df)
   }
   else {
     if (sd > 0)
@@ -1293,13 +1420,15 @@ RW_Seas <- function(n_seas,
                                      scale = scale,
                                      sd = sd,
                                      along = along,
-                                     con = con)
+                                     con = con,
+                                     df = df)
     else
       new_bage_prior_rwzeroseasfix(n_seas = n_seas,
                                    sd_seas = sd_seas,
                                    scale = scale,
                                    along = along,
-                                   con = con)
+                                   con = con,
+                                   df = df)
   }
 }
 
@@ -1338,7 +1467,7 @@ RW_Seas <- function(n_seas,
 #'
 #' \deqn{\beta_1 \sim \text{N}(0, \mathtt{sd}^2)}
 #' \deqn{\beta_2 \sim \text{N}(\beta_1, \mathtt{sd\_slope}^2)} 
-#' \deqn{\beta_j \sim \text{N}(2 \beta_{j-1} - \beta_{j-2}, \tau^2), \quad j = 2, \cdots, J}
+#' \deqn{\beta_j \sim \text{N}(2 \beta_{j-1} - \beta_{j-2}, \tau^2), \quad j = 3, \cdots, J}
 #'
 #' and when it is used with an interaction,
 #'
@@ -1354,15 +1483,21 @@ RW_Seas <- function(n_seas,
 #'
 #' Parameter \eqn{\tau}
 #' has a half-normal prior
-#' \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2)}.
+#' \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2).}
+#'
+#' @inheritSection RW t-distributed innovations
 #'
 #' @inheritSection AR Constraints
 #' 
 #' @inheritParams AR
+#' @inheritParams RW
+#' @param s Scale for the prior for the innovations.
+#' Default is `1`. Must be positive.
 #' @param sd Standard deviation
 #' of initial value. Default is `1`. Can be `0`.
 #' @param sd_slope Standard deviation
 #' of initial slope. Default is `1`.
+#' Must be positive.
 #'
 #' @returns An object of class `"bage_prior_rw2random"`
 #' or `"bage_prior_rw2zero"`.
@@ -1383,32 +1518,41 @@ RW_Seas <- function(n_seas,
 #' @examples
 #' RW2()
 #' RW2(s = 0.5)
+#'
+#' ## t-distributed innovations
+#' RW2(df = 4)
 #' @export
 RW2 <- function(s = 1,
                 sd = 1,
                 sd_slope = 1,
                 along = NULL,
-                con = c("none", "by")) {
+                con = c("none", "by"),
+                df = NULL) {
   check_scale(s, nm_x = "s", zero_ok = FALSE)
   check_scale(sd, nm_x = "sd", zero_ok = TRUE)
   check_scale(sd_slope, nm_x = "sd_slope", zero_ok = FALSE)
+  check_df(df, nm_x = "df")
   if (!is.null(along))
     check_string(along, nm_x = "along")
   con <- match.arg(con)
   scale <- as.double(s)
   sd <- as.double(sd)
   sd_slope <- as.double(sd_slope)
+  if (!is.null(df))
+    df <- as.double(df)
   if (sd > 0)
     new_bage_prior_rw2random(scale = scale,
                              sd = sd,
                              sd_slope = sd_slope,
                              along = along,
-                             con = con)
+                             con = con,
+                             df = df)
   else
     new_bage_prior_rw2zero(scale = scale,
                            sd_slope = sd_slope,
                            along = along,
-                           con = con)
+                           con = con,
+                           df = df)
 }
 
 
@@ -1425,11 +1569,23 @@ RW2 <- function(s = 1,
 #' the 'along' variable, within each combination
 #' of the 'by' variables.
 #'
+#' The 'along' dimension must have length at least
+#' the larger of 3 and `n_coef + 1`.
+#'
 #' Parameters controlling the RW2 process:
 #'
 #' - `s_rw`
 #' - `sd`
 #' - `sd_slope`
+#' - `df`
+#'
+#' Supplying a value for `df` gives the random walk
+#' t-distributed innovations. The AR process is not
+#' affected: its innovations stay normal. With `df`,
+#' the scale of the random walk's innovations is
+#' labelled `"scale_rw"` rather than `"sd_rw"`
+#' in the output of [components()][components.bage_mod()].
+#' See the section on t-distributed innovations below.
 #'
 #' Parameters controlling the AR process:
 #'
@@ -1469,27 +1625,41 @@ RW2 <- function(s = 1,
 #'
 #' Internally, `RW2_AR()` derives a value for \eqn{\omega} that
 #' gives \eqn{\epsilon_j} or \eqn{\epsilon_{u,v}} a marginal
-#' variance of \eqn{\nu^2}. Parameter \eqn{\nu}
+#' variance of \eqn{\tilde{\tau}^2}. Parameter \eqn{\tilde{\tau}}
 #' has a half-normal prior
-#' \deqn{\nu \sim \text{N}^+(0, \mathtt{s\_ar}^2).}
+#' \deqn{\tilde{\tau} \sim \text{N}^+(0, \mathtt{s\_ar}^2).}
 #'
-#' The correlation coefficients \eqn{\phi_1, \cdots, \phi_{\mathtt{n\_coef}}}
-#' each have prior
+#' The AR coefficients \eqn{\phi_1, \cdots, \phi_{\mathtt{n\_coef}}}
+#' are derived from partial autocorrelations
+#' \eqn{r_1, \cdots, r_{\mathtt{n\_coef}}}.
+#' Partial autocorrelation \eqn{r_k} is the correlation
+#' between values \eqn{k} steps apart, after removing
+#' the effect of the values in between.
+#' Any set of partial autocorrelations between
+#' \eqn{-1} and \eqn{1} gives a stationary AR process,
+#' and every stationary AR process has exactly one such set.
+#' Each partial autocorrelation has prior
 #'
-#' \deqn{0.5 \phi_k - 0.5 \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
+#' \deqn{\frac{r_k + 1}{2} \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
+#'
+#' Function [components()] reports the AR coefficients
+#' \eqn{\phi_k}, not the partial autocorrelations.
+#'
+#' @inheritSection RW t-distributed innovations
 #'
 #' @inheritSection AR Constraints
 #' 
 #' @inheritParams AR
+#' @inheritParams RW
 #' @param s_rw Scale for the innovations in the
-#' RW2 process. Default is `1`.
+#' RW2 process. Default is `1`. Must be positive.
 #' @param sd Standard deviation for initial term
 #' in RW2 process. Default is `1`. Can be `0`.
 #' @param sd_slope Standard deviation in the prior for
 #' the initial slope of the RW2 process. Larger values imply
-#' steeper slopes. Default is 1.
-#' @param s_ar Scale for the innovations in the
-#' AR process. Default is `1`.
+#' steeper slopes. Default is 1. Must be positive.
+#' @param s_ar Scale for the prior for the marginal standard deviation
+#' of the AR process. Default is `1`. Must be positive.
 #'
 #' @returns An object of class `"bage_prior_rw2randomar"`
 #' or `"bage_prior_rw2zeroar"`.
@@ -1507,6 +1677,9 @@ RW2 <- function(s = 1,
 #' @examples
 #' RW2_AR()
 #' RW2_AR(sd_slope = 2, n_coef = 3, s_ar = 0.5)
+#'
+#' ## t-distributed innovations in random walk
+#' RW2_AR(df = 4)
 #' @export
 RW2_AR <- function(s_rw = 1,
                    sd = 1,
@@ -1516,18 +1689,18 @@ RW2_AR <- function(s_rw = 1,
                    shape1 = 5,
                    shape2 = 5,
                    along = NULL,
-                   con = c("none", "by")) {
+                   con = c("none", "by"),
+                   df = NULL) {
   check_scale(s_rw, nm_x = "s_rw", zero_ok = FALSE)
   check_scale(sd, nm_x = "sd", zero_ok = TRUE)
   check_scale(sd_slope, nm_x = "sd_slope", zero_ok = FALSE)
-  poputils::check_n(n = n_coef,
-                    nm_n = "n_coef",
-                    min = 1L,
-                    max = NULL,
-                    divisible_by = NULL)
-  check_scale(s_ar, nm_x = "s_rw", zero_ok = FALSE)
+  check_n(n = n_coef, nm_n = "n_coef")
+  check_scale(s_ar, nm_x = "s_ar", zero_ok = FALSE)
   check_scale(shape1, nm_x = "shape1", zero_ok = FALSE)
   check_scale(shape2, nm_x = "shape2", zero_ok = FALSE)
+  check_df(df, nm_x = "df")
+  if (!is.null(df))
+    df <- as.double(df)
   if (!is.null(along))
     check_string(along, nm_x = "along")
   con <- match.arg(con)
@@ -1550,7 +1723,8 @@ RW2_AR <- function(s_rw = 1,
                                scale_ar = scale_ar,
                                along = along,
                                con = con,
-                               nm = "RW2_AR")
+                               nm = "RW2_AR",
+                               df = df)
   else
     new_bage_prior_rw2zeroar(scale_rw = scale_rw,
                              sd_slope = sd_slope,
@@ -1562,7 +1736,8 @@ RW2_AR <- function(s_rw = 1,
                              scale_ar = scale_ar,
                              along = along,
                              con = con,
-                             nm = "RW2_AR")
+                             nm = "RW2_AR",
+                             df = df)
 }
 
 
@@ -1580,11 +1755,22 @@ RW2_AR <- function(s_rw = 1,
 #' the 'along' variable, within each combination
 #' of the 'by' variables.
 #'
+#' The 'along' dimension must have length at least 3.
+#'
 #' Parameters controlling the RW2 process:
 #'
 #' - `s_rw`
 #' - `sd`
 #' - `sd_slope`
+#' - `df`
+#'
+#' Supplying a value for `df` gives the random walk
+#' t-distributed innovations. The AR process is not
+#' affected: its innovations stay normal. With `df`,
+#' the scale of the random walk's innovations is
+#' labelled `"scale_rw"` rather than `"sd_rw"`
+#' in the output of [components()][components.bage_mod()].
+#' See the section on t-distributed innovations below.
 #'
 #' Parameters controlling the AR1 process:
 #'
@@ -1623,44 +1809,53 @@ RW2_AR <- function(s_rw = 1,
 #' The \eqn{\tau} parameter in the random walk has prior 
 #' \deqn{\tau \sim \text{N}^+(0, \mathtt{s\_rw}^2)}
 #'
-#' Internally, `RW2_AR()` derives a value for \eqn{\omega} that
-#' gives \eqn{\epsilon_j} or \eqn{\epsilon_{u,v}} a marginal
-#' variance of \eqn{\nu^2}. Parameter \eqn{\nu}
+#' Internally, `RW2_AR1()` derives a value for \eqn{\omega} that
+#' gives every element of \eqn{\epsilon} a marginal
+#' variance of \eqn{\tilde{\tau}^2}. Parameter \eqn{\tilde{\tau}}
 #' has a half-normal prior
-#' \deqn{\nu \sim \text{N}^+(0, \mathtt{s\_ar}^2).}
+#' \deqn{\tilde{\tau} \sim \text{N}^+(0, \mathtt{s\_ar}^2),}
+#' where `s_ar` is provided by the user.
 #'
 #' Coefficient \eqn{\phi} is constrained
-#' to lie between `min` and `max`.
+#' to lie strictly between `min` and `max`.
 #' Its prior distribution is
 #' 
-#' \deqn{\phi = (\mathtt{max} - \mathtt{min}) \phi' - \mathtt{min}}
+#' \deqn{\phi = (\mathtt{max} - \mathtt{min}) \phi' + \mathtt{min}}
 #' 
 #' where
 #' 
 #' \deqn{\phi' \sim \text{Beta}(\mathtt{shape1}, \mathtt{shape2}).}
 #'
+#' @inheritSection RW t-distributed innovations
+#'
 #' @inheritSection AR Constraints
 #' 
 #' @inheritParams AR
+#' @inheritParams RW
 #' @param s_rw Scale for the innovations in the
-#' RW2 process. Default is `1`.
+#' RW2 process. Default is `1`. Must be positive.
 #' @param sd Standard deviation for initial term
 #' in RW2 process. Default is `1`. Can be `0`.
 #' @param sd_slope Standard deviation in the prior for
 #' the initial slope of RW2 process. Larger values imply
-#' steeper slopes. Default is 1.
-#' @param s_ar Scale for the innovations in the
-#' AR1 process. Default is `1`.
+#' steeper slopes. Default is 1. Must be positive.
+#' @param s_ar Scale for the prior for the marginal standard deviation
+#' of the AR process. Default is `1`. Must be positive.
+#' @param shape1,shape2 Parameters for beta-distribution prior
+#' for the AR coefficient. Defaults are `5` and `5`.
+#' Must be positive.
 #' @param min,max Minimum and maximum values
 #' for autocorrelation coefficient in AR1 process.
 #' Defaults are `0.8` and `0.98`.
+#' Must lie between `-1` and `1`.
+#' The coefficient lies strictly between these values.
 #'
 #' @returns An object of class `"bage_prior_rw2randomar"`
 #' or `"bage_prior_rw2zeroar"`.
 #'
 #' @seealso
 #' - [RW2_AR()] Generalization of `RW2_AR1()`
-#' - [Lin_AR1()] Sepcial case of `RW2_AR1()`
+#' - [Lin_AR1()] Linear with AR1 errors
 #' - [RW2()] Second-order random walk
 #' - [AR1()] AR1 process
 #' - [priors] Overview of priors implemented in \pkg{bage}
@@ -1672,6 +1867,9 @@ RW2_AR <- function(s_rw = 1,
 #' @examples
 #' RW2_AR1()
 #' RW2_AR1(sd_slope = 2, s_ar = 0.5)
+#'
+#' ## t-distributed innovations in random walk
+#' RW2_AR1(df = 4)
 #' @export
 RW2_AR1 <- function(s_rw = 1,
                     sd = 1,
@@ -1682,14 +1880,18 @@ RW2_AR1 <- function(s_rw = 1,
                     min = 0.8,
                     max = 0.98,
                     along = NULL,
-                    con = c("none", "by")) {
+                    con = c("none", "by"),
+                    df = NULL) {
   check_scale(s_rw, nm_x = "s_rw", zero_ok = FALSE)
   check_scale(sd, nm_x = "sd", zero_ok = TRUE)
   check_scale(sd_slope, nm_x = "sd_slope", zero_ok = FALSE)
-  check_scale(s_ar, nm_x = "s_rw", zero_ok = FALSE)
+  check_scale(s_ar, nm_x = "s_ar", zero_ok = FALSE)
   check_scale(shape1, nm_x = "shape1", zero_ok = FALSE)
   check_scale(shape2, nm_x = "shape2", zero_ok = FALSE)
+  check_df(df, nm_x = "df")
   check_min_max_ar(min = min, max = max)
+  if (!is.null(df))
+    df <- as.double(df)
   if (!is.null(along))
     check_string(along, nm_x = "along")
   con <- match.arg(con)
@@ -1713,7 +1915,8 @@ RW2_AR1 <- function(s_rw = 1,
                                scale_ar = scale_ar,
                                along = along,
                                con = con,
-                               nm = "RW2_AR1")
+                               nm = "RW2_AR1",
+                               df = df)
   else
     new_bage_prior_rw2zeroar(scale_rw = scale_rw,
                              sd_slope = sd_slope,
@@ -1725,7 +1928,8 @@ RW2_AR1 <- function(s_rw = 1,
                              scale_ar = scale_ar,
                              along = along,
                              con = con,
-                             nm = "RW2_AR1")
+                             nm = "RW2_AR1",
+                             df = df)
 }
 
 
@@ -1752,8 +1956,8 @@ RW2_AR1 <- function(s_rw = 1,
 #' Argument `s` controls the size of innovations in the random walk.
 #' Smaller values for `s` tend to give smoother series.
 #'
-#' Argument `sd` controls the sl size of innovations in the random walk.
-#' Smaller values for `s` tend to give smoother series.
+#' Argument `sd_slope` controls the size of the
+#' initial slope of the random walk.
 #'
 #' @section Mathematical details:
 #'
@@ -1762,14 +1966,14 @@ RW2_AR1 <- function(s_rw = 1,
 #' \deqn{\beta_1 \sim \text{N}(0, 1)}
 #' \deqn{\beta_2 \sim \text{N}(0, \mathtt{sd\_slope}^2)}
 #' \deqn{\beta_3 \sim \text{N}(2 \beta_2, \tau^2)}
-#' \deqn{\beta_j \sim \text{N}(2 \beta_{j-1} - \beta_{j-2}, \tau^2), \quad j = 3, \cdots, J}
+#' \deqn{\beta_j \sim \text{N}(2 \beta_{j-1} - \beta_{j-2}, \tau^2), \quad j = 4, \cdots, J}
 #'
 #' and when it is used with an interaction,
 #'
 #' \deqn{\beta_{u,1} \sim \text{N}(0, 1)}
 #' \deqn{\beta_{u,2} \sim \text{N}(0, \mathtt{sd\_slope}^2)}
 #' \deqn{\beta_{u,3} \sim \text{N}(2 \beta_{u,2}, \tau^2)}
-#' \deqn{\beta_{u,v} \sim \text{N}(2 \beta_{u,v-1} - \beta_{u,v-2}, \tau^2), \quad v = 3, \cdots, V}
+#' \deqn{\beta_{u,v} \sim \text{N}(2 \beta_{u,v-1} - \beta_{u,v-2}, \tau^2), \quad v = 4, \cdots, V}
 #' 
 #' where
 #' - \eqn{\pmb{\beta}} is a main effect or interaction;
@@ -1778,7 +1982,9 @@ RW2_AR1 <- function(s_rw = 1,
 #' - \eqn{u} denotes position within the 'by' variable(s) of the interaction.
 #'
 #' Parameter \eqn{\tau} has a half-normal prior
-#' \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2)}.
+#' \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2).}
+#'
+#' @inheritSection RW t-distributed innovations
 #'
 #' @inheritSection AR Constraints
 #' 
@@ -1786,6 +1992,7 @@ RW2_AR1 <- function(s_rw = 1,
 #' 
 #' @param sd_slope Standard deviation
 #' for initial slope of random walk. Default is `1`.
+#' Must be positive.
 #'
 #' @returns Object of class `"bage_prior_rw2infant"`.
 #'
@@ -1802,34 +2009,45 @@ RW2_AR1 <- function(s_rw = 1,
 #' @examples
 #' RW2_Infant()
 #' RW2_Infant(s = 0.1)
+#'
+#' ## t-distributed innovations
+#' RW2_Infant(df = 4)
 #' @export
 RW2_Infant <- function(s = 1,
                        sd_slope = 1,
-                       con = c("none", "by")) {
+                       con = c("none", "by"),
+                       df = NULL) {
   check_scale(s, nm_x = "s", zero_ok = FALSE)
   check_scale(sd_slope, nm_x = "sd_slope", zero_ok = FALSE)
+  check_df(df, nm_x = "df")
   scale <- as.double(s)
   sd_slope <- as.double(sd_slope)
+  if (!is.null(df))
+    df <- as.double(df)
   con <- match.arg(con)
   new_bage_prior_rw2infant(scale = scale,
                            sd_slope = sd_slope,
-                           con = con)
+                           con = con,
+                           df = df)
 }
 
 
 ## HAS_TESTS
 #' Second-Order Random Walk Prior with Seasonal Effect
 #'
-#' Use a second-oder random walk with
+#' Use a second-order random walk with
 #' seasonal effects as a model for
 #' a main effect, or use multiple second-order random walks,
 #' each with their own seasonal effects,
 #' as a model for an interaction.
-#' Typically used with temrs that involve time.
+#' Typically used with terms that involve time.
 #'
 #' If `RW2_Seas()` is used with an interaction,
 #' a separate series is constructed within each
 #' combination of the 'by' variables.
+#'
+#' The 'along' dimension must have length at least
+#' the larger of `n_seas` and 3.
 #'
 #' Argument `s` controls the size of innovations in the random walk.
 #' Smaller values for `s` tend to produce smoother series.
@@ -1844,13 +2062,18 @@ RW2_Infant <- function(s = 1,
 #' greater than `0` produces seasonal effects
 #' that evolve over time.
 #'
+#' Supplying a value for `df` gives the random walk
+#' t-distributed innovations. Seasonal effects
+#' are not affected: their innovations stay normal.
+#' See the section on t-distributed innovations below.
+#'
 #' @section Mathematical details:
 #'
 #' When `RW2_Seas()` is used with a main effect,
 #'
 #' \deqn{\beta_j = \alpha_j + \lambda_j, \quad j = 1, \cdots, J}
 #' \deqn{\alpha_1 \sim \text{N}(0, \mathtt{sd}^2)}
-#' \deqn{\alpha_2 \sim \text{N}(0, \mathtt{sd\_slope}^2)}
+#' \deqn{\alpha_2 \sim \text{N}(\alpha_1, \mathtt{sd\_slope}^2)}
 #' \deqn{\alpha_j \sim \text{N}(2 \alpha_{j-1} - \alpha_{j-2}, \tau^2), \quad j = 3, \cdots, J}
 #' \deqn{\lambda_j \sim \text{N}(0, \mathtt{sd\_seas}^2), \quad j = 1, \cdots, \mathtt{n\_seas} - 1}
 #' \deqn{\lambda_j = -\sum_{s=1}^{\mathtt{n\_seas} - 1} \lambda_{j - s}, \quad j = \mathtt{n\_seas}, 2 \mathtt{n\_seas}, \cdots}
@@ -1860,7 +2083,7 @@ RW2_Infant <- function(s = 1,
 #'
 #' \deqn{\beta_{u,v} = \alpha_{u,v} + \lambda_{u,v}, \quad v = 1, \cdots, V}
 #' \deqn{\alpha_{u,1} \sim \text{N}(0, \mathtt{sd}^2)}
-#' \deqn{\alpha_{u,2} \sim \text{N}(0, \mathtt{sd\_slope}^2)}
+#' \deqn{\alpha_{u,2} \sim \text{N}(\alpha_{u,1}, \mathtt{sd\_slope}^2)}
 #' \deqn{\alpha_{u,v} \sim \text{N}(2 \alpha_{u,v-1} - \alpha_{u,v-2}, \tau^2), \quad v = 3, \cdots, V}
 #' \deqn{\lambda_{u,v} \sim \text{N}(0, \mathtt{sd\_seas}^2), \quad v = 1, \cdots, \mathtt{n\_seas} - 1}
 #' \deqn{\lambda_{u,v} = -\sum_{s=1}^{\mathtt{n\_seas} - 1} \lambda_{u,v - s}, \quad v = \mathtt{n\_seas}, 2 \mathtt{n\_seas}, \cdots}
@@ -1875,19 +2098,22 @@ RW2_Infant <- function(s = 1,
 #' - \eqn{u} denotes position within the 'by' variable(s) of the interaction.
 #'
 #' Parameter \eqn{\omega} has a half-normal prior
-#' \deqn{\omega \sim \text{N}^+(0, \mathtt{s\_seas}^2)}.
+#' \deqn{\omega \sim \text{N}^+(0, \mathtt{s\_seas}^2).}
 #' If `s_seas` is set to 0, then \eqn{\omega} is 0,
 #' and the seasonal effects are fixed over time.
 #'
 #' Parameter \eqn{\tau} has a half-normal prior
-#' \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2)}.
+#' \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2).}
 #' 
+#' @inheritSection RW t-distributed innovations
+#'
 #' @inheritSection AR Constraints
 #'
 #' @inheritParams RW_Seas
 #' 
 #' @param sd_slope Standard deviation
 #' for initial slope of random walk. Default is `1`.
+#' Must be positive.
 #'
 #' @returns Object of class
 #' `"bage_prior_rw2randomseasvary"`,
@@ -1912,7 +2138,10 @@ RW2_Infant <- function(s = 1,
 #' RW2_Seas(n_seas = 4, s_seas = 1)
 #'
 #' ## first term in random walk fixed at 0
-#' RW2_Seas(n_seas = 4, s_seas = 1, sd = 0)       
+#' RW2_Seas(n_seas = 4, s_seas = 1, sd = 0)
+#'
+#' ## t-distributed innovations in random walk
+#' RW2_Seas(n_seas = 4, s_seas = 1, df = 4)
 #' @export
 RW2_Seas <- function(n_seas,
                      s_seas,
@@ -1921,23 +2150,23 @@ RW2_Seas <- function(n_seas,
                      sd_slope = 1,
                      sd_seas = 1,
                      along = NULL,
-                     con = c("none", "by")) {
-  poputils::check_n(n = n_seas,
-                    nm_n = "n_seas",
-                    min = 2L,
-                    max = NULL,
-                    divisible_by = NULL)
+                     con = c("none", "by"),
+                     df = NULL) {
+  check_n(n = n_seas, nm_n = "n_seas", min = 2L)
   check_scale(s, nm_x = "s", zero_ok = FALSE)
   check_scale(sd, nm_x = "sd", zero_ok = TRUE)
   check_scale(sd_slope, nm_x = "sd_slope", zero_ok = FALSE)
   check_scale(s_seas, nm_x = "s_seas", zero_ok = TRUE)
   check_scale(sd_seas, nm_x = "sd_seas", zero_ok = FALSE)
+  check_df(df, nm_x = "df")
   n_seas <- as.integer(n_seas)
   scale <- as.double(s)
   sd <- as.double(sd)
   sd_slope <- as.double(sd_slope)
   scale_seas = as.double(s_seas)
   sd_seas = as.double(sd_seas)
+  if (!is.null(df))
+    df <- as.double(df)
   if (!is.null(along))
     check_string(along, nm_x = "along")
   con <- match.arg(con)
@@ -1950,7 +2179,8 @@ RW2_Seas <- function(n_seas,
                                        sd = sd,
                                        sd_slope = sd_slope,
                                        along = along,
-                                       con = con)
+                                       con = con,
+                                       df = df)
     else
       new_bage_prior_rw2zeroseasvary(n_seas = n_seas,
                                      scale_seas = scale_seas,
@@ -1958,7 +2188,8 @@ RW2_Seas <- function(n_seas,
                                      scale = scale,
                                      sd_slope = sd_slope,
                                      along = along,
-                                     con = con)
+                                     con = con,
+                                     df = df)
   }
   else {
     if (sd > 0) 
@@ -1968,14 +2199,16 @@ RW2_Seas <- function(n_seas,
                                       sd = sd,
                                       sd_slope = sd_slope,
                                       along = along,
-                                      con = con)
+                                      con = con,
+                                      df = df)
     else
       new_bage_prior_rw2zeroseasfix(n_seas = n_seas,
                                     sd_seas = sd_seas,
                                     scale = scale,
                                     sd_slope = sd_slope,
                                     along = along,
-                                    con = con)
+                                    con = con,
+                                    df = df)
   }    
 }
 
@@ -1993,23 +2226,31 @@ RW2_Seas <- function(n_seas,
 #' each combination of the
 #' 'by' variables.
 #'
+#' The 'along' dimension must have length at least 4.
+#'
 #' @section Mathematical details:
 #'
 #' When `Sp()` is used with a main effect,
 #'
 #' \deqn{\pmb{\beta} = \pmb{X} \pmb{\alpha}}
 #'
-#' and when it is used with an interaction,
+#' where
+#' - \eqn{\pmb{\beta}} is the main effect;
+#' - \eqn{J} is the number of elements of \eqn{\pmb{\beta}};
+#' - \eqn{\pmb{X}} is a \eqn{J \times n} matrix of
+#'   spline basis functions; and
+#' - \eqn{n} is `n_comp`.
 #'
-#' \deqn{\pmb{\beta}_u = \pmb{X} \pmb{\alpha}_u}
+#' When `Sp()` is used with an interaction,
+#'
+#' \deqn{\pmb{\beta}_u = \pmb{X} \pmb{\alpha}_u, \quad u = 1, \cdots, U}
 #'
 #' where
-#' - \eqn{\pmb{\beta}} is the main effect or interaction, with \eqn{J} elements;
 #' - \eqn{\pmb{\beta}_u} is a subvector of \eqn{\pmb{\beta}} holding
-#'   values for the  \eqn{u}th combination of the 'by' variables;
-#' - \eqn{J} is the number of elements of \eqn{\pmb{\beta}};
-#' - \eqn{U} is the number of elements of \eqn{\pmb{\beta}_u};
-#' - \eqn{X} is a \eqn{J \times n} or \eqn{V \times n} matrix of
+#'   values for the \eqn{u}th combination of the 'by' variables;
+#' - \eqn{V} is the number of elements of \eqn{\pmb{\beta}_u};
+#' - \eqn{U} is the number of combinations of the 'by' variables;
+#' - \eqn{\pmb{X}} is a \eqn{V \times n} matrix of
 #'   spline basis functions; and
 #' - \eqn{n} is `n_comp`.
 #'
@@ -2019,12 +2260,15 @@ RW2_Seas <- function(n_seas,
 #' @inheritSection AR Constraints
 #' 
 #' @inheritParams AR
+#' @param s Scale for the prior for the innovations.
+#' Default is `1`. Must be positive.
 #' @param sd Standard deviation in prior for first
-#' element of random walk.
+#' element of random walk. Must be positive.
 #' @param sd_slope Standard deviation in prior
 #' for initial slope of random walk. Default is `1`.
+#' Must be positive.
 #' @param n_comp Number of spline basis functions (components)
-#' to use.
+#' to use. Must be at least 4.
 #'
 #' @returns An object of class `"bage_prior_spline"`.
 #'
@@ -2056,11 +2300,7 @@ Sp <- function(n_comp = NULL,
                along = NULL,
                con = c("none", "by")) {
   if (!is.null(n_comp)) {
-    poputils::check_n(n = n_comp,
-                      nm_n = "n_comp",
-                      min = 4L,
-                      max = NULL,
-                      divisible_by = NULL)
+    check_n(n = n_comp, nm_n = "n_comp", min = 4L)
     n_comp <- as.integer(n_comp)
   }
   check_scale(s, nm_x = "s", zero_ok = FALSE)
@@ -2125,12 +2365,21 @@ Sp <- function(n_comp = NULL,
 #'
 #' Option 1 is more flexible. Option 2 is
 #' more robust to sampling or measurement errors.
-#' Option 1 is obtained by setting the `joint`
-#' argument  to `FALSE`. Option 1
-#' is obtained by setting the `indep` argument to `TRUE`.
+#' Option 1 is obtained by setting the `indep`
+#' argument to `TRUE`. Option 2
+#' is obtained by setting the `indep` argument to `FALSE`.
 #' The default is `TRUE`.
 #' 
 #' @section Mathematical details:
+#'
+#' In the formulas below, \eqn{n} is the number of SVD
+#' components used by the prior. \eqn{\pmb{F}} or
+#' \eqn{\pmb{F}_s} is formed from the first \eqn{n}
+#' components. \eqn{\pmb{g}} or \eqn{\pmb{g}_s} is the
+#' offset calculated from those same \eqn{n} components.
+#' The scaled SVD stores a separate offset for every
+#' component count, and the prior uses the one for
+#' \eqn{n}.
 #'
 #' **Case 1: Term involving age and no other variables**
 #' 
@@ -2139,7 +2388,7 @@ Sp <- function(n_comp = NULL,
 #' \deqn{\pmb{\beta} = \pmb{F} \pmb{\alpha} + \pmb{g},}
 #'
 #' where
-#' - \eqn{\pmb{\beta}} is a main effect or interaction involving age;
+#' - \eqn{\pmb{\beta}} is an age main effect;
 #' - \eqn{J} is the number of elements of \eqn{\pmb{\beta}};
 #' - \eqn{n} is the number of components from the SVD;
 #' - \eqn{\pmb{F}} is a known matrix with dimension \eqn{J \times n}; and
@@ -2147,10 +2396,14 @@ Sp <- function(n_comp = NULL,
 #' 
 #' \eqn{\pmb{F}} and \eqn{\pmb{g}} are constructed from
 #' a large database of age-specific demographic estimates
-#' by performing an SVD and standardizing.
+#' by performing an SVD and standardizing. Standardizing
+#' uses the means and sample standard deviations of the
+#' \eqn{n} components in use, and \eqn{\pmb{g}} is the
+#' resulting offset for those components.
 #'
-#' The elements of \eqn{\pmb{\alpha}} have prior
-#' \deqn{\alpha_k \sim \text{N}(0, 1), \quad k = 1, \cdots, K.}
+#' \eqn{\pmb{\alpha}} has prior
+#' \deqn{\pmb{\alpha} \sim \text{N}(\pmb{0}, I_n),}
+#' where \eqn{I_n} is an \eqn{n \times n} identity matrix.
 #'
 #' **Case 2: Term involving age and non-sex, non-gender variable(s)**
 #'
@@ -2161,11 +2414,15 @@ Sp <- function(n_comp = NULL,
 #'
 #' where
 #' - \eqn{\pmb{\beta}_u} is a subvector of \eqn{\pmb{\beta}} holding
-#'   values for the  \eqn{u}th combination of the non-age variables;
+#'   values for the \eqn{u}th combination of the non-age variables;
 #' - \eqn{V} is the number of elements of \eqn{\pmb{\beta}_u};
 #' - \eqn{n} is the number of components from the SVD;
 #' - \eqn{\pmb{F}} is a known matrix with dimension \eqn{V \times n}; and
 #' - \eqn{\pmb{g}} is a known vector with \eqn{V} elements.
+#'
+#' \eqn{\pmb{\alpha}_u} has prior
+#' \deqn{\pmb{\alpha}_u \sim \text{N}(\pmb{0}, I_n),}
+#' where \eqn{I_n} is an \eqn{n \times n} identity matrix.
 #' 
 #' **Case 3: Term involving age, sex/gender, and no other variables**
 #'
@@ -2197,10 +2454,12 @@ Sp <- function(n_comp = NULL,
 #' - \eqn{\pmb{g}} is a known vector with \eqn{J} elements, with values
 #'   for all sexes/genders.
 #'
-#' The elements of \eqn{\pmb{\alpha}_s} and \eqn{\pmb{\alpha}} have prior
-#' \deqn{\alpha_k \sim \text{N}(0, 1).}
-#' 
-#' 
+#' \eqn{\pmb{\alpha}_s} and \eqn{\pmb{\alpha}} have prior
+#' \deqn{\pmb{\alpha}_s \sim \text{N}(\pmb{0}, I_n)}
+#' \deqn{\pmb{\alpha} \sim \text{N}(\pmb{0}, I_n),}
+#' where \eqn{I_n} is an \eqn{n \times n} identity matrix.
+#'
+
 #' **Case 4: Term involving age, sex/gender, and other variable(s)**
 #'
 #' When `SVD()` is used with an interaction that involves
@@ -2216,7 +2475,8 @@ Sp <- function(n_comp = NULL,
 #' \deqn{\pmb{\beta}_u = \pmb{F} \pmb{\alpha}_u + \pmb{g},}
 #'
 #' where
-#' - \eqn{\pmb{\beta}} is an interaction involving sex/gender;
+#' - \eqn{\pmb{\beta}} is an interaction involving age, sex/gender,
+#'   and other variables;
 #' - \eqn{\pmb{\beta}_{u,s}} is a subvector of \eqn{\pmb{\beta}},
 #'   holding values for sex/gender \eqn{s} for the \eqn{u}th
 #'   combination of the other variables;
@@ -2231,6 +2491,11 @@ Sp <- function(n_comp = NULL,
 #'   for all sexes/genders; and
 #' - \eqn{\pmb{g}} is a known vector with \eqn{V} elements, with values
 #'   for all sexes/genders.
+#'
+#' \eqn{\pmb{\alpha}_{u,s}} and \eqn{\pmb{\alpha}_u} have prior
+#' \deqn{\pmb{\alpha}_{u,s} \sim \text{N}(\pmb{0}, I_n)}
+#' \deqn{\pmb{\alpha}_u \sim \text{N}(\pmb{0}, I_n),}
+#' where \eqn{I_n} is an \eqn{n \times n} identity matrix.
 #' 
 #' @section Scaled SVDs of demographic databases in bage:
 #'
@@ -2238,14 +2503,14 @@ Sp <- function(n_comp = NULL,
 #' [Human Mortality Database](https://www.mortality.org).
 #' - \code{\link{HFD}} Fertility rates from the
 #' [Human Fertility Database](https://www.humanfertility.org).
-#' - \code{\link{LFP}} Labor forcce participation
+#' - \code{\link{LFP}} Labor force participation
 #' rates from the [OECD](https://data-explorer.oecd.org).
 #'
 #' @param ssvd Object of class `"bage_ssvd"`
 #' holding a scaled SVD. See below for scaled SVDs
 #' of databases currently available in \pkg{bage}.
 #' @param v Version of scaled SVD components
-#' to use. If no value is suppled, the most
+#' to use. If no value is supplied, the most
 #' recent version is used.
 #' @param n_comp Number of components from scaled SVD
 #' to use in modelling. The default is `3`.
@@ -2258,7 +2523,7 @@ Sp <- function(n_comp = NULL,
 #'
 #' @seealso
 #' - [SVD_AR()], [SVD_AR1()], [SVD_RW()], [SVD_RW2()] SVD priors for
-#'   for time-varying age profiles;
+#'   time-varying age profiles;
 #' - [RW()] Smoothing via random walk
 #' - [RW2()] Smoothing via second-order random walk
 #' - [Sp()] Smoothing via splines
@@ -2271,7 +2536,7 @@ Sp <- function(n_comp = NULL,
 #'
 #' @references
 #' - For details of the construction of
-#'   scaled SVDS see the
+#'   scaled SVDs see the
 #'   [Mathematical Details](https://bayesiandemography.github.io/bage/articles/vig02_math.html)
 #'   vignette
 #'
@@ -2307,7 +2572,7 @@ SVD <- function(ssvd,
 #' `SVD_AR()`, `SVD_AR1()`,
 #' `SVD_Lin()`,
 #' `SVD_RW()`, `SVD_RW2()`,
-#'  `SVD_DRW()`, and `SVD_RW2()`,
+#'  `SVD_DRW()`, and `SVD_DRW2()`
 #' priors assume that, in any given period,
 #' the age profiles or age-sex profiles for the quantity
 #' being modelled looks like they were drawn at random
@@ -2322,123 +2587,116 @@ SVD <- function(ssvd,
 #'
 #'
 #' @section Mathematical details:
-#' 
-#' When the interaction being modelled only involves
-#' age and time, or age, sex/gender, and time
-#' 
-#' \deqn{\pmb{\beta}_t = \pmb{F} \pmb{\alpha}_t + \pmb{g},}
 #'
-#' and when it involves other variables besides age, sex/gender, and time,
+#' An age-profile or age-sex profile in period \eqn{t}
+#' is a linear function of the SVD
+#' coefficients. The precise relationship
+#' depends on whether the term contains a
+#' sex or gender variable, whether it contains any further variables,
+#' and on `indep`:
 #'
-#' \deqn{\pmb{\beta}_{u,t} = \pmb{F} \pmb{\alpha}_{u,t} + \pmb{g},}
+#' |  | `indep = TRUE` | `indep = FALSE` |
+#' | --- | --- | --- |
+#' | No sex or gender, no other variables | \eqn{\pmb{\beta}_t = \pmb{F}\pmb{\alpha}_t + \pmb{g}} | \eqn{\pmb{\beta}_t = \pmb{F}\pmb{\alpha}_t + \pmb{g}} |
+#' | No sex or gender, and other variables | \eqn{\pmb{\beta}_{u,t} = \pmb{F}\pmb{\alpha}_{u,t} + \pmb{g}} | \eqn{\pmb{\beta}_{u,t} = \pmb{F}\pmb{\alpha}_{u,t} + \pmb{g}} |
+#' | Sex or gender, no other variables | \eqn{\pmb{\beta}_{s,t} = \pmb{F}_s\pmb{\alpha}_{s,t} + \pmb{g}_s} | \eqn{\pmb{\beta}_t = \pmb{F}\pmb{\alpha}_t + \pmb{g}} |
+#' | Sex or gender, and other variables | \eqn{\pmb{\beta}_{u,s,t} = \pmb{F}_s\pmb{\alpha}_{u,s,t} + \pmb{g}_s} | \eqn{\pmb{\beta}_{u,t} = \pmb{F}\pmb{\alpha}_{u,t} + \pmb{g}} |
 #'
 #' where
-#' - \eqn{\pmb{\beta}} is an interaction involving age, time, possibly sex/gender,
-#'   and possibly other variables;
-#' - \eqn{\pmb{\beta}_t} is a subvector of \eqn{\pmb{\beta}} holding
-#'   values for period \eqn{t};
-#' - \eqn{\pmb{\beta}_{u,t}} is a subvector of \eqn{\pmb{\beta}_t} holding
-#'   values for the  \eqn{u}th combination of the non-age, non-time,
-#'   non-sex/gender variables for period \eqn{t};
-#' - \eqn{\pmb{F}} is a known matrix; and
-#' - \eqn{\pmb{g}} is a known vector.
-#' 
-#' \eqn{\pmb{F}} and \eqn{\pmb{g}} are constructed from
+#' - \eqn{\pmb{\beta}_t} is an age profile or age-sex/gender
+#'   profile in period \eqn{t};
+#' - \eqn{\pmb{\beta}_{s,t}} is the age profile for sex/gender
+#'   \eqn{s} in period \eqn{t};
+#' - \eqn{\pmb{\beta}_{u,t}} is a profile in period \eqn{t} for the
+#'   \eqn{u}th combination of variables other than age, sex/gender,
+#'   and time;
+#' - \eqn{\pmb{\beta}_{u,s,t}} is a profile for sex/gender \eqn{s},
+#'   and the \eqn{u}th combination of variables other than age, sex/gender,
+#'   and time.
+#'
+#' \eqn{\pmb{F}}, \eqn{\pmb{F}_s}, \eqn{\pmb{g}},
+#' and \eqn{\pmb{g}_s} are constructed from
 #' a large database of age-specific demographic estimates
-#' by applying the singular value decomposition, and then standardizing.
+#' by performing an SVD and standardizing.
+#' \eqn{\pmb{g}} and \eqn{\pmb{g}_s} are the offsets calculated
+#' from the \eqn{n} components in use. The scaled SVD stores
+#' an offset for every component count, and the prior uses
+#' the one for \eqn{n}.
+#' They have the following form:
 #'
-#' With `SVD_AR()`, the prior for the \eqn{k}th element
-#' of \eqn{\pmb{\alpha}_t} or \eqn{\pmb{\alpha}_{u,t}} is
+#' |  | `indep = TRUE` | `indep = FALSE` |
+#' | --- | --- | --- |
+#' | No sex or gender, no other variables | \eqn{\pmb{F}} is \eqn{J \times n}; \eqn{\pmb{g}} has \eqn{J} elements | \eqn{\pmb{F}} is \eqn{J \times n}; \eqn{\pmb{g}} has \eqn{J} elements |
+#' | No sex or gender, and other variables | \eqn{\pmb{F}} is \eqn{V \times n}; \eqn{\pmb{g}} has \eqn{V} elements | \eqn{\pmb{F}} is \eqn{V \times n}; \eqn{\pmb{g}} has \eqn{V} elements |
+#' | Sex or gender, no other variables | \eqn{\pmb{F}_s} is \eqn{(J/S) \times n}; \eqn{\pmb{g}_s} has \eqn{J/S} elements | \eqn{\pmb{F}} is \eqn{J \times n}; \eqn{\pmb{g}} has \eqn{J} elements |
+#' | Sex or gender, and other variables | \eqn{\pmb{F}_s} is \eqn{(V/S) \times n}; \eqn{\pmb{g}_s} has \eqn{V/S} elements | \eqn{\pmb{F}} is \eqn{V \times n}; \eqn{\pmb{g}} has \eqn{V} elements |
 #'
-#' \deqn{\alpha_{k,t} = \phi_1 \alpha_{k,t-1} + \cdots + \phi_n \beta_{k,t-n} + \epsilon_{k,t}}
+#' - \eqn{J} is the number of elements of \eqn{\pmb{\beta}_t};
+#' - \eqn{V} is the number of elements of \eqn{\pmb{\beta}_{u,t}};
+#' - \eqn{S} is the number of sexes/genders; and
+#' - \eqn{n} is the number of components from the SVD.
 #'
-#' or
+#' Each coefficient vector obeys the recursion below. (Initial
+#' values are omitted.) When `indep` is `TRUE`, the same recursion
+#' applies to \eqn{\pmb{\alpha}_{s,t}} in place of \eqn{\pmb{\alpha}_t},
+#' and to \eqn{\pmb{\alpha}_{u,s,t}} in place of \eqn{\pmb{\alpha}_{u,t}}.
 #'
-#' \deqn{\alpha_{k,u,t} = \phi_1 \alpha_{k,u,t-1} + \cdots + \phi_n \beta_{k,u,t-n} + \epsilon_{k,u,t};}
+#' | Prior | No other variables | Other variables |
+#' | --- | --- | --- |
+#' | `SVD_RW()` | \eqn{\pmb{\alpha}_t = \pmb{\alpha}_{t-1} + \pmb{\epsilon}_t} | \eqn{\pmb{\alpha}_{u,t} = \pmb{\alpha}_{u,t-1} + \pmb{\epsilon}_{u,t}} |
+#' | `SVD_RW2()` | \eqn{\pmb{\alpha}_t = 2\pmb{\alpha}_{t-1} - \pmb{\alpha}_{t-2} + \pmb{\epsilon}_t} | \eqn{\pmb{\alpha}_{u,t} = 2\pmb{\alpha}_{u,t-1} - \pmb{\alpha}_{u,t-2} + \pmb{\epsilon}_{u,t}} |
+#' | `SVD_AR()` | \eqn{\pmb{\alpha}_t = \phi_1\pmb{\alpha}_{t-1} + \cdots + \phi_n\pmb{\alpha}_{t-n} + \pmb{\epsilon}_t} | \eqn{\pmb{\alpha}_{u,t} = \phi_1\pmb{\alpha}_{u,t-1} + \cdots + \phi_n\pmb{\alpha}_{u,t-n} + \pmb{\epsilon}_{u,t}} |
+#' | `SVD_AR1()` | \eqn{\pmb{\alpha}_t = \phi\pmb{\alpha}_{t-1} + \pmb{\epsilon}_t} | \eqn{\pmb{\alpha}_{u,t} = \phi\pmb{\alpha}_{u,t-1} + \pmb{\epsilon}_{u,t}} |
+#' | `SVD_DRW()` | \eqn{\pmb{\alpha}_t = \phi\pmb{\alpha}_{t-1} + \pmb{\epsilon}_t} | \eqn{\pmb{\alpha}_{u,t} = \phi\pmb{\alpha}_{u,t-1} + \pmb{\epsilon}_{u,t}} |
+#' | `SVD_DRW2()` | \eqn{\pmb{\alpha}_t = \pmb{\alpha}_{t-1} + \phi(\pmb{\alpha}_{t-1} - \pmb{\alpha}_{t-2}) + \pmb{\epsilon}_t} | \eqn{\pmb{\alpha}_{u,t} = \pmb{\alpha}_{u,t-1} + \phi(\pmb{\alpha}_{u,t-1} - \pmb{\alpha}_{u,t-2}) + \pmb{\epsilon}_{u,t}} |
+#' | `SVD_Lin()` | \eqn{\pmb{\alpha}_t = (t - (T+1)/2)\pmb{\eta} + \pmb{\epsilon}_t} | \eqn{\pmb{\alpha}_{u,t} = (t - (T+1)/2)\pmb{\eta} + \pmb{\epsilon}_{u,t}} |
 #'
-#' with `SVD_AR1()`, it is
+#' \eqn{\pmb{\eta}} is the \eqn{n}-vector of slopes, with one element
+#' per component. The time dimension in `SVD_RW()` must have length
+#' at least 2.
 #'
-#' \deqn{\alpha_{k,t} = \phi \alpha_{k,t-1} + \epsilon_{k,t}}
-#'
-#' or
-#'
-#' \deqn{\alpha_{k,u,t} = \phi \alpha_{k,u,t-1} + \epsilon_{k,u,t};}
-#'
-#' with `SVD_Lin()`, it is
-#'
-#' \deqn{\alpha_{k,t} = (t - (T+1)/2) \eta + \epsilon_{k,t}}
-#' 
-#' or
-#'
-#' \deqn{\alpha_{k,u,t} = (t - (T+1)/2) \eta + \epsilon_{k,u,t};}
-#' 
-#' with `SVD_RW()`, it is
-#'
-#' \deqn{\alpha_{k,t} = \alpha_{k,t-1} + \epsilon_{k,t}}
-#'
-#' or
-#'
-#' \deqn{\alpha_{k,u,t} = \alpha_{k,u,t-1} + \epsilon_{k,u,t};}
-#' 
-#' and with `SVD_RW2()`, it is
-#'
-#' \deqn{\alpha_{k,t} = 2 \alpha_{k,t-1} - \alpha_{k,t-2} + \epsilon_{k,t}}
-#'
-#' or
-#'
-#' \deqn{\alpha_{k,u,t} = 2 \alpha_{k,u,t-1} - \alpha_{k,u,t-2} + \epsilon_{k,u,t};}
-#' 
-#' with `SVD_DRW()`, it is
-#'
-#' \deqn{\alpha_{k,t} = \phi \alpha_{k,t-1} + \epsilon_{k,t}}
-#'
-#' or
-#'
-#' \deqn{\alpha_{k,u,t} = \phi \alpha_{k,u,t-1} + \epsilon_{k,u,t};}
-#'
-#' and with `SVD_DRW2()`, it is
-#'
-#' \deqn{\alpha_{k,t} = \alpha_{k,t-1} + \phi (\alpha_{k,t-1} - \alpha_{k,t-2}) + \epsilon_{k,t}}
-#'
-#' or
-#'
-#' \deqn{\alpha_{k,u,t} = \alpha_{k,u,t-1} + \phi (\alpha_{k,u,t-1} - \alpha_{k,u,t-2}) + \epsilon_{k,u,t}.}
-#'
-#' `SVD_AR1()` and `SVD_DRW()` are almost but not quite identical.
-#' In `SVD_AR1()`, the variance of \eqn{\epsilon_t}
-#' is chosen so that \eqn{\alpha_t} has marginal variance \eqn{\tau^2},
-#' while in `SVD_DRW()`, \eqn{\epsilon_t} has variance \eqn{\tau^2}.
-#'
-#' For details on the time series models, see [AR()], [AR1()],
-#' [Lin()], [RW()], [RW2()], [DRW()], and [DRW2()].
+#' For details on the time series models, including the initial values,
+#' see [AR()], [AR1()], [Lin()], [RW()], [RW2()], [DRW()], and [DRW2()].
 #' 
 #' @inheritSection AR Constraints
 #'
 #' @inheritSection SVD Scaled SVDs of demographic databases in bage
 #'
+#' @inheritSection RW t-distributed innovations
 #'
 #' @inheritParams SVD
-#' @param n_coef Number of AR coefficients in `SVD_RW()`.
-#' @param s Scale for standard deviations terms.
-#' Default is `1`. Can be `0` in `SVD_Lin()`.
+#' @param n_coef Number of AR coefficients in `SVD_AR()`.
+#' @param s Scale for the standard deviation in the time series model.
+#' Smaller values concentrate the coefficients more tightly around
+#' the mean of that model. See the help for the corresponding
+#' time series prior. Default is `1`. Must be positive, except in
+#' `SVD_Lin()`, where it can be `0`.
 #' @param sd Standard deviation
 #' of initial value for random walks. Default is `1`.
 #' Can be `0`.
 #' @param mean_slope Mean in prior for initial
 #' slope. Default is `0`.
 #' @param sd_slope Standard deviation in prior
-#' for initial slope. Default is `1`.
+#' for initial slope. Default is `1`. Must be positive.
 #' @param shape1,shape2 Parameters for prior
-#' for coefficients in `SVD_AR()`, `SVD_AR1()`,
-#' `SVD_DRW()`, and `SVD_DRW2()`.
-#' Defaults are `5` and `5`.
+#' for partial autocorrelations in `SVD_AR()`, and for
+#' coefficients in `SVD_AR1()`, `SVD_DRW()`, and `SVD_DRW2()`.
+#' Defaults are `5` and `5`. Must be positive.
 #' @param min,max Minimum and maximum values
 #' for autocorrelation coefficient in `SVD_AR1()`,
 #' `SVD_DRW()`, and `SVD_DRW2()`.
 #' Defaults are `0.8` and `0.98`.
+#' Must lie between `-1` and `1`.
+#' The coefficient lies strictly between these values.
 #' @param con Constraints on parameters.
 #' Current choices are `"none"` and `"by"`.
 #' Default is `"none"`. See below for details.
+#' @param df Degrees of freedom for innovations
+#' in `SVD_RW()`, `SVD_RW2()`, `SVD_DRW()`, and `SVD_DRW2()`.
+#' If `NULL` (the default), innovations are
+#' normally distributed. If a positive number,
+#' possibly `Inf`, innovations have a t distribution
+#' with `df` degrees of freedom. See below for details.
 #'
 #' @returns An object inheriting from class
 #' `"bage_prior"`.
@@ -2460,13 +2718,15 @@ SVD <- function(ssvd,
 #'
 #' @references
 #' - For details of the construction of
-#'   scaled SVDS see the
+#'   scaled SVDs see the
 #'   [Mathematical Details](https://bayesiandemography.github.io/bage/articles/vig02_math.html)
 #'   article
 #'
 #' @examples
 #' SVD_AR1(HMD)
 #' SVD_RW(HMD, n_comp = 2)
+#' SVD_RW(HMD, df = 4)
+#' SVD_DRW(HMD, df = 4)
 #' SVD_RW2(HMD, indep = FALSE)
 #' SVD_Lin(HMD, s = 0)
 #' @export
@@ -2485,11 +2745,7 @@ SVD_AR <- function(ssvd,
   check_n_comp_svd(n_comp = n_comp, ssvd = ssvd)
   n_comp <- as.integer(n_comp)
   check_flag(x = indep, nm_x = "indep")
-  poputils::check_n(n = n_coef,
-                    nm_n = "n_coef",
-                    min = 1L,
-                    max = NULL,
-                    divisible_by = NULL)
+  check_n(n = n_coef, nm_n = "n_coef")
   check_scale(x = s, nm_x = "s", zero_ok = FALSE)
   check_scale(shape1, nm_x = "shape1", zero_ok = FALSE)
   check_scale(shape2, nm_x = "shape2", zero_ok = FALSE)
@@ -2569,7 +2825,8 @@ SVD_DRW <- function(ssvd,
                     max = 0.98,
                     shape1 = 5,
                     shape2 = 5,
-                    con = c("none", "by")) {
+                    con = c("none", "by"),
+                    df = NULL) {
   nm_ssvd <- deparse1(substitute(ssvd))
   check_is_ssvd(x = ssvd, nm_x = "ssvd")
   check_v_ssvd(v = v, ssvd = ssvd, nm_ssvd = nm_ssvd)
@@ -2581,6 +2838,7 @@ SVD_DRW <- function(ssvd,
   check_min_max_ar(min = min, max = max)
   check_scale(shape1, nm_x = "shape1", zero_ok = FALSE)
   check_scale(shape2, nm_x = "shape2", zero_ok = FALSE)
+  check_df(df, nm_x = "df")
   con <- match.arg(con)
   scale <- as.double(s)
   sd <- as.double(sd)
@@ -2588,6 +2846,8 @@ SVD_DRW <- function(ssvd,
   max <- as.double(max)
   shape1 <- as.double(shape1)
   shape2 <- as.double(shape2)
+  if (!is.null(df))
+    df <- as.double(df)
   if (sd > 0)
     new_bage_prior_svd_drwrandom(ssvd = ssvd,
                                  v = v,
@@ -2600,7 +2860,8 @@ SVD_DRW <- function(ssvd,
                                  shape2 = shape2,
                                  min = min,
                                  max = max,
-                                 con = con)
+                                 con = con,
+                                 df = df)
   else
     new_bage_prior_svd_drwzero(ssvd = ssvd,
                                v = v,
@@ -2612,7 +2873,8 @@ SVD_DRW <- function(ssvd,
                                shape2 = shape2,
                                min = min,
                                max = max,
-                               con = con)
+                               con = con,
+                               df = df)
 }
 
 ## HAS_TESTS
@@ -2629,7 +2891,8 @@ SVD_DRW2 <- function(ssvd,
                      max = 0.98,
                      shape1 = 5,
                      shape2 = 5,
-                     con = c("none", "by")) {
+                     con = c("none", "by"),
+                     df = NULL) {
   nm_ssvd <- deparse1(substitute(ssvd))
   check_is_ssvd(x = ssvd, nm_x = "ssvd")
   check_v_ssvd(v = v, ssvd = ssvd, nm_ssvd = nm_ssvd)
@@ -2637,11 +2900,12 @@ SVD_DRW2 <- function(ssvd,
   n_comp <- as.integer(n_comp)
   check_flag(x = indep, nm_x = "indep")
   check_scale(s, nm_x = "s", zero_ok = FALSE)
-  check_scale(sd, nm_x = "s", zero_ok = TRUE)
+  check_scale(sd, nm_x = "sd", zero_ok = TRUE)
   check_scale(sd_slope, nm_x = "sd_slope", zero_ok = FALSE)
   check_min_max_ar(min = min, max = max)
   check_scale(shape1, nm_x = "shape1", zero_ok = FALSE)
   check_scale(shape2, nm_x = "shape2", zero_ok = FALSE)
+  check_df(df, nm_x = "df")
   con <- match.arg(con)
   scale <- as.double(s)
   sd <- as.double(sd)
@@ -2650,6 +2914,8 @@ SVD_DRW2 <- function(ssvd,
   max <- as.double(max)
   shape1 <- as.double(shape1)
   shape2 <- as.double(shape2)
+  if (!is.null(df))
+    df <- as.double(df)
   if (sd > 0)
     new_bage_prior_svd_drw2random(ssvd = ssvd,
                                   v = v,
@@ -2663,7 +2929,8 @@ SVD_DRW2 <- function(ssvd,
                                   shape2 = shape2,
                                   min = min,
                                   max = max,
-                                  con = con)
+                                  con = con,
+                                  df = df)
   else
     new_bage_prior_svd_drw2zero(ssvd = ssvd,
                                 v = v,
@@ -2676,7 +2943,8 @@ SVD_DRW2 <- function(ssvd,
                                 shape2 = shape2,
                                 min = min,
                                 max = max,
-                                con = con)
+                                con = con,
+                                df = df)
 }
 
 ## HAS_TESTS
@@ -2733,7 +3001,8 @@ SVD_RW <- function(ssvd,
                    indep = TRUE,
                    s = 1,
                    sd = 1,
-                   con = c("none", "by")) {
+                   con = c("none", "by"),
+                   df = NULL) {
   nm_ssvd <- deparse1(substitute(ssvd))
   check_is_ssvd(x = ssvd, nm_x = "ssvd")
   check_v_ssvd(v = v, ssvd = ssvd, nm_ssvd = nm_ssvd)
@@ -2742,9 +3011,12 @@ SVD_RW <- function(ssvd,
   check_flag(x = indep, nm_x = "indep")
   check_scale(s, nm_x = "s", zero_ok = FALSE)
   check_scale(sd, nm_x = "sd", zero_ok = TRUE)
+  check_df(df, nm_x = "df")
   con <- match.arg(con)
   scale <- as.double(s)
   sd <- as.double(sd)
+  if (!is.null(df))
+    df <- as.double(df)
   if (sd > 0)
     new_bage_prior_svd_rwrandom(ssvd = ssvd,
                                 v = v,
@@ -2753,7 +3025,8 @@ SVD_RW <- function(ssvd,
                                 indep = indep,
                                 scale = scale,
                                 sd = sd,
-                                con = con)
+                                con = con,
+                                df = df)
   else
     new_bage_prior_svd_rwzero(ssvd = ssvd,
                               v = v,
@@ -2761,7 +3034,8 @@ SVD_RW <- function(ssvd,
                               n_comp = n_comp,
                               indep = indep,
                               scale = scale,
-                              con = con)
+                              con = con,
+                              df = df)
 }
 
 ## HAS_TESTS
@@ -2774,7 +3048,8 @@ SVD_RW2 <- function(ssvd,
                     s = 1,
                     sd = 1,
                     sd_slope = 1,
-                    con = c("none", "by")) {
+                    con = c("none", "by"),
+                    df = NULL) {
   nm_ssvd <- deparse1(substitute(ssvd))
   check_is_ssvd(x = ssvd, nm_x = "ssvd")
   check_v_ssvd(v = v, ssvd = ssvd, nm_ssvd = nm_ssvd)
@@ -2782,12 +3057,15 @@ SVD_RW2 <- function(ssvd,
   n_comp <- as.integer(n_comp)
   check_flag(x = indep, nm_x = "indep")
   check_scale(s, nm_x = "s", zero_ok = FALSE)
-  check_scale(sd, nm_x = "s", zero_ok = TRUE)
+  check_scale(sd, nm_x = "sd", zero_ok = TRUE)
   check_scale(sd_slope, nm_x = "sd_slope", zero_ok = FALSE)
+  check_df(df, nm_x = "df")
   con <- match.arg(con)
   scale <- as.double(s)
   sd <- as.double(sd)
   sd_slope <- as.double(sd_slope)
+  if (!is.null(df))
+    df <- as.double(df)
   if (sd > 0)
     new_bage_prior_svd_rw2random(ssvd = ssvd,
                                  v = v,
@@ -2797,7 +3075,8 @@ SVD_RW2 <- function(ssvd,
                                  scale = scale,
                                  sd = sd,
                                  sd_slope = sd_slope,
-                                 con = con)
+                                 con = con,
+                                 df = df)
   else
     new_bage_prior_svd_rw2zero(ssvd = ssvd,
                                v = v,
@@ -2806,7 +3085,8 @@ SVD_RW2 <- function(ssvd,
                                indep = indep,
                                scale = scale,
                                sd_slope = sd_slope,
-                               con = con)
+                               con = con,
+                               df = df)
 }
 
 
@@ -2867,14 +3147,9 @@ new_bage_prior_drwrandom <- function(scale,
                                      min,
                                      max,
                                      along,
-                                     con) {
+                                     con,
+                                     df) {
   ans <- list(i_prior = 28L,
-              const = c(scale = scale,
-                        sd = sd,
-                        shape1 = shape1,
-                        shape2 = shape2,
-                        min = min,
-                        max = max),
               specific = list(scale = scale,
                               sd = sd,
                               shape1 = shape1,
@@ -2882,7 +3157,8 @@ new_bage_prior_drwrandom <- function(scale,
                               min = min,
                               max = max,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_drwrandom", "bage_prior")
   ans
 }
@@ -2894,20 +3170,17 @@ new_bage_prior_drwzero <- function(scale,
                                    min,
                                    max,
                                    along,
-                                   con) {
+                                   con,
+                                   df) {
   ans <- list(i_prior = 27L,
-              const = c(scale = scale,
-                        shape1 = shape1,
-                        shape2 = shape2,
-                        min = min,
-                        max = max),
               specific = list(scale = scale,
                               shape1 = shape1,
                               shape2 = shape2,
                               min = min,
                               max = max,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_drwzero", "bage_prior")
   ans
 }
@@ -2921,15 +3194,9 @@ new_bage_prior_drw2random <- function(scale,
                                       min,
                                       max,
                                       along,
-                                      con) {
+                                      con,
+                                      df) {
   ans <- list(i_prior = 30L,
-              const = c(scale = scale,
-                        sd = sd,
-                        sd_slope = sd_slope,
-                        shape1 = shape1,
-                        shape2 = shape2,
-                        min = min,
-                        max = max),
               specific = list(scale = scale,
                               sd = sd,
                               sd_slope = sd_slope,
@@ -2938,7 +3205,8 @@ new_bage_prior_drw2random <- function(scale,
                               min = min,
                               max = max,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_drw2random", "bage_prior")
   ans
 }
@@ -2951,14 +3219,9 @@ new_bage_prior_drw2zero <- function(scale,
                                     min,
                                     max,
                                     along,
-                                    con) {
+                                    con,
+                                    df) {
   ans <- list(i_prior = 29L,
-              const = c(scale = scale,
-                        sd_slope = sd_slope,
-                        shape1 = shape1,
-                        shape2 = shape2,
-                        min = min,
-                        max = max),
               specific = list(scale = scale,
                               sd_slope = sd_slope,
                               shape1 = shape1,
@@ -2966,7 +3229,8 @@ new_bage_prior_drw2zero <- function(scale,
                               min = min,
                               max = max,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_drw2zero", "bage_prior")
   ans
 }
@@ -3074,14 +3338,14 @@ new_bage_prior_normfixed <- function(sd) {
 new_bage_prior_rwrandom <- function(scale,
                                     sd,
                                     along,
-                                    con) {
+                                    con,
+                                    df) {
   ans <- list(i_prior = 19L,
-              const = c(scale = scale,
-                        sd = sd),
               specific = list(scale = scale,
                               sd = sd,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_rwrandom", "bage_prior")
   ans
 }
@@ -3092,18 +3356,16 @@ new_bage_prior_rwrandomseasfix <- function(n_seas,
                                            scale,
                                            sd,
                                            along,
-                                           con) {
+                                           con,
+                                           df) {
   ans <- list(i_prior = 20L,
-              const = c(n_seas = n_seas,       ## put season-related quantities at beginning
-                        sd_seas = sd_seas,
-                        scale = scale,
-                        sd = sd),
               specific = list(n_seas = n_seas, ## put season-related quantities at beginning
                               sd_seas = sd_seas,
                               scale = scale,
                               sd = sd,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_rwrandomseasfix", "bage_prior")
   ans
 }
@@ -3115,20 +3377,17 @@ new_bage_prior_rwrandomseasvary <- function(n_seas,
                                             scale,
                                             sd,
                                             along,
-                                            con) {
+                                            con,
+                                            df) {
   ans <- list(i_prior = 21L,
-              const = c(n_seas = n_seas,       ## put season-related quantities at beginning
-                        scale_seas = scale_seas,
-                        sd_seas = sd_seas,
-                        scale = scale,
-                        sd = sd),
               specific = list(n_seas = n_seas, ## put season-related quantities at beginning
                               scale_seas = scale_seas,
                               sd_seas = sd_seas,
                               scale = scale,
                               sd = sd,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_rwrandomseasvary", "bage_prior")
   ans
 }
@@ -3136,12 +3395,13 @@ new_bage_prior_rwrandomseasvary <- function(n_seas,
 ## HAS_TESTS
 new_bage_prior_rwzero <- function(scale,
                                   along,
-                                  con) {
+                                  con,
+                                  df) {
   ans <- list(i_prior = 6L,
-              const = c(scale = scale),
               specific = list(scale = scale,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_rwzero", "bage_prior")
   ans
 }
@@ -3151,16 +3411,15 @@ new_bage_prior_rwzeroseasfix <- function(n_seas,
                                          sd_seas,
                                          scale,
                                          along,
-                                         con) {
+                                         con,
+                                         df) {
   ans <- list(i_prior = 10L,
-              const = c(n_seas = n_seas,       ## put season-related quantities at beginning
-                        sd_seas = sd_seas,
-                        scale = scale),
               specific = list(n_seas = n_seas, ## put season-related quantities at beginning
                               sd_seas = sd_seas,
                               scale = scale,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_rwzeroseasfix", "bage_prior")
   ans
 }
@@ -3171,18 +3430,16 @@ new_bage_prior_rwzeroseasvary <- function(n_seas,
                                           sd_seas,
                                           scale,
                                           along,
-                                          con) {
+                                          con,
+                                          df) {
   ans <- list(i_prior = 11L,
-              const = c(n_seas = n_seas,       ## put season-related quantities at beginning
-                        scale_seas = scale_seas,
-                        sd_seas = sd_seas,
-                        scale = scale),
               specific = list(n_seas = n_seas, ## put season-related quantities at beginning
                               scale_seas = scale_seas,
                               sd_seas = sd_seas,
                               scale = scale,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_rwzeroseasvary", "bage_prior")
   ans
 }
@@ -3191,14 +3448,14 @@ new_bage_prior_rwzeroseasvary <- function(n_seas,
 ## HAS_TESTS
 new_bage_prior_rw2infant <- function(scale,
                                      sd_slope,
-                                     con) {
+                                     con,
+                                     df) {
     ans <- list(i_prior = 18L,
-                const = c(scale = scale,
-                          sd_slope = sd_slope),
                 specific = list(scale = scale,
                                 sd_slope = sd_slope,
                                 along = NULL,
-                                con = con))
+                                con = con,
+                                df = df))
     class(ans) <- c("bage_prior_rw2infant", "bage_prior")
     ans
 }
@@ -3208,16 +3465,15 @@ new_bage_prior_rw2random <- function(scale,
                                      sd,
                                      sd_slope,
                                      along,
-                                     con) {
+                                     con,
+                                     df) {
   ans <- list(i_prior = 22L,
-              const = c(scale = scale,
-                        sd = sd,
-                        sd_slope = sd_slope),
               specific = list(scale = scale,
                               sd = sd,
                               sd_slope = sd_slope,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_rw2random", "bage_prior")
   ans
 }
@@ -3234,16 +3490,9 @@ new_bage_prior_rw2randomar <- function(scale_rw,
                                        scale_ar,
                                        along,
                                        con,
-                                       nm) {
+                                       nm,
+                                       df) {
   ans <- list(i_prior = 37L,
-              const = c(scale_rw = scale_rw,
-                        sd = sd,
-                        sd_slope = sd_slope,
-                        shape1 = shape1,
-                        shape2 = shape2,
-                        min = min,
-                        max = max,
-                        scale_ar = scale_ar),
               specific = list(scale_rw = scale_rw,
                               sd = sd,
                               sd_slope = sd_slope,
@@ -3255,7 +3504,8 @@ new_bage_prior_rw2randomar <- function(scale_rw,
                               scale_ar = scale_ar,
                               along = along,
                               con = con,
-                              nm = nm))
+                              nm = nm,
+                              df = df))
   class(ans) <- c("bage_prior_rw2randomar", "bage_prior")
   ans
 }
@@ -3268,20 +3518,17 @@ new_bage_prior_rw2randomseasfix <- function(n_seas,
                                             sd,
                                             sd_slope,
                                             along,
-                                            con) {
+                                            con,
+                                            df) {
   ans <- list(i_prior = 23L,
-              const = c(n_seas = n_seas,       ## put season-related quantities at beginning
-                        sd_seas = sd_seas,
-                        scale = scale,
-                        sd = sd,
-                        sd_slope = sd_slope),
               specific = list(n_seas = n_seas, ## put season-related quantities at beginning
                               sd_seas = sd_seas,
                               scale = scale,
                               sd = sd,
                               sd_slope = sd_slope,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_rw2randomseasfix", "bage_prior")
   ans
 }
@@ -3294,14 +3541,9 @@ new_bage_prior_rw2randomseasvary <- function(n_seas,
                                              sd,
                                              sd_slope,
                                              along,
-                                             con) {
+                                             con,
+                                             df) {
   ans <- list(i_prior = 24L,
-              const = c(n_seas = n_seas,       ## put season-related quantities at beginning
-                        scale_seas = scale_seas,
-                        sd_seas = sd_seas,
-                        scale = scale,
-                        sd = sd,
-                        sd_slope = sd_slope),
               specific = list(n_seas = n_seas, ## put season-related quantities at beginning
                               scale_seas = scale_seas,
                               sd_seas = sd_seas,
@@ -3309,7 +3551,8 @@ new_bage_prior_rw2randomseasvary <- function(n_seas,
                               sd = sd,
                               sd_slope = sd_slope,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_rw2randomseasvary", "bage_prior")
   ans
 }
@@ -3318,14 +3561,14 @@ new_bage_prior_rw2randomseasvary <- function(n_seas,
 new_bage_prior_rw2zero <- function(scale,
                                    sd_slope,
                                    along,
-                                   con) {
+                                   con,
+                                   df) {
   ans <- list(i_prior = 7L,
-              const = c(scale = scale,
-                        sd_slope = sd_slope),
               specific = list(scale = scale,
                               sd_slope = sd_slope,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_rw2zero", "bage_prior")
   ans
 }
@@ -3342,15 +3585,9 @@ new_bage_prior_rw2zeroar <- function(scale_rw,
                                      scale_ar,
                                      along,
                                      con,
-                                     nm) {
+                                     nm,
+                                     df) {
   ans <- list(i_prior = 38L,
-              const = c(scale_rw = scale_rw,
-                        sd_slope = sd_slope,
-                        shape1 = shape1,
-                        shape2 = shape2,
-                        min = min,
-                        max = max,
-                        scale_ar = scale_ar),
               specific = list(scale_rw = scale_rw,
                               sd_slope = sd_slope,
                               n_coef = n_coef,
@@ -3361,7 +3598,8 @@ new_bage_prior_rw2zeroar <- function(scale_rw,
                               scale_ar = scale_ar,
                               along = along,
                               con = con,
-                              nm = nm))
+                              nm = nm,
+                              df = df))
   class(ans) <- c("bage_prior_rw2zeroar", "bage_prior")
   ans
 }
@@ -3373,18 +3611,16 @@ new_bage_prior_rw2zeroseasfix <- function(n_seas,
                                           scale,
                                           sd_slope,
                                           along,
-                                          con) {
+                                          con,
+                                          df) {
   ans <- list(i_prior = 12L,
-              const = c(n_seas = n_seas,       ## put season-related quantities at beginning
-                        sd_seas = sd_seas,
-                        scale = scale,
-                        sd_slope = sd_slope),
               specific = list(n_seas = n_seas, ## put season-related quantities at beginning
                               sd_seas = sd_seas,
                               scale = scale,
                               sd_slope = sd_slope,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_rw2zeroseasfix", "bage_prior")
   ans
 }
@@ -3396,20 +3632,17 @@ new_bage_prior_rw2zeroseasvary <- function(n_seas,
                                            scale,
                                            sd_slope,
                                            along,
-                                           con) {
+                                           con,
+                                           df) {
   ans <- list(i_prior = 13L,
-              const = c(n_seas = n_seas,       ## put season-related quantities at beginning
-                        scale_seas = scale_seas,
-                        sd_seas = sd_seas,
-                        scale = scale,
-                        sd_slope = sd_slope),
               specific = list(n_seas = n_seas, ## put season-related quantities at beginning
                               scale_seas = scale_seas,
                               sd_seas = sd_seas,
                               scale = scale,
                               sd_slope = sd_slope,
                               along = along,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_rw2zeroseasvary", "bage_prior")
   ans
 }
@@ -3502,14 +3735,9 @@ new_bage_prior_svd_drwrandom <- function(ssvd,
                                          shape2,
                                          min,
                                          max,
-                                         con) {
+                                         con,
+                                         df) {
   ans <- list(i_prior = 33L,
-              const = c(scale = scale,
-                        sd = sd,
-                        shape1 = shape1,
-                        shape2 = shape2,
-                        min = min,
-                        max = max),
               specific = list(ssvd = ssvd,
                               v = v,
                               nm_ssvd = nm_ssvd,
@@ -3522,7 +3750,8 @@ new_bage_prior_svd_drwrandom <- function(ssvd,
                               min = min,
                               max = max,
                               along = NULL,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_svd_drwrandom", "bage_prior")
   ans
 }
@@ -3538,13 +3767,9 @@ new_bage_prior_svd_drwzero <- function(ssvd,
                                        shape2,
                                        min,
                                        max,
-                                       con) {
+                                       con,
+                                       df) {
   ans <- list(i_prior = 31L,
-              const = c(scale = scale,
-                        shape1 = shape1,
-                        shape2 = shape2,
-                        min = min,
-                        max = max),
               specific = list(ssvd = ssvd,
                               v = v,
                               nm_ssvd = nm_ssvd,
@@ -3556,7 +3781,8 @@ new_bage_prior_svd_drwzero <- function(ssvd,
                               min = min,
                               max = max,
                               along = NULL,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_svd_drwzero", "bage_prior")
   ans
 }
@@ -3574,15 +3800,9 @@ new_bage_prior_svd_drw2random <- function(ssvd,
                                          shape2,
                                          min,
                                          max,
-                                         con) {
+                                         con,
+                                          df) {
   ans <- list(i_prior = 34L,
-              const = c(scale = scale,
-                        sd = sd,
-                        sd_slope = sd_slope,
-                        shape1 = shape1,
-                        shape2 = shape2,
-                        min = min,
-                        max = max),
               specific = list(ssvd = ssvd,
                               v = v,
                               nm_ssvd = nm_ssvd,
@@ -3596,7 +3816,8 @@ new_bage_prior_svd_drw2random <- function(ssvd,
                               min = min,
                               max = max,
                               along = NULL,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_svd_drw2random", "bage_prior")
   ans
 }
@@ -3609,19 +3830,14 @@ new_bage_prior_svd_drw2zero <- function(ssvd,
                                         n_comp,
                                         indep,
                                         scale,
+                                        sd_slope,
                                         shape1,
-                                        sd_slope = sd_slope,
                                         shape2,
                                         min,
                                         max,
-                                        con) {
+                                        con,
+                                        df) {
   ans <- list(i_prior = 32L,
-              const = c(scale = scale,
-                        sd_slope = sd_slope,
-                        shape1 = shape1,
-                        shape2 = shape2,
-                        min = min,
-                        max = max),
               specific = list(ssvd = ssvd,
                               v = v,
                               nm_ssvd = nm_ssvd,
@@ -3634,7 +3850,8 @@ new_bage_prior_svd_drw2zero <- function(ssvd,
                               min = min,
                               max = max,
                               along = NULL,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_svd_drw2zero", "bage_prior")
   ans
 }
@@ -3700,10 +3917,9 @@ new_bage_prior_svd_rwrandom <- function(ssvd,
                                         indep,
                                         scale,
                                         sd,
-                                        con) {
+                                        con,
+                                        df) {
   ans <- list(i_prior = 25L,
-              const = c(scale = scale,
-                        sd = sd),
               specific = list(ssvd = ssvd,
                               v = v,
                               nm_ssvd = nm_ssvd,
@@ -3712,7 +3928,8 @@ new_bage_prior_svd_rwrandom <- function(ssvd,
                               scale = scale,
                               sd = sd,
                               along = NULL,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_svd_rwrandom", "bage_prior")
   ans
 }
@@ -3724,9 +3941,9 @@ new_bage_prior_svd_rwzero <- function(ssvd,
                                       n_comp,
                                       indep,
                                       scale,
-                                      con) {
+                                      con,
+                                      df) {
   ans <- list(i_prior = 15L,
-              const = c(scale = scale),
               specific = list(ssvd = ssvd,
                               v = v,
                               nm_ssvd = nm_ssvd,
@@ -3734,7 +3951,8 @@ new_bage_prior_svd_rwzero <- function(ssvd,
                               indep = indep,
                               scale = scale,
                               along = NULL,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_svd_rwzero", "bage_prior")
   ans
 }
@@ -3749,11 +3967,9 @@ new_bage_prior_svd_rw2random <- function(ssvd,
                                          scale,
                                          sd,
                                          sd_slope,
-                                         con) {
+                                         con,
+                                         df) {
   ans <- list(i_prior = 26L,
-              const = c(scale = scale,
-                        sd = sd,
-                        sd_slope = sd_slope),
               specific = list(ssvd = ssvd,
                               v = v,
                               nm_ssvd = nm_ssvd,
@@ -3763,7 +3979,8 @@ new_bage_prior_svd_rw2random <- function(ssvd,
                               sd = sd,
                               sd_slope = sd_slope,
                               along = NULL,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_svd_rw2random", "bage_prior")
   ans
 }
@@ -3776,10 +3993,9 @@ new_bage_prior_svd_rw2zero <- function(ssvd,
                                        indep,
                                        scale,
                                        sd_slope,
-                                       con) {
+                                       con,
+                                       df) {
   ans <- list(i_prior = 16L,
-              const = c(scale = scale,
-                        sd_slope = sd_slope),
               specific = list(ssvd = ssvd,
                               v = v,
                               nm_ssvd = nm_ssvd,
@@ -3788,7 +4004,8 @@ new_bage_prior_svd_rw2zero <- function(ssvd,
                               scale = scale,
                               sd_slope = sd_slope,
                               along = NULL,
-                              con = con))
+                              con = con,
+                              df = df))
   class(ans) <- c("bage_prior_svd_rw2zero", "bage_prior")
   ans
 }

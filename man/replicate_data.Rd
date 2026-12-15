@@ -63,7 +63,7 @@ then (ii) conditional on these hyper-parameters,
 drawing values for the rates or probabilities,
 and finally (iii) conditional on these
 rates or probabilities, drawing values for the
-outcome variable. The `"expected" option
+outcome variable. The \code{"expected"} option
 is only possible in Poisson and binomial models,
 and only when dispersion is non-zero.
 }
@@ -76,17 +76,32 @@ a model than the \code{"fitted"} option,
 since "fitted" values are weighted averages
 of the "expected" values and the original
 data.
+
+With no dispersion term, \code{condition_on = "expected"}
+is rejected and the outcome is drawn from \eqn{\mu_i}.
+A normal model uses one replicate distribution,
+and a supplied value for \code{condition_on} is unused.
+The outcome is drawn on the original scale, with mean
+\eqn{\bar{y} + s\mu_i} and variance
+\eqn{\bar{w} s^2 \xi^2 / w_i}.
 }
 
-\section{Data models for outcomes}{
+\section{Data models and confidentialization}{
 
 
 If a \link[=datamods]{data model} has been provided for
-the outcome variable, then creation of replicate
-data will include a step where errors are added
-to outcomes. For instance, if a \link[=set_confidential_rr3]{rr3}
-data model is used, then \code{replicate_data()} rounds
-the outcomes to base 3.
+the outcome variable, \code{replicate_data()} draws the
+observed outcome from the true replicate outcome.
+\link[=set_confidential_rr3]{Confidentialization} is then
+applied to that observed outcome. With random rounding
+to base 3, the replicate outcomes are rounded to a
+multiple of 3.
+
+An exposure data model is available for a Poisson model
+and requires dispersion 0. The replicate outcome is
+drawn using a posterior draw of the true exposure.
+The exposure column in the returned data remains the
+original observed exposure.
 }
 
 \examples{
@@ -103,12 +118,12 @@ rep_data |>
   group_by(.replicate) |>
   count(wt = injuries)
 
-## when the overall model includes an rr3 data model,
+## when the overall model includes RR3 confidentialization,
 ## replicate data are rounded to base 3
 mod_pois(injuries ~ age:sex + ethnicity + year,
          data = nzl_injuries,
          exposure = popn) |>
-  set_datamod_outcome_rr3() |>
+  set_confidential_rr3() |>
   fit() |>
   replicate_data()
 }

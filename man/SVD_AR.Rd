@@ -46,7 +46,8 @@ SVD_DRW(
   max = 0.98,
   shape1 = 5,
   shape2 = 5,
-  con = c("none", "by")
+  con = c("none", "by"),
+  df = NULL
 )
 
 SVD_DRW2(
@@ -61,7 +62,8 @@ SVD_DRW2(
   max = 0.98,
   shape1 = 5,
   shape2 = 5,
-  con = c("none", "by")
+  con = c("none", "by"),
+  df = NULL
 )
 
 SVD_Lin(
@@ -82,7 +84,8 @@ SVD_RW(
   indep = TRUE,
   s = 1,
   sd = 1,
-  con = c("none", "by")
+  con = c("none", "by"),
+  df = NULL
 )
 
 SVD_RW2(
@@ -93,7 +96,8 @@ SVD_RW2(
   s = 1,
   sd = 1,
   sd_slope = 1,
-  con = c("none", "by")
+  con = c("none", "by"),
+  df = NULL
 )
 }
 \arguments{
@@ -102,7 +106,7 @@ holding a scaled SVD. See below for scaled SVDs
 of databases currently available in \pkg{bage}.}
 
 \item{v}{Version of scaled SVD components
-to use. If no value is suppled, the most
+to use. If no value is supplied, the most
 recent version is used.}
 
 \item{n_comp}{Number of components from scaled SVD
@@ -113,15 +117,18 @@ combined SVDs in terms involving sex or gender.
 Default is \code{TRUE}.
 See below for details.}
 
-\item{n_coef}{Number of AR coefficients in \code{SVD_RW()}.}
+\item{n_coef}{Number of AR coefficients in \code{SVD_AR()}.}
 
-\item{s}{Scale for standard deviations terms.
-Default is \code{1}. Can be \code{0} in \code{SVD_Lin()}.}
+\item{s}{Scale for the standard deviation in the time series model.
+Smaller values concentrate the coefficients more tightly around
+the mean of that model. See the help for the corresponding
+time series prior. Default is \code{1}. Must be positive, except in
+\code{SVD_Lin()}, where it can be \code{0}.}
 
 \item{shape1, shape2}{Parameters for prior
-for coefficients in \code{SVD_AR()}, \code{SVD_AR1()},
-\code{SVD_DRW()}, and \code{SVD_DRW2()}.
-Defaults are \code{5} and \code{5}.}
+for partial autocorrelations in \code{SVD_AR()}, and for
+coefficients in \code{SVD_AR1()}, \code{SVD_DRW()}, and \code{SVD_DRW2()}.
+Defaults are \code{5} and \code{5}. Must be positive.}
 
 \item{con}{Constraints on parameters.
 Current choices are \code{"none"} and \code{"by"}.
@@ -130,14 +137,23 @@ Default is \code{"none"}. See below for details.}
 \item{min, max}{Minimum and maximum values
 for autocorrelation coefficient in \code{SVD_AR1()},
 \code{SVD_DRW()}, and \code{SVD_DRW2()}.
-Defaults are \code{0.8} and \code{0.98}.}
+Defaults are \code{0.8} and \code{0.98}.
+Must lie between \code{-1} and \code{1}.
+The coefficient lies strictly between these values.}
 
 \item{sd}{Standard deviation
 of initial value for random walks. Default is \code{1}.
 Can be \code{0}.}
 
+\item{df}{Degrees of freedom for innovations
+in \code{SVD_RW()}, \code{SVD_RW2()}, \code{SVD_DRW()}, and \code{SVD_DRW2()}.
+If \code{NULL} (the default), innovations are
+normally distributed. If a positive number,
+possibly \code{Inf}, innovations have a t distribution
+with \code{df} degrees of freedom. See below for details.}
+
 \item{sd_slope}{Standard deviation in prior
-for initial slope. Default is \code{1}.}
+for initial slope. Default is \code{1}. Must be positive.}
 
 \item{mean_slope}{Mean in prior for initial
 slope. Default is \code{0}.}
@@ -155,7 +171,7 @@ sex/gender and time, where the coefficients evolve over time.
 \code{SVD_AR()}, \code{SVD_AR1()},
 \code{SVD_Lin()},
 \code{SVD_RW()}, \code{SVD_RW2()},
-\code{SVD_DRW()}, and \code{SVD_RW2()},
+\code{SVD_DRW()}, and \code{SVD_DRW2()}
 priors assume that, in any given period,
 the age profiles or age-sex profiles for the quantity
 being modelled looks like they were drawn at random
@@ -172,96 +188,78 @@ they were obtained from the
 \section{Mathematical details}{
 
 
-When the interaction being modelled only involves
-age and time, or age, sex/gender, and time
+An age-profile or age-sex profile in period \eqn{t}
+is a linear function of the SVD
+coefficients. The precise relationship
+depends on whether the term contains a
+sex or gender variable, whether it contains any further variables,
+and on \code{indep}:\tabular{lll}{
+    \tab \code{indep = TRUE} \tab \code{indep = FALSE} \cr
+   No sex or gender, no other variables \tab \eqn{\pmb{\beta}_t = \pmb{F}\pmb{\alpha}_t + \pmb{g}} \tab \eqn{\pmb{\beta}_t = \pmb{F}\pmb{\alpha}_t + \pmb{g}} \cr
+   No sex or gender, and other variables \tab \eqn{\pmb{\beta}_{u,t} = \pmb{F}\pmb{\alpha}_{u,t} + \pmb{g}} \tab \eqn{\pmb{\beta}_{u,t} = \pmb{F}\pmb{\alpha}_{u,t} + \pmb{g}} \cr
+   Sex or gender, no other variables \tab \eqn{\pmb{\beta}_{s,t} = \pmb{F}_s\pmb{\alpha}_{s,t} + \pmb{g}_s} \tab \eqn{\pmb{\beta}_t = \pmb{F}\pmb{\alpha}_t + \pmb{g}} \cr
+   Sex or gender, and other variables \tab \eqn{\pmb{\beta}_{u,s,t} = \pmb{F}_s\pmb{\alpha}_{u,s,t} + \pmb{g}_s} \tab \eqn{\pmb{\beta}_{u,t} = \pmb{F}\pmb{\alpha}_{u,t} + \pmb{g}} \cr
+}
 
-\deqn{\pmb{\beta}_t = \pmb{F} \pmb{\alpha}_t + \pmb{g},}
-
-and when it involves other variables besides age, sex/gender, and time,
-
-\deqn{\pmb{\beta}_{u,t} = \pmb{F} \pmb{\alpha}_{u,t} + \pmb{g},}
 
 where
 \itemize{
-\item \eqn{\pmb{\beta}} is an interaction involving age, time, possibly sex/gender,
-and possibly other variables;
-\item \eqn{\pmb{\beta}_t} is a subvector of \eqn{\pmb{\beta}} holding
-values for period \eqn{t};
-\item \eqn{\pmb{\beta}_{u,t}} is a subvector of \eqn{\pmb{\beta}_t} holding
-values for the  \eqn{u}th combination of the non-age, non-time,
-non-sex/gender variables for period \eqn{t};
-\item \eqn{\pmb{F}} is a known matrix; and
-\item \eqn{\pmb{g}} is a known vector.
+\item \eqn{\pmb{\beta}_t} is an age profile or age-sex/gender
+profile in period \eqn{t};
+\item \eqn{\pmb{\beta}_{s,t}} is the age profile for sex/gender
+\eqn{s} in period \eqn{t};
+\item \eqn{\pmb{\beta}_{u,t}} is a profile in period \eqn{t} for the
+\eqn{u}th combination of variables other than age, sex/gender,
+and time;
+\item \eqn{\pmb{\beta}_{u,s,t}} is a profile for sex/gender \eqn{s},
+and the \eqn{u}th combination of variables other than age, sex/gender,
+and time.
 }
 
-\eqn{\pmb{F}} and \eqn{\pmb{g}} are constructed from
+\eqn{\pmb{F}}, \eqn{\pmb{F}_s}, \eqn{\pmb{g}},
+and \eqn{\pmb{g}_s} are constructed from
 a large database of age-specific demographic estimates
-by applying the singular value decomposition, and then standardizing.
+by performing an SVD and standardizing.
+\eqn{\pmb{g}} and \eqn{\pmb{g}_s} are the offsets calculated
+from the \eqn{n} components in use. The scaled SVD stores
+an offset for every component count, and the prior uses
+the one for \eqn{n}.
+They have the following form:\tabular{lll}{
+    \tab \code{indep = TRUE} \tab \code{indep = FALSE} \cr
+   No sex or gender, no other variables \tab \eqn{\pmb{F}} is \eqn{J \times n}; \eqn{\pmb{g}} has \eqn{J} elements \tab \eqn{\pmb{F}} is \eqn{J \times n}; \eqn{\pmb{g}} has \eqn{J} elements \cr
+   No sex or gender, and other variables \tab \eqn{\pmb{F}} is \eqn{V \times n}; \eqn{\pmb{g}} has \eqn{V} elements \tab \eqn{\pmb{F}} is \eqn{V \times n}; \eqn{\pmb{g}} has \eqn{V} elements \cr
+   Sex or gender, no other variables \tab \eqn{\pmb{F}_s} is \eqn{(J/S) \times n}; \eqn{\pmb{g}_s} has \eqn{J/S} elements \tab \eqn{\pmb{F}} is \eqn{J \times n}; \eqn{\pmb{g}} has \eqn{J} elements \cr
+   Sex or gender, and other variables \tab \eqn{\pmb{F}_s} is \eqn{(V/S) \times n}; \eqn{\pmb{g}_s} has \eqn{V/S} elements \tab \eqn{\pmb{F}} is \eqn{V \times n}; \eqn{\pmb{g}} has \eqn{V} elements \cr
+}
 
-With \code{SVD_AR()}, the prior for the \eqn{k}th element
-of \eqn{\pmb{\alpha}_t} or \eqn{\pmb{\alpha}_{u,t}} is
+\itemize{
+\item \eqn{J} is the number of elements of \eqn{\pmb{\beta}_t};
+\item \eqn{V} is the number of elements of \eqn{\pmb{\beta}_{u,t}};
+\item \eqn{S} is the number of sexes/genders; and
+\item \eqn{n} is the number of components from the SVD.
+}
 
-\deqn{\alpha_{k,t} = \phi_1 \alpha_{k,t-1} + \cdots + \phi_n \beta_{k,t-n} + \epsilon_{k,t}}
+Each coefficient vector obeys the recursion below. (Initial
+values are omitted.) When \code{indep} is \code{TRUE}, the same recursion
+applies to \eqn{\pmb{\alpha}_{s,t}} in place of \eqn{\pmb{\alpha}_t},
+and to \eqn{\pmb{\alpha}_{u,s,t}} in place of \eqn{\pmb{\alpha}_{u,t}}.\tabular{lll}{
+   Prior \tab No other variables \tab Other variables \cr
+   \code{SVD_RW()} \tab \eqn{\pmb{\alpha}_t = \pmb{\alpha}_{t-1} + \pmb{\epsilon}_t} \tab \eqn{\pmb{\alpha}_{u,t} = \pmb{\alpha}_{u,t-1} + \pmb{\epsilon}_{u,t}} \cr
+   \code{SVD_RW2()} \tab \eqn{\pmb{\alpha}_t = 2\pmb{\alpha}_{t-1} - \pmb{\alpha}_{t-2} + \pmb{\epsilon}_t} \tab \eqn{\pmb{\alpha}_{u,t} = 2\pmb{\alpha}_{u,t-1} - \pmb{\alpha}_{u,t-2} + \pmb{\epsilon}_{u,t}} \cr
+   \code{SVD_AR()} \tab \eqn{\pmb{\alpha}_t = \phi_1\pmb{\alpha}_{t-1} + \cdots + \phi_n\pmb{\alpha}_{t-n} + \pmb{\epsilon}_t} \tab \eqn{\pmb{\alpha}_{u,t} = \phi_1\pmb{\alpha}_{u,t-1} + \cdots + \phi_n\pmb{\alpha}_{u,t-n} + \pmb{\epsilon}_{u,t}} \cr
+   \code{SVD_AR1()} \tab \eqn{\pmb{\alpha}_t = \phi\pmb{\alpha}_{t-1} + \pmb{\epsilon}_t} \tab \eqn{\pmb{\alpha}_{u,t} = \phi\pmb{\alpha}_{u,t-1} + \pmb{\epsilon}_{u,t}} \cr
+   \code{SVD_DRW()} \tab \eqn{\pmb{\alpha}_t = \phi\pmb{\alpha}_{t-1} + \pmb{\epsilon}_t} \tab \eqn{\pmb{\alpha}_{u,t} = \phi\pmb{\alpha}_{u,t-1} + \pmb{\epsilon}_{u,t}} \cr
+   \code{SVD_DRW2()} \tab \eqn{\pmb{\alpha}_t = \pmb{\alpha}_{t-1} + \phi(\pmb{\alpha}_{t-1} - \pmb{\alpha}_{t-2}) + \pmb{\epsilon}_t} \tab \eqn{\pmb{\alpha}_{u,t} = \pmb{\alpha}_{u,t-1} + \phi(\pmb{\alpha}_{u,t-1} - \pmb{\alpha}_{u,t-2}) + \pmb{\epsilon}_{u,t}} \cr
+   \code{SVD_Lin()} \tab \eqn{\pmb{\alpha}_t = (t - (T+1)/2)\pmb{\eta} + \pmb{\epsilon}_t} \tab \eqn{\pmb{\alpha}_{u,t} = (t - (T+1)/2)\pmb{\eta} + \pmb{\epsilon}_{u,t}} \cr
+}
 
-or
 
-\deqn{\alpha_{k,u,t} = \phi_1 \alpha_{k,u,t-1} + \cdots + \phi_n \beta_{k,u,t-n} + \epsilon_{k,u,t};}
+\eqn{\pmb{\eta}} is the \eqn{n}-vector of slopes, with one element
+per component. The time dimension in \code{SVD_RW()} must have length
+at least 2.
 
-with \code{SVD_AR1()}, it is
-
-\deqn{\alpha_{k,t} = \phi \alpha_{k,t-1} + \epsilon_{k,t}}
-
-or
-
-\deqn{\alpha_{k,u,t} = \phi \alpha_{k,u,t-1} + \epsilon_{k,u,t};}
-
-with \code{SVD_Lin()}, it is
-
-\deqn{\alpha_{k,t} = (t - (T+1)/2) \eta + \epsilon_{k,t}}
-
-or
-
-\deqn{\alpha_{k,u,t} = (t - (T+1)/2) \eta + \epsilon_{k,u,t};}
-
-with \code{SVD_RW()}, it is
-
-\deqn{\alpha_{k,t} = \alpha_{k,t-1} + \epsilon_{k,t}}
-
-or
-
-\deqn{\alpha_{k,u,t} = \alpha_{k,u,t-1} + \epsilon_{k,u,t};}
-
-and with \code{SVD_RW2()}, it is
-
-\deqn{\alpha_{k,t} = 2 \alpha_{k,t-1} - \alpha_{k,t-2} + \epsilon_{k,t}}
-
-or
-
-\deqn{\alpha_{k,u,t} = 2 \alpha_{k,u,t-1} - \alpha_{k,u,t-2} + \epsilon_{k,u,t};}
-
-with \code{SVD_DRW()}, it is
-
-\deqn{\alpha_{k,t} = \phi \alpha_{k,t-1} + \epsilon_{k,t}}
-
-or
-
-\deqn{\alpha_{k,u,t} = \phi \alpha_{k,u,t-1} + \epsilon_{k,u,t};}
-
-and with \code{SVD_DRW2()}, it is
-
-\deqn{\alpha_{k,t} = \alpha_{k,t-1} + \phi (\alpha_{k,t-1} - \alpha_{k,t-2}) + \epsilon_{k,t}}
-
-or
-
-\deqn{\alpha_{k,u,t} = \alpha_{k,u,t-1} + \phi (\alpha_{k,u,t-1} - \alpha_{k,u,t-2}) + \epsilon_{k,u,t}.}
-
-\code{SVD_AR1()} and \code{SVD_DRW()} are almost but not quite identical.
-In \code{SVD_AR1()}, the variance of \eqn{\epsilon_t}
-is chosen so that \eqn{\alpha_t} has marginal variance \eqn{\tau^2},
-while in \code{SVD_DRW()}, \eqn{\epsilon_t} has variance \eqn{\tau^2}.
-
-For details on the time series models, see \code{\link[=AR]{AR()}}, \code{\link[=AR1]{AR1()}},
-\code{\link[=Lin]{Lin()}}, \code{\link[=RW]{RW()}}, \code{\link[=RW2]{RW2()}}, \code{\link[=DRW]{DRW()}}, and \code{\link[=DRW2]{DRW2()}}.
+For details on the time series models, including the initial values,
+see \code{\link[=AR]{AR()}}, \code{\link[=AR1]{AR1()}}, \code{\link[=Lin]{Lin()}}, \code{\link[=RW]{RW()}}, \code{\link[=RW2]{RW2()}}, \code{\link[=DRW]{DRW()}}, and \code{\link[=DRW2]{DRW2()}}.
 }
 
 \section{Constraints}{
@@ -283,7 +281,9 @@ Current options for \code{con} are:
 \item \code{"by"} Only used in interaction terms that include 'along' and
 'by' dimensions. Within each value of the 'along'
 dimension, terms across each 'by' dimension are constrained
-to sum to 0.
+to sum to 0. When the term is the sum of two series, such as a
+random walk and a seasonal effect, or a random walk and an AR
+series, each series sums to zero as well.
 }
 }
 
@@ -294,21 +294,51 @@ to sum to 0.
 \href{https://www.mortality.org}{Human Mortality Database}.
 \item \code{\link{HFD}} Fertility rates from the
 \href{https://www.humanfertility.org}{Human Fertility Database}.
-\item \code{\link{LFP}} Labor forcce participation
+\item \code{\link{LFP}} Labor force participation
 rates from the \href{https://data-explorer.oecd.org}{OECD}.
 }
+}
+
+\section{t-distributed innovations}{
+
+
+By default, innovations in the random walk
+are normally distributed. Supplying a value for \code{df}
+replaces the normal distribution with a t distribution:
+each term of the form \eqn{\text{N}(m, \tau^2)}
+in the model for innovations becomes
+\eqn{\text{t}_{\mathtt{df}}(m, \tau^2)}. Other parts of the
+model, such as initial values, are unaffected.
+
+With t-distributed innovations, most steps in the
+random walk are similar in size to steps with
+normal innovations, but occasional steps are much larger.
+Setting \code{df} to small values (especially
+values of 2 or less) can cause
+\link[=fit.bage_mod]{fit()} to fail.
+
+When \code{df} is supplied, \eqn{\tau} is a scale
+parameter, rather than a standard deviation, and
+is labelled \code{"scale"} rather than \code{"sd"}
+in the output of \link[=components.bage_mod]{components()}.
+When \code{df} is greater than 2, the standard deviation
+of the innovations is
+\eqn{\tau \sqrt{\mathtt{df} / (\mathtt{df} - 2)}}.
+Otherwise it is infinite.
 }
 
 \examples{
 SVD_AR1(HMD)
 SVD_RW(HMD, n_comp = 2)
+SVD_RW(HMD, df = 4)
+SVD_DRW(HMD, df = 4)
 SVD_RW2(HMD, indep = FALSE)
 SVD_Lin(HMD, s = 0)
 }
 \references{
 \itemize{
 \item For details of the construction of
-scaled SVDS see the
+scaled SVDs see the
 \href{https://bayesiandemography.github.io/bage/articles/vig02_math.html}{Mathematical Details}
 article
 }

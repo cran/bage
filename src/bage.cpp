@@ -11,6 +11,8 @@ using namespace tmbutils;
 
 constexpr double LOG_ONE_THIRD  = -1.0986122886681098;
 constexpr double LOG_TWO_THIRDS = -0.4054651081081644;
+// Degrees of freedom representing normal random-walk innovations
+constexpr double DF_NORMAL = std::numeric_limits<double>::infinity();
 
 
 // Alias for dynamic matrix ---------------------------------------------------
@@ -107,7 +109,7 @@ vector<Type> alpha_randomseasfix(const vector<Type>& effectfree,
 	ans[i_alpha] -= seas[i_seas];
       }
       else {
-	ans[i_along] += seas_sum[i_by];
+	ans[i_alpha] += seas_sum[i_by];
       }
     }
   }
@@ -272,7 +274,7 @@ Type log_dbinom_rr3(Type x,
 		    Type prob) {
   Type ans = dbinom(x, size, prob, true);
   if (asDouble(x) >= 2.0)
-    ans += logspace_add(ans,
+    ans = logspace_add(ans,
 			LOG_ONE_THIRD
 			+ dbinom(x - Type(2), size, prob, true));
   if (asDouble(x) >= 1.0)
@@ -316,7 +318,7 @@ Type log_dnbinom_rr3(Type x,
 		     Type prob) {
   Type ans = dnbinom(x, size, prob, true);
   if (asDouble(x) >= 2.0)
-    ans += logspace_add(ans,
+    ans = logspace_add(ans,
 			LOG_ONE_THIRD
 			+ dnbinom(x - Type(2), size, prob, true));
   if (asDouble(x) >= 1.0)
@@ -338,7 +340,7 @@ Type log_dnbinom_mu_rr3(Type x,
 			Type mu) {
   Type ans = dnbinom_mu(x, size, mu, true);
   if (asDouble(x) >= 2.0)
-    ans += logspace_add(ans,
+    ans = logspace_add(ans,
 			LOG_ONE_THIRD
 			+ dnbinom_mu(x - Type(2), size, mu, true));
   if (asDouble(x) >= 1.0)
@@ -454,6 +456,72 @@ Type log_dskellam_rr3(Type x, Type mu1, Type mu2) {
 }
 
 
+// Random-walk innovations ----------------------------------------------------
+
+// Log density of an innovation in a random walk.
+// Normal with sd 'sd_innov' when 'df' is infinite,
+// otherwise t with 'df' degrees of freedom and
+// scale 'sd_innov'. 'df' is data (a constant),
+// so branching on it is safe for automatic
+// differentiation. Mirrors R function 'draw_innov()'.
+template <class Type>
+Type log_dinnov(Type x,
+		Type sd_innov,
+		Type df) {
+  if (std::isfinite(asDouble(df)))
+    return dt(x / sd_innov, df, true) - log(sd_innov);
+  else
+    return dnorm(x, Type(0), sd_innov, true);
+}
+
+// Insert degrees of freedom for normal innovations
+// after the first element ('scale') of a vector of
+// constants for a random walk. Used by priors that
+// pass constants on to 'logpost_rw2random()' but
+// do not (yet) have a 'df' of their own.
+template <class Type>
+vector<Type> insert_df_normal(const vector<Type>& consts) {
+  int n = consts.size();
+  vector<Type> ans(n + 1);
+  ans[0] = consts[0];
+  ans[1] = Type(DF_NORMAL);
+  for (int i = 1; i < n; i++)
+    ans[i + 1] = consts[i];
+  return ans;
+}
+
+
+// AR priors ------------------------------------------------------------------
+
+// Convert partial autocorrelations to AR coefficients,
+// using the Durbin-Levinson recursion:
+//   phi^(1) = r_1, and for k = 2, ..., K,
+//   phi^(k)_j = phi^(k-1)_j - r_k phi^(k-1)_(k-j), j < k,
+//   phi^(k)_k = r_k.
+// If every r_k lies in (-1, 1), the AR process is stationary.
+// Mirrors R function 'pacf_to_ar()'.
+template <class Type>
+vector<Type> pacf_to_ar(const vector<Type>& pacf) {
+  int n_coef = pacf.size();
+  vector<Type> ans(n_coef);
+  vector<Type> prev(n_coef);
+  ans[0] = pacf[0];
+  for (int k = 1; k < n_coef; k++) {
+    for (int j = 0; j < k; j++)
+      prev[j] = ans[j];
+    for (int j = 0; j < k; j++)
+      ans[j] = prev[j] - pacf[k] * prev[k - 1 - j];
+    ans[k] = pacf[k];
+  }
+  return ans;
+}
+
+// Log posterior for AR prior, parameterised
+// by partial autocorrelations, which guarantees
+// stationarity. Partial autocorrelations have
+// shifted Beta priors, with limits 'min' and 'max'.
+// 'sd' is the marginal standard deviation of the
+// AR process.
 template <class Type>
 Type logpost_ar_inner(const vector<Type>& effectfree,
 		      const vector<Type>& hyper,
@@ -467,38 +535,108 @@ Type logpost_ar_inner(const vector<Type>& effectfree,
   int n_along = matrix_along_by_effectfree.rows();
   int n_by = matrix_along_by_effectfree.cols();
   int n_coef = hyper.size() - 1;
-  vector<Type> logit_coef = hyper.head(n_coef);
+  vector<Type> logit_pacf = hyper.head(n_coef);
   Type log_sd = hyper[n_coef];
-  vector<Type> coef_raw = invlogit(logit_coef);
-  vector<Type> coef = (max - min) * coef_raw + min;
+  vector<Type> pacf_raw = invlogit(logit_pacf);
+  vector<Type> pacf = (max - min) * pacf_raw + min;
+  vector<Type> coef = pacf_to_ar(pacf);
   Type sd = exp(log_sd);
   Type ans = Type(0);
-  ans += dbeta(coef_raw, shape1, shape2, true).sum() +
-    (log(coef_raw) + log1p(-coef_raw)).sum();
+  ans += dbeta(pacf_raw, shape1, shape2, true).sum() +
+    (log(pacf_raw) + log1p(-pacf_raw)).sum();
   ans += dnorm(sd, Type(0), scale, true) + log_sd;
+  SCALE_t< ARk_t<Type> > neg_loglik = SCALE(ARk(coef), sd);
   for (int i_by = 0; i_by < n_by; i_by++) {
     vector<Type> effect_along(n_along);
     for (int i_along = 0; i_along < n_along; i_along++) {
       int i = matrix_along_by_effectfree(i_along, i_by);
       effect_along[i_along] = effectfree[i];
     }
-    ans -= SCALE(ARk(coef), sd)(effect_along); // ARk returns neg log-lik
+    ans -= neg_loglik(effect_along);
   }
   return ans;
 }
 
+// Fixed seasonal effects, where 'seas' holds the first n_seas - 1
+// seasonal effects of each series (classes with sd > 0)
 template <class Type>
-Type logpost_seasfix(const vector<Type>& seas,
-		     const vector<Type>& consts) {
+Type logpost_seasfix_random(const vector<Type>& seas,
+			    const vector<Type>& consts) {
   Type sd_seas = consts[1];
   return dnorm(seas, Type(0), sd_seas, true).sum();
 }
 
+// Fixed seasonal effects, where 'seas' holds seasonal effects 2 to
+// n_seas - 1 of each series, measured relative to the first, which
+// equals the first element of the series in 'effectfree' (classes
+// with sd = 0). The prior for the first seasonal effect is supplied
+// by the random walk.
 template <class Type>
-Type logpost_seasvary(const vector<Type>& seas,
-		      const vector<Type>& hyper,
-		      const vector<Type>& consts,
-		      const matrix<int>& matrix_along_by_effectfree) {
+Type logpost_seasfix_zero(const vector<Type>& seas,
+			  const vector<Type>& effectfree,
+			  const vector<Type>& consts,
+			  const matrix<int>& matrix_along_by_effectfree) {
+  int n_seas = CppAD::Integer(consts[0]);
+  Type sd_seas = consts[1];
+  int n_by = matrix_along_by_effectfree.cols();
+  Type ans = Type(0);
+  for (int i_by = 0; i_by < n_by; i_by++) {
+    Type seas_first = effectfree[matrix_along_by_effectfree(0, i_by)];
+    for (int i_along_seas = 0; i_along_seas < n_seas - 2; i_along_seas++) {
+      int i_seas = i_along_seas + i_by * (n_seas - 2);
+      ans += dnorm(seas_first + seas[i_seas], Type(0), sd_seas, true);
+    }
+  }
+  return ans;
+}
+
+// Seasonal effects that vary over time, where 'seas' holds every
+// seasonal effect except the last season of each year (classes
+// with sd > 0). In the first year, effects are N(0, sd_init^2);
+// later, each follows a random walk across years.
+template <class Type>
+Type logpost_seasvary_random(const vector<Type>& seas,
+			     const vector<Type>& hyper,
+			     const vector<Type>& consts,
+			     const matrix<int>& matrix_along_by_effectfree) {
+  int n_seas = CppAD::Integer(consts[0]);
+  Type scale_innov = consts[1];
+  Type sd_init = consts[2];
+  Type log_sd_innov = hyper[0];
+  Type sd_innov = exp(log_sd_innov);
+  int n_by = matrix_along_by_effectfree.cols();
+  int n_along_seas = seas.size() / n_by;
+  int n_free_per_year = n_seas - 1;
+  Type ans = Type(0);
+  ans += dnorm(sd_innov, Type(0), scale_innov, true) + log_sd_innov;
+  for (int i_by = 0; i_by < n_by; i_by++) {
+    for (int i_along_seas = 0; i_along_seas < n_along_seas; i_along_seas++) {
+      int i_seas = i_along_seas + i_by * n_along_seas;
+      bool is_first_year = i_along_seas < n_free_per_year;
+      if (is_first_year) {
+	ans += dnorm(seas[i_seas], Type(0), sd_init, true);
+      }
+      else {
+	int i_seas_prev = i_seas - n_free_per_year;
+	ans += dnorm(seas[i_seas], seas[i_seas_prev], sd_innov, true);
+      }
+    }
+  }
+  return ans;
+}
+
+// Seasonal effects that vary over time, where 'seas' holds every
+// seasonal effect except the first season of the first year and the
+// last season of each year, each measured relative to the first
+// season of the first year, which equals the first element of the
+// series in 'effectfree' (classes with sd = 0). The prior for the
+// first seasonal effect is supplied by the random walk.
+template <class Type>
+Type logpost_seasvary_zero(const vector<Type>& seas,
+			   const vector<Type>& effectfree,
+			   const vector<Type>& hyper,
+			   const vector<Type>& consts,
+			   const matrix<int>& matrix_along_by_effectfree) {
   int n_seas = CppAD::Integer(consts[0]);
   Type scale_innov = consts[1];
   Type sd_init = consts[2];
@@ -509,14 +647,15 @@ Type logpost_seasvary(const vector<Type>& seas,
   Type ans = Type(0);
   ans += dnorm(sd_innov, Type(0), scale_innov, true) + log_sd_innov;
   for (int i_by = 0; i_by < n_by; i_by++) {
+    Type seas_first = effectfree[matrix_along_by_effectfree(0, i_by)];
     for (int i_along_seas = 0; i_along_seas < n_along_seas; i_along_seas++) {
       int i_seas = i_along_seas + i_by * n_along_seas;
-      int is_initial_season = i_along_seas < n_seas - 2;
-      int is_second_element_first_season = i_along_seas == n_seas - 2;
-      if (is_initial_season) {
-	ans += dnorm(seas[i_seas], Type(0), sd_init, true);
+      bool is_first_year = i_along_seas < n_seas - 2;
+      bool is_first_season_second_year = i_along_seas == n_seas - 2;
+      if (is_first_year) {
+	ans += dnorm(seas_first + seas[i_seas], Type(0), sd_init, true);
       }
-      else if (is_second_element_first_season) {
+      else if (is_first_season_second_year) {
 	ans += dnorm(seas[i_seas], Type(0), sd_innov, true);
       }
       else {
@@ -591,11 +730,12 @@ Type logpost_drwrandom(const vector<Type>& rw,
 		       const vector<Type>& consts,
 		       const matrix<int>& matrix_along_by) {
   Type scale_innov = consts[0];
-  Type sd_init = consts[1];
-  Type shape1 = consts[2];
-  Type shape2 = consts[3];
-  Type min = consts[4];
-  Type max = consts[5];
+  Type df = consts[1];
+  Type sd_init = consts[2];
+  Type shape1 = consts[3];
+  Type shape2 = consts[4];
+  Type min = consts[5];
+  Type max = consts[6];
   Type log_sd_innov = hyper[0];
   Type logit_coef = hyper[1];
   Type sd_innov = exp(log_sd_innov);
@@ -613,7 +753,7 @@ Type logpost_drwrandom(const vector<Type>& rw,
     for (int i_along = 1; i_along < n_along; i_along++) {
       int i_curr = matrix_along_by(i_along, i_by);
       int i_prev = matrix_along_by(i_along - 1, i_by);
-      ans += dnorm(rw[i_curr], coef * rw[i_prev], sd_innov, true);
+      ans += log_dinnov(rw[i_curr] - coef * rw[i_prev], sd_innov, df);
     }
   }
   return ans;
@@ -625,10 +765,11 @@ Type logpost_drwzero(const vector<Type>& rw,
 		     const vector<Type>& consts,
 		     const matrix<int>& matrix_along_by) {
   Type scale_innov = consts[0];
-  Type shape1 = consts[1];
-  Type shape2 = consts[2];
-  Type min = consts[3];
-  Type max = consts[4];
+  Type df = consts[1];
+  Type shape1 = consts[2];
+  Type shape2 = consts[3];
+  Type min = consts[4];
+  Type max = consts[5];
   Type log_sd_innov = hyper[0];
   Type logit_coef = hyper[1];
   Type sd_innov = exp(log_sd_innov);
@@ -642,11 +783,11 @@ Type logpost_drwzero(const vector<Type>& rw,
     (log(coef_raw) + log1p(-coef_raw));
   for (int i_by = 0; i_by < n_by; i_by++) {
     int i = matrix_along_by(0, i_by);
-    ans += dnorm(rw[i], Type(0), sd_innov, true);
+    ans += log_dinnov(rw[i], sd_innov, df);
     for (int i_along = 1; i_along < n_along; i_along++) {
       int i_curr = matrix_along_by(i_along, i_by);
       int i_prev = matrix_along_by(i_along - 1, i_by);
-      ans += dnorm(rw[i_curr], coef * rw[i_prev], sd_innov, true);
+      ans += log_dinnov(rw[i_curr] - coef * rw[i_prev], sd_innov, df);
     }
   }
   return ans;
@@ -658,12 +799,13 @@ Type logpost_drw2random(const vector<Type>& rw,
 			const vector<Type>& consts,
 			const matrix<int>& matrix_along_by) {
   Type scale_innov = consts[0];
-  Type sd_init = consts[1];
-  Type sd_slope = consts[2];
-  Type shape1 = consts[3];
-  Type shape2 = consts[4];
-  Type min = consts[5];
-  Type max = consts[6];
+  Type df = consts[1];
+  Type sd_init = consts[2];
+  Type sd_slope = consts[3];
+  Type shape1 = consts[4];
+  Type shape2 = consts[5];
+  Type min = consts[6];
+  Type max = consts[7];
   Type log_sd_innov = hyper[0];
   Type logit_coef = hyper[1];
   Type sd_innov = exp(log_sd_innov);
@@ -686,7 +828,7 @@ Type logpost_drw2random(const vector<Type>& rw,
       int i_1 = matrix_along_by(i_along - 1, i_by);
       int i_0 = matrix_along_by(i_along - 2, i_by);
       Type diff = rw[i_2] - rw[i_1] - coef * (rw[i_1] - rw[i_0]);
-      ans += dnorm(diff, Type(0), sd_innov, true);
+      ans += log_dinnov(diff, sd_innov, df);
     }
   }
   return ans;
@@ -698,11 +840,12 @@ Type logpost_drw2zero(const vector<Type>& rw,
 		      const vector<Type>& consts,
 		      const matrix<int>& matrix_along_by) {
   Type scale_innov = consts[0];
-  Type sd_slope = consts[1];
-  Type shape1 = consts[2];
-  Type shape2 = consts[3];
-  Type min = consts[4];
-  Type max = consts[5];
+  Type df = consts[1];
+  Type sd_slope = consts[2];
+  Type shape1 = consts[3];
+  Type shape2 = consts[4];
+  Type min = consts[5];
+  Type max = consts[6];
   Type log_sd_innov = hyper[0];
   Type logit_coef = hyper[1];
   Type sd_innov = exp(log_sd_innov);
@@ -719,13 +862,13 @@ Type logpost_drw2zero(const vector<Type>& rw,
     int i_1 = matrix_along_by(1, i_by);
     ans += dnorm(rw[i_0], Type(0), sd_slope, true);
     Type diff = rw[i_1] - rw[i_0] - coef * rw[i_0];
-    ans += dnorm(diff, Type(0), sd_innov, true);
+    ans += log_dinnov(diff, sd_innov, df);
     for (int i_along = 2; i_along < n_along; i_along++) {
       int i_2 = matrix_along_by(i_along, i_by);
       int i_1 = matrix_along_by(i_along - 1, i_by);
       int i_0 = matrix_along_by(i_along - 2, i_by);
       Type diff = rw[i_2] - rw[i_1] - coef * (rw[i_1] -  rw[i_0]);
-      ans += dnorm(diff, Type(0), sd_innov, true);
+      ans += log_dinnov(diff, sd_innov, df);
     }
   }
   return ans;
@@ -811,7 +954,8 @@ Type logpost_rwrandom(const vector<Type>& rw,
 		      const vector<Type>& consts,
 		      const matrix<int>& matrix_along_by) {
   Type scale_innov = consts[0];
-  Type sd_init = consts[1];
+  Type df = consts[1];
+  Type sd_init = consts[2];
   Type log_sd_innov = hyper[0];
   Type sd_innov = exp(log_sd_innov);
   int n_along = matrix_along_by.rows();
@@ -824,7 +968,7 @@ Type logpost_rwrandom(const vector<Type>& rw,
     for (int i_along = 1; i_along < n_along; i_along++) {
       int i_curr = matrix_along_by(i_along, i_by);
       int i_prev = matrix_along_by(i_along - 1, i_by);
-      ans += dnorm(rw[i_curr], rw[i_prev], sd_innov, true);
+      ans += log_dinnov(rw[i_curr] - rw[i_prev], sd_innov, df);
     }
   }
   return ans;
@@ -837,15 +981,13 @@ Type logpost_rwrandomseasfix(const vector<Type>& effectfree,
 			     const vector<Type>& consts,
 			     const matrix<int>& matrix_along_by_effectfree) {
   vector<Type> consts_seas = consts.head(2); // n_seas, sd_seas
-  vector<Type> consts_rw(2);
-  consts_rw[0] = consts[2]; // scale
-  consts_rw[1] = consts[1]; // sd_seas 
+  vector<Type> consts_rw = consts.tail(3);   // scale, df, sd
   vector<Type> rw = alpha_randomseasfix(effectfree,
 					hyperrandfree,
 					consts_seas,
 					matrix_along_by_effectfree);
   Type ans = Type(0);
-  ans += logpost_seasfix(hyperrandfree, consts_seas);
+  ans += logpost_seasfix_random(hyperrandfree, consts_seas);
   ans += logpost_rwrandom(rw, hyper, consts_rw, matrix_along_by_effectfree);
   return ans;
 }
@@ -857,9 +999,7 @@ Type logpost_rwrandomseasvary(const vector<Type>& effectfree,
 			      const vector<Type>& consts,
 			      const matrix<int>& matrix_along_by_effectfree) {
   vector<Type> consts_seas = consts.head(3); // n_seas, scale_seas, sd_seas
-  vector<Type> consts_rw(2);
-  consts_rw[0] = consts[3]; // scale
-  consts_rw[1] = consts[2]; // sd_seas, used for sd
+  vector<Type> consts_rw = consts.tail(3);   // scale, df, sd
   vector<Type> hyper_seas = hyper.head(1);   // log_sd_seas
   vector<Type> hyper_rw = hyper.tail(1);     // log_sd
   vector<Type> rw = alpha_randomseasvary(effectfree,
@@ -867,7 +1007,7 @@ Type logpost_rwrandomseasvary(const vector<Type>& effectfree,
 					 consts_seas,
 					 matrix_along_by_effectfree);
   Type ans = Type(0);
-  ans += logpost_seasvary(hyperrandfree, hyper_seas, consts_seas, matrix_along_by_effectfree);
+  ans += logpost_seasvary_random(hyperrandfree, hyper_seas, consts_seas, matrix_along_by_effectfree);
   ans += logpost_rwrandom(rw, hyper_rw, consts_rw, matrix_along_by_effectfree);
   return ans;
 }
@@ -878,6 +1018,7 @@ Type logpost_rwzero(const vector<Type>& rw,
 		    const vector<Type>& consts,
 		    const matrix<int>& matrix_along_by) {
   Type scale_innov = consts[0];
+  Type df = consts[1];
   Type log_sd_innov = hyper[0];
   Type sd_innov = exp(log_sd_innov);
   int n_along = matrix_along_by.rows();
@@ -885,12 +1026,13 @@ Type logpost_rwzero(const vector<Type>& rw,
   Type ans = Type(0);
   ans += dnorm(sd_innov, Type(0), scale_innov, true) + log_sd_innov;
   for (int i_by = 0; i_by < n_by; i_by++) {
+    // first element is an innovation from an implicit initial value of 0
     int i = matrix_along_by(0, i_by);
-    ans += dnorm(rw[i], Type(0), sd_innov, true);
+    ans += log_dinnov(rw[i], sd_innov, df);
     for (int i_along = 1; i_along < n_along; i_along++) {
       int i_curr = matrix_along_by(i_along, i_by);
       int i_prev = matrix_along_by(i_along - 1, i_by);
-      ans += dnorm(rw[i_curr], rw[i_prev], sd_innov, true);
+      ans += log_dinnov(rw[i_curr] - rw[i_prev], sd_innov, df);
     }
   }
   return ans;
@@ -904,15 +1046,16 @@ Type logpost_rwzeroseasfix(const vector<Type>& effectfree,
 			   const vector<Type>& consts,
 			   const matrix<int>& matrix_along_by_effectfree) {
   vector<Type> consts_seas = consts.head(2); // n_seas, sd_seas
-  vector<Type> consts_rw(2);
+  vector<Type> consts_rw(3);
   consts_rw[0] = consts[2]; // scale
-  consts_rw[1] = consts[1]; // sd_seas 
+  consts_rw[1] = consts[3]; // df
+  consts_rw[2] = consts[1]; // sd_seas 
   vector<Type> rw = alpha_zeroseasfix(effectfree,
 				      hyperrandfree,
 				      consts_seas,
 				      matrix_along_by_effectfree);
   Type ans = Type(0);
-  ans += logpost_seasfix(hyperrandfree, consts_seas);
+  ans += logpost_seasfix_zero(hyperrandfree, effectfree, consts_seas, matrix_along_by_effectfree);
   ans += logpost_rwrandom(rw, hyper, consts_rw, matrix_along_by_effectfree);
   return ans;
 }
@@ -924,9 +1067,10 @@ Type logpost_rwzeroseasvary(const vector<Type>& effectfree,
 			    const vector<Type>& consts,
 			    const matrix<int>& matrix_along_by_effectfree) {
   vector<Type> consts_seas = consts.head(3); // n_seas, scale_seas, sd_seas
-  vector<Type> consts_rw(2);
+  vector<Type> consts_rw(3);
   consts_rw[0] = consts[3]; // scale
-  consts_rw[1] = consts[2]; // sd_seas, used for sd
+  consts_rw[1] = consts[4]; // df
+  consts_rw[2] = consts[2]; // sd_seas, used for sd
   vector<Type> hyper_seas = hyper.head(1);   // log_sd_seas
   vector<Type> hyper_rw = hyper.tail(1);     // log_sd
   vector<Type> rw = alpha_zeroseasvary(effectfree,
@@ -934,7 +1078,7 @@ Type logpost_rwzeroseasvary(const vector<Type>& effectfree,
 				       consts_seas,
 				       matrix_along_by_effectfree);
   Type ans = Type(0);
-  ans += logpost_seasvary(hyperrandfree, hyper_seas, consts_seas, matrix_along_by_effectfree);
+  ans += logpost_seasvary_zero(hyperrandfree, effectfree, hyper_seas, consts_seas, matrix_along_by_effectfree);
   ans += logpost_rwrandom(rw, hyper_rw, consts_rw, matrix_along_by_effectfree);
   return ans;
 }
@@ -945,7 +1089,8 @@ Type logpost_rw2infant(const vector<Type>& effectfree,
 		       const vector<Type>& consts,
 		       const matrix<int>& matrix_along_by_effectfree) {
   Type scale_innov = consts[0];
-  Type sd_slope = consts[1];
+  Type df = consts[1];
+  Type sd_slope = consts[2];
   Type log_sd_innov = hyper[0];
   Type sd_innov = exp(log_sd_innov);
   int n_along = matrix_along_by_effectfree.rows();
@@ -959,13 +1104,13 @@ Type logpost_rw2infant(const vector<Type>& effectfree,
     ans += dnorm(effectfree[i_1], Type(0), sd_slope, true);
     int i_2 = matrix_along_by_effectfree(2, i_by);
     Type diff = effectfree[i_2] - 2 * effectfree[i_1];
-    ans += dnorm(diff, Type(0), sd_innov, true);
+    ans += log_dinnov(diff, sd_innov, df);
     for (int i_along = 3; i_along < n_along; i_along++) {
       int i_2 = matrix_along_by_effectfree(i_along, i_by);
       int i_1 = matrix_along_by_effectfree(i_along - 1, i_by);
       int i_0 = matrix_along_by_effectfree(i_along - 2, i_by);
       Type diff = effectfree[i_2] - 2 * effectfree[i_1] + effectfree[i_0];
-      ans += dnorm(diff, Type(0), sd_innov, true);
+      ans += log_dinnov(diff, sd_innov, df);
     }
   }
   return ans;
@@ -977,8 +1122,9 @@ Type logpost_rw2random(const vector<Type>& rw,
 		       const vector<Type>& consts,
 		       const matrix<int>& matrix_along_by) {
   Type scale_innov = consts[0];
-  Type sd_init = consts[1];
-  Type sd_slope = consts[2];
+  Type df = consts[1];
+  Type sd_init = consts[2];
+  Type sd_slope = consts[3];
   Type log_sd_innov = hyper[0];
   Type sd_innov = exp(log_sd_innov);
   int n_along = matrix_along_by.rows();
@@ -996,7 +1142,7 @@ Type logpost_rw2random(const vector<Type>& rw,
       int i_1 = matrix_along_by(i_along - 1, i_by);
       int i_0 = matrix_along_by(i_along - 2, i_by);
       Type diff = rw[i_2] - 2 * rw[i_1] + rw[i_0];
-      ans += dnorm(diff, Type(0), sd_innov, true);
+      ans += log_dinnov(diff, sd_innov, df);
     }
   }
   return ans;
@@ -1009,7 +1155,7 @@ Type logpost_rw2randomar(const vector<Type>& effectfree,
 			 const vector<Type>& consts,
 			 const matrix<int>& matrix_along_by_effectfree) {
   int n_hyper = hyper.size();
-  vector<Type> consts_rw = consts.head(3); // scale, sd, sd_slope
+  vector<Type> consts_rw = consts.head(4); // scale, df, sd, sd_slope
   vector<Type> consts_ar = consts.tail(5);
   vector<Type> hyper_rw = hyper.head(1);
   vector<Type> hyper_ar = hyper.tail(n_hyper - 1);
@@ -1033,13 +1179,13 @@ Type logpost_rw2randomseasfix(const vector<Type>& effectfree,
 			      const vector<Type>& consts,
 			      const matrix<int>& matrix_along_by_effectfree) {
   vector<Type> consts_seas = consts.head(2); // n_seas, sd_seas
-  vector<Type> consts_rw = consts.tail(3); // scale, sd, sd_slope
+  vector<Type> consts_rw = consts.tail(4); // scale, df, sd, sd_slope
   vector<Type> rw = alpha_randomseasfix(effectfree,
 					hyperrandfree,
 					consts_seas,
 					matrix_along_by_effectfree);
   Type ans = Type(0);
-  ans += logpost_seasfix(hyperrandfree, consts_seas);
+  ans += logpost_seasfix_random(hyperrandfree, consts_seas);
   ans += logpost_rw2random(rw, hyper, consts_rw, matrix_along_by_effectfree);
   return ans;
 }
@@ -1051,7 +1197,7 @@ Type logpost_rw2randomseasvary(const vector<Type>& effectfree,
 			       const vector<Type>& consts,
 			       const matrix<int>& matrix_along_by_effectfree) {
   vector<Type> consts_seas = consts.head(3); // n_seas, scale_seas, sd_seas
-  vector<Type> consts_rw = consts.tail(3); // scale, sd, sd_slope
+  vector<Type> consts_rw = consts.tail(4); // scale, df, sd, sd_slope
   vector<Type> hyper_seas = hyper.head(1); // log_sd_seas
   vector<Type> hyper_rw = hyper.tail(1); // log_sd
   vector<Type> rw = alpha_randomseasvary(effectfree,
@@ -1059,7 +1205,7 @@ Type logpost_rw2randomseasvary(const vector<Type>& effectfree,
 					 consts_seas,
 					 matrix_along_by_effectfree);
   Type ans = Type(0);
-  ans += logpost_seasvary(hyperrandfree, hyper_seas, consts_seas, matrix_along_by_effectfree);
+  ans += logpost_seasvary_random(hyperrandfree, hyper_seas, consts_seas, matrix_along_by_effectfree);
   ans += logpost_rw2random(rw, hyper_rw, consts_rw, matrix_along_by_effectfree);
   return ans;
 }
@@ -1070,7 +1216,8 @@ Type logpost_rw2zero(const vector<Type>& rw,
 		     const vector<Type>& consts,
 		     const matrix<int>& matrix_along_by) {
   Type scale_innov = consts[0];
-  Type sd_slope = consts[1];
+  Type df = consts[1];
+  Type sd_slope = consts[2];
   Type log_sd_innov = hyper[0];
   Type sd_innov = exp(log_sd_innov);
   int n_along = matrix_along_by.rows();
@@ -1081,14 +1228,15 @@ Type logpost_rw2zero(const vector<Type>& rw,
     int i_0 = matrix_along_by(0, i_by);
     int i_1 = matrix_along_by(1, i_by);
     ans += dnorm(rw[i_0], Type(0), sd_slope, true);
+    // innovation, given implicit initial value of 0
     Type diff = rw[i_1] - 2 * rw[i_0];
-    ans += dnorm(diff, Type(0), sd_innov, true);
+    ans += log_dinnov(diff, sd_innov, df);
     for (int i_along = 2; i_along < n_along; i_along++) {
       int i_2 = matrix_along_by(i_along, i_by);
       int i_1 = matrix_along_by(i_along - 1, i_by);
       int i_0 = matrix_along_by(i_along - 2, i_by);
       Type diff = rw[i_2] - 2 * rw[i_1] + rw[i_0];
-      ans += dnorm(diff, Type(0), sd_innov, true);
+      ans += log_dinnov(diff, sd_innov, df);
     }
   }
   return ans;
@@ -1126,20 +1274,18 @@ Type logpost_rw2zeroar(const vector<Type>& effectfree,
 			  matrix_along_by_effectfree);
   // RW2 part
   Type scale_innov = consts[0];
-  Type sd_slope = consts[1];
+  Type df = consts[1];
+  Type sd_slope = consts[2];
   Type log_sd_innov = hyper[0];
   Type sd_innov = exp(log_sd_innov);
   ans += dnorm(sd_innov, Type(0), scale_innov, true) + log_sd_innov;
-  // note RW2 part is 0 when i_along = 0
+  // RW2 part is 0 when i_along = 0, so the second element is the
+  // initial slope, and second differences start at i_along = 2
   for (int i_by = 0; i_by < n_by; i_by++) {
     int i_1 = matrix_along_by_effectfree(1, i_by);
-    int i_2 = matrix_along_by_effectfree(2, i_by);
     Type rw_1 = effectfree[i_1] - ar[i_1];
-    Type rw_2 = effectfree[i_2] - ar[i_2];
-    ans += dnorm(rw_1, Type(0), sd_innov, true);
-    Type diff = rw_2 - rw_1;
-    ans += dnorm(diff, Type(0), sd_slope, true);
-    for (int i_along = 3; i_along < n_along; i_along++) {
+    ans += dnorm(rw_1, Type(0), sd_slope, true);
+    for (int i_along = 2; i_along < n_along; i_along++) {
       int i_2 = matrix_along_by_effectfree(i_along, i_by);
       int i_1 = matrix_along_by_effectfree(i_along - 1, i_by);
       int i_0 = matrix_along_by_effectfree(i_along - 2, i_by);
@@ -1147,7 +1293,7 @@ Type logpost_rw2zeroar(const vector<Type>& effectfree,
       Type rw_1 = effectfree[i_1] - ar[i_1];
       Type rw_0 = effectfree[i_0] - ar[i_0];
       Type diff = rw_2 - 2 * rw_1 + rw_0;
-      ans += dnorm(diff, Type(0), sd_innov, true);
+      ans += log_dinnov(diff, sd_innov, df);
     }
   }
   // total
@@ -1162,16 +1308,17 @@ Type logpost_rw2zeroseasfix(const vector<Type>& effectfree,
 			    const vector<Type>& consts,
 			    const matrix<int>& matrix_along_by_effectfree) {
   vector<Type> consts_seas = consts.head(2); // n_seas, sd_seas
-  vector<Type> consts_rw(3);
+  vector<Type> consts_rw(4);
   consts_rw[0] = consts[2]; // scale
-  consts_rw[1] = consts[1]; // sd_seas, used for sd
-  consts_rw[2] = consts[3]; // sd_slope
+  consts_rw[1] = consts[3]; // df
+  consts_rw[2] = consts[1]; // sd_seas, used for sd
+  consts_rw[3] = consts[4]; // sd_slope
   vector<Type> rw = alpha_zeroseasfix(effectfree,
 				      hyperrandfree,
 				      consts_seas,
 				      matrix_along_by_effectfree);
   Type ans = Type(0);
-  ans += logpost_seasfix(hyperrandfree, consts_seas);
+  ans += logpost_seasfix_zero(hyperrandfree, effectfree, consts_seas, matrix_along_by_effectfree);
   ans += logpost_rw2random(rw, hyper, consts_rw, matrix_along_by_effectfree);
   return ans;
 }
@@ -1183,10 +1330,11 @@ Type logpost_rw2zeroseasvary(const vector<Type>& effectfree,
 			     const vector<Type>& consts,
 			     const matrix<int>& matrix_along_by_effectfree) {
   vector<Type> consts_seas = consts.head(3); // n_seas, scale_seas, sd_seas
-  vector<Type> consts_rw(3);
+  vector<Type> consts_rw(4);
   consts_rw[0] = consts[3]; // scale
-  consts_rw[1] = consts[2]; // sd_seas, used for sd
-  consts_rw[2] = consts[4]; // sd_slope
+  consts_rw[1] = consts[4]; // df
+  consts_rw[2] = consts[2]; // sd_seas, used for sd
+  consts_rw[3] = consts[5]; // sd_slope
   vector<Type> hyper_seas = hyper.head(1); // log_sd_seas
   vector<Type> hyper_rw = hyper.tail(1); // log_sd
   vector<Type> rw = alpha_zeroseasvary(effectfree,
@@ -1194,7 +1342,7 @@ Type logpost_rw2zeroseasvary(const vector<Type>& effectfree,
 				       consts_seas,
 				       matrix_along_by_effectfree);
   Type ans = Type(0);
-  ans += logpost_seasvary(hyperrandfree, hyper_seas, consts_seas, matrix_along_by_effectfree);
+  ans += logpost_seasvary_zero(hyperrandfree, effectfree, hyper_seas, consts_seas, matrix_along_by_effectfree);
   ans += logpost_rw2random(rw, hyper_rw, consts_rw, matrix_along_by_effectfree);
   return ans;
 }
@@ -1204,7 +1352,8 @@ Type logpost_spline(const vector<Type>& effectfree,
    		    const vector<Type>& hyper,
 		    const vector<Type>& consts,
 		    const matrix<int>& matrix_along_by_effectfree) {
-  return logpost_rw2random(effectfree, hyper, consts, matrix_along_by_effectfree);
+  vector<Type> consts_rw = insert_df_normal(consts); // scale, df, sd, sd_slope
+  return logpost_rw2random(effectfree, hyper, consts_rw, matrix_along_by_effectfree);
 }
 
 template <class Type>
@@ -1960,28 +2109,6 @@ Type loglik_pois_has_disp_undercount_rr3(Type outcome,
 }
 
 template <class Type>
-Type loglik_binom_has_disp_undercount(Type outcome,
-				      const vector<Type>& datamod_vals,
-				      Type linpred,
-				      Type offset,
-				      Type disp) {
-  Type p = datamod_vals[0];
-  Type mu = p * invlogit(linpred);
-  return log_dbetabinom(outcome, offset, mu, disp);
-}
-
-template <class Type>
-Type loglik_binom_has_disp_undercount_rr3(Type outcome,
-					  const vector<Type>& datamod_vals,
-					  Type linpred,
-					  Type offset,
-					  Type disp) {
-  Type p = datamod_vals[0];
-  Type mu = p * invlogit(linpred);
-  return log_dbetabinom_rr3(outcome, offset, mu, disp);
-}
-
-template <class Type>
 Type loglik_norm_noise(Type outcome,
 		       const vector<Type>& datamod_vals,
 		       Type linpred,
@@ -2191,19 +2318,9 @@ Type loglik_has_disp_has_dm(Type outcome,
 					      offset,
 					      disp);
     break;
-  case 305000:
-    ans = loglik_binom_has_disp_undercount(outcome,
-					   datamod_vals,
-					   linpred,
-					   offset,
-					   disp);
-    break;
-  case 305010:
-    ans = loglik_binom_has_disp_undercount_rr3(outcome,
-					       datamod_vals,
-					       linpred,
-					       offset,
-					       disp);    
+  case 305000: // # nocov
+  case 305010: // # nocov
+    Rf_error("Dispersion must be 0 when a binomial model has an undercount data model."); // # nocov
     break;
   case 503000:
     ans = loglik_norm_noise(outcome,
@@ -2250,6 +2367,7 @@ Type objective_function<Type>::operator() ()
   DATA_INTEGER(n_terms_consts);
   DATA_STRUCT(matrices_along_by_effectfree, LIST_M_t);
   DATA_SCALAR(mean_disp);
+  DATA_INTEGER(has_disp);
   DATA_SPARSE_MATRIX(matrix_covariates);
   DATA_INTEGER(i_datamod);
   DATA_VECTOR(datamod_consts);
@@ -2271,7 +2389,6 @@ Type objective_function<Type>::operator() ()
   vector<vector<Type> > hyper_split = split_rstyle(hyper, terms_hyper, n_terms_hyper);
   vector<vector<Type> > hyperrandfree_split = split_rstyle(hyperrandfree, terms_hyperrandfree, n_terms_hyperrandfree);
   vector<vector<Type> > consts_split = split_rstyle(consts, terms_consts, n_terms_consts);
-  const bool has_disp = mean_disp > 0;
   Type disp = has_disp ? exp(log_disp) : 0;
   const bool uses_covariates = matrix_covariates.cols() > 0;
   const bool has_datamod = i_datamod > 0;

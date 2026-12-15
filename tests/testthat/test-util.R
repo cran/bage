@@ -1,4 +1,28 @@
 
+## 'ar_to_pacf' ---------------------------------------------------------------
+
+test_that("'ar_to_pacf' returns AR coefficient unchanged with one lag", {
+  coef <- matrix(c(-0.9, 0, 0.5), nrow = 1)
+  expect_identical(ar_to_pacf(coef), coef)
+})
+
+test_that("'ar_to_pacf' inverts 'pacf_to_ar'", {
+  set.seed(0)
+  for (n_coef in 2:6) {
+    r <- matrix(runif(n_coef * 20, min = -0.99, max = 0.99), nrow = n_coef,
+                dimnames = list(paste0("coef", seq_len(n_coef)), NULL))
+    expect_equal(ar_to_pacf(pacf_to_ar(r)), r)
+  }
+})
+
+test_that("'ar_to_pacf' agrees with 'stats::ARMAacf'", {
+  coef <- cbind(c(0.6, -0.2, 0.3), c(1.2, -0.5, 0.1))
+  ans <- ar_to_pacf(coef)
+  for (i in 1:2)
+    expect_equal(ans[, i], stats::ARMAacf(ar = coef[, i], lag.max = 3, pacf = TRUE))
+})
+
+
 ## 'as_cholmod_preferred' -----------------------------------------------------
 
 test_that("as_cholmod_preferred keeps dsCMatrix as-is", {
@@ -91,6 +115,58 @@ test_that("works for x = 0 and x = size", {
   pN <- dbetabinom(10, 10, 2, 5)
   expect_gt(p0, 0)
   expect_gt(pN, 0)
+})
+
+
+## 'make_const_rw' ------------------------------------------------------------
+
+test_that("'make_const_rw' builds constants in the order given", {
+  prior <- RW_Seas(n_seas = 4, s_seas = 0.1, s = 0.5, sd = 0.3, df = 3)
+  ans <- make_const_rw(prior, nms = c("n_seas", "scale_seas", "sd_seas", "scale", "df", "sd"))
+  expect_identical(ans, c(n_seas = 4, scale_seas = 0.1, sd_seas = 1,
+                          scale = 0.5, df = 3, sd = 0.3))
+})
+
+test_that("'make_const_rw' uses Inf for df when df is NULL", {
+  prior <- RW(sd = 0)
+  expect_identical(make_const_rw(prior, nms = c("scale", "df")),
+                   c(scale = 1, df = Inf))
+})
+
+## 'df_innov' ----------------------------------------------------------------
+
+test_that("'df_innov' returns Inf when df is NULL or absent", {
+  prior <- RW()
+  prior[["specific"]][["df"]] <- NULL
+  expect_identical(df_innov(prior), Inf)
+  prior[["specific"]]["df"] <- list(NULL)
+  expect_identical(df_innov(prior), Inf)
+})
+
+test_that("'df_innov' returns df when supplied", {
+  prior <- RW()
+  prior[["specific"]][["df"]] <- 4
+  expect_identical(df_innov(prior), 4)
+  prior[["specific"]][["df"]] <- Inf
+  expect_identical(df_innov(prior), Inf)
+})
+
+
+## 'nm_sd_innov' --------------------------------------------------------------
+
+test_that("'nm_sd_innov' works", {
+  expect_identical(nm_sd_innov(RW()), "sd")
+  expect_identical(nm_sd_innov(RW(df = 4)), "scale")
+  expect_identical(nm_sd_innov(RW(df = Inf)), "scale")
+  prior <- RW()
+  prior[["specific"]][["df"]] <- NULL
+  expect_identical(nm_sd_innov(prior), "sd")
+})
+
+test_that("'nm_sd_innov_rw' works", {
+  expect_identical(nm_sd_innov_rw(RW2_AR()), "sd_rw")
+  expect_identical(nm_sd_innov_rw(RW2_AR(df = 4)), "scale_rw")
+  expect_identical(nm_sd_innov_rw(RW2_AR1(sd = 0, df = Inf)), "scale_rw")
 })
 
 
@@ -322,7 +398,7 @@ test_that("draw_true_given_obs_pois_skellam_approx does not return NA/NaN/Inf in
   )
   for (p in params) {
     ans <- draw_true_given_obs_pois_skellam_approx(
-      y_obs = p$y, lambda = p$lam, m = p$m, window_sd = 6L, p0_thresh = 0.02
+      y_obs = p[["y"]], lambda = p[["lam"]], m = p[["m"]], window_sd = 6L, p0_thresh = 0.02
     )
     expect_true(is.finite(ans))
     expect_gte(ans, 0L)
@@ -366,7 +442,7 @@ test_that("'draw_true_given_obs_pois_skellam_approx' non-degenerate typical case
   denom <- lambda + 2 * m
   mu_post  <- lambda + (lambda / denom) * (y_obs - lambda)
   var_post <- (lambda * 2 * m) / denom
-  sd_post  <- sqrt(max(var_post, .Machine$double.eps))
+  sd_post  <- sqrt(max(var_post, .Machine[["double.eps"]]))
   expect_true(all(out >= 0))
   expect_true(median(out) >= mu_post - 2 * sd_post &&
               median(out) <= mu_post + 2 * sd_post)
@@ -476,7 +552,7 @@ test_that("'draw_true_given_obs_pois_skellam_exact' - no NA/NaN/Inf returned for
   )
   for (p in params) {
     ans <- draw_true_given_obs_pois_skellam_exact(
-      y_obs = p$y, lambda = p$lam, m = p$m, window_sd = 8L
+      y_obs = p[["y"]], lambda = p[["lam"]], m = p[["m"]], window_sd = 8L
     )
     expect_true(is.finite(ans))
     expect_gte(ans, 0L)
@@ -597,6 +673,35 @@ test_that("approx vs exact agree: symmetric case around zero (uses windowing pat
 })
 
 
+
+
+## 'eval_prior_rhs' -----------------------------------------------------------
+
+test_that("'eval_prior_rhs' evaluates in supplied environment", {
+  env <- new.env()
+  assign("my_s", 0.3, envir = env)
+  ans <- eval_prior_rhs(rhs = quote(RW(s = my_s)), env = env)
+  expect_s3_class(ans, "bage_prior_rwrandom")
+  expect_identical(ans[["specific"]][["scale"]], 0.3)
+})
+
+
+## 'find_hidden_bage_fns' -----------------------------------------------------
+
+test_that("'find_hidden_bage_fns' finds bage functions not visible from environment", {
+  env <- new.env(parent = baseenv())
+  expect_identical(find_hidden_bage_fns(rhs = quote(SVD_AR(HMD, s = sqrt(2))), env = env),
+                   "SVD_AR")
+})
+
+test_that("'find_hidden_bage_fns' returns empty vector when bage functions visible", {
+  env <- new.env(parent = asNamespace("bage"))
+  expect_identical(find_hidden_bage_fns(rhs = quote(RW(s = 1)), env = env),
+                   character())
+  expect_identical(find_hidden_bage_fns(rhs = quote(no_such_fn(1)),
+                                        env = new.env(parent = baseenv())),
+                   character())
+})
 
 
 ## 'insert_after' -------------------------------------------------------
@@ -807,6 +912,58 @@ test_that("'make_scaled_eigen' works with non-negative definite matrix", {
 })
 
 
+## 'pacf_to_ar' ---------------------------------------------------------------
+
+test_that("'pacf_to_ar' returns partial autocorrelation unchanged with one lag", {
+  r <- matrix(c(-0.9, 0, 0.5, 0.98), nrow = 1)
+  expect_identical(pacf_to_ar(r), r)
+})
+
+test_that("'pacf_to_ar' gives hand-calculated values with two and three lags", {
+  r1 <- c(0.5, -0.3)
+  r2 <- c(-0.4, 0.8)
+  r3 <- c(0.2, -0.6)
+  ans_obtained <- pacf_to_ar(rbind(r1, r2))
+  ans_expected <- rbind(r1 * (1 - r2), r2)
+  expect_equal(unname(ans_obtained), unname(ans_expected))
+  ans_obtained <- pacf_to_ar(rbind(r1, r2, r3))
+  ans_expected <- rbind(r1 * (1 - r2) - r3 * r2,
+                        r2 - r3 * r1 * (1 - r2),
+                        r3)
+  expect_equal(unname(ans_obtained), unname(ans_expected))
+})
+
+test_that("'pacf_to_ar' is inverted by 'stats::ARMAacf'", {
+  set.seed(0)
+  n_coef <- 5L
+  r <- matrix(runif(n_coef * 20, min = -0.95, max = 0.95), nrow = n_coef)
+  phi <- pacf_to_ar(r)
+  for (i in seq_len(ncol(r))) {
+    r_back <- stats::ARMAacf(ar = phi[, i], lag.max = n_coef, pacf = TRUE)
+    expect_equal(r_back, r[, i])
+  }
+})
+
+test_that("'pacf_to_ar' gives stationary coefficients, including near boundary", {
+  set.seed(0)
+  for (n_coef in 2:6) {
+    r <- matrix(runif(n_coef * 50, min = -0.99, max = 0.99), nrow = n_coef)
+    r[, 1] <- 0.99
+    r[, 2] <- -0.99
+    phi <- pacf_to_ar(r)
+    min_root <- apply(phi, 2, function(x) min(Mod(polyroot(c(1, -x)))))
+    expect_true(all(min_root > 1))
+  }
+})
+
+test_that("'pacf_to_ar' keeps dimnames and works with one draw", {
+  r <- matrix(c(0.5, -0.4), nrow = 2, dimnames = list(c("coef1", "coef2"), NULL))
+  ans <- pacf_to_ar(r)
+  expect_identical(dimnames(ans), dimnames(r))
+  expect_equal(ans[, 1], c(coef1 = 0.7, coef2 = -0.4))
+})
+
+
 ## 'paste_dot' ----------------------------------------------------------------
 
 test_that("'paste_dot' works with valid inputs", {
@@ -883,7 +1040,7 @@ test_that("'rbinom_guarded' throws error when size, prob different lengths", {
   prob <- rvec::rvec_dbl(matrix(runif(n = 200), nrow = 10))
   size <- rpois(n = 9, lambda = 10)
   expect_error(rbinom_guarded(size = size, prob = prob),
-               "Internal error")
+               "internal error")
 })
 
 
@@ -978,7 +1135,7 @@ test_that("rmvn_from_sparse_CH throws error with invalid CH", {
   mu     <- seq_len(n) * 0.1
   n_draw <- 200L
   expect_error(rmvn_from_sparse_CH(CH = "wrong", mu = mu, n_draw = n_draw, prec = Q),
-               "Internal error")
+               "internal error")
 })
 
 
@@ -1158,7 +1315,7 @@ test_that("'safe_chol_prec' - severe asymmetry aborts with cli error", {
   S_sev[1, 2] <- S_sev[1, 2] + 1e-3  # large antisymmetric mismatch
   expect_error(
     safe_chol_prec(S_sev, max_jitter = 1e-6),
-    "Internal error: precision matrix estimated by TMB is severely asymmetric",
+    "precision matrix estimated by TMB is severely asymmetric",
   )
 })
 
@@ -1190,28 +1347,10 @@ test_that("safe_chol_prec aborts when jitter exceeds max_jitter", {
   max_jitter <- 1e-13
   expect_error(
     safe_chol_prec(Q0, max_jitter = max_jitter),
-    regexp = "Cholesky factorization failed\\.",
-    class = "rlang_error"
+    regexp = "Can't do Cholesky factorization of the precision matrix.",
+    class = "bage_error_chol"
   )
 })
-
-
-## 'rvec_matmult' -------------------------------------------------------------
-
-test_that("two branches of 'rvec_matmult' give same answer", {
-  testthat::skip_if(getRversion() < "4.3.0")
-  A <- matrix(1:9, nr = 3)
-  x <- rvec::rvec(matrix(1:30, nr = 3))
-  expect_equal(rvec_matmult(A, x, use_new_matrixops = TRUE),
-               rvec_matmult(A, x, use_new_matrixops = FALSE))
-})
-
-test_that("old branch of 'rvec_matmult' works", {
-  A <- matrix(1:9, nrow = 3)
-  x <- rvec::rvec(matrix(1:30, nrow = 3))
-  ans <- rvec_matmult(A, x, use_new_matrixops = FALSE)
-  expect_s3_class(ans, "rvec")
-})       
 
 
 ## 'sample_post_binom_betabinom' ----------------------------------------------
@@ -1394,7 +1533,7 @@ test_that("'split_matrix_rows' throws expected error", {
   m <- matrix(1:12, nrow = 1)
   nrows <- 2L
   expect_error(split_matrix_rows(m = m, nrows = nrows),
-               "Internal error")
+               "internal error")
 })
 
 
@@ -1412,7 +1551,7 @@ test_that("'split_vector_lengths' throws expected error", {
   v <- 2:13
   lengths <- c(3, 1, 9)
   expect_error(split_vector_lengths(v = v, lengths = lengths),
-               "Internal error")
+               "internal error")
 })
 
 
@@ -1504,3 +1643,86 @@ test_that("'to_factor' orders non-numeric non-factor by order of appearance", {
   expect_identical(to_factor(x), factor(x, levels = c("b", "a", 1)))
 })
 
+
+test_that("'to_factor' orders dates and date-times by value", {
+  x <- as.Date(c("2003-01-01", "2001-01-01", "2002-01-01", "2001-01-01"))
+  ans <- to_factor(x)
+  expect_identical(levels(ans), c("2001-01-01", "2002-01-01", "2003-01-01"))
+  expect_identical(as.character(ans), as.character(x))
+  x_ct <- as.POSIXct(x, tz = "UTC")
+  expect_identical(levels(to_factor(x_ct)), levels(factor(sort(unique(x_ct)))))
+  expect_identical(levels(to_factor(as.POSIXlt(x_ct))), levels(factor(sort(unique(x_ct)))))
+})
+
+
+## 'order_age_labels' ---------------------------------------------------------
+
+test_that("'order_age_labels' puts parseable labels in age order", {
+  labels <- c("0-4", "10-14", "15+", "5-9")
+  expect_identical(order_age_labels(labels), c("0-4", "5-9", "10-14", "15+"))
+  expect_identical(order_age_labels(c("5-9", "0", "1-4")), c("0", "1-4", "5-9"))
+})
+
+test_that("'order_age_labels' returns NULL when labels cannot be parsed", {
+  expect_null(order_age_labels(c("young", "old")))
+  expect_null(order_age_labels(c("10+", "10-14")))
+})
+
+## 'transform_rows' -----------------------------------------------------------
+
+test_that("'transform_rows' applies functions to rows, skipping NULL", {
+  x <- matrix(1:6 / 10, nrow = 3)
+  ans <- transform_rows(x = x, transforms = list(exp, NULL, function(y) -y))
+  expect_equal(ans, rbind(exp(x[1, ]), x[2, ], -x[3, ]))
+})
+
+
+## 'is_na_any_draw' -----------------------------------------------------------
+
+test_that("'is_na_any_draw' works with rvecs and numeric vectors", {
+  x <- rvec::rvec(matrix(c(1, NA, 3, 4, 5, 6), nr = 3))
+  expect_identical(is_na_any_draw(x), c(FALSE, TRUE, FALSE))
+  expect_identical(is_na_any_draw(c(1, NA)), c(FALSE, TRUE))
+})
+
+
+## NAs in guarded draws -------------------------------------------------------
+
+test_that("'rpois_guarded' and 'rbinom_guarded' return NA, without warnings, for NA inputs", {
+  set.seed(0)
+  expect_no_warning(ans <- rpois_guarded(c(1, NA, 3)))
+  expect_identical(is.na(ans), c(FALSE, TRUE, FALSE))
+  expect_no_warning(ans <- rbinom_guarded(size = c(10, 10, 10), prob = c(0.5, NA, 0.5)))
+  expect_identical(is.na(ans), c(FALSE, TRUE, FALSE))
+})
+
+
+## 'paste_key' ----------------------------------------------------------------
+
+test_that("'paste_key' works with one or more variables, and converts to character", {
+  x <- as.POSIXct(c("2001-01-01", "2002-01-01"), tz = "UTC")
+  expect_identical(paste_key(list(x)), as.character(x))
+  expect_identical(paste_key(list(1:2)), c("1", "2"))
+  expect_identical(paste_key(data.frame(a = 1:2, b = c("x", "y"))), c("1.x", "2.y"))
+  expect_identical(paste_key(list(a = factor(c("p", "q")))), c("p", "q"))
+  expect_null(paste_key(list()))
+})
+
+
+test_that("'rpois_guarded' and 'rbinom_guarded' return integers above the threshold", {
+  set.seed(0)
+  expect_warning(ans <- rpois_guarded(c(2.5e8 + 0.5, 3)), "Large values")
+  expect_identical(ans, round(ans))
+  expect_warning(ans <- rbinom_guarded(size = c(2.5e9 + 1, 10), prob = c(0.1, 0.5)), "Large values")
+  expect_identical(ans, round(ans))
+  expect_no_error(suppressWarnings(rbinom_guarded(size = rpois_guarded(2.5e8 + 0.5), prob = 0.5)))
+})
+
+
+test_that("'abort_chol_failed' gives error with class and max_jitter", {
+  err <- tryCatch(abort_chol_failed(max_jitter = 1e-4, call = NULL),
+                  error = function(e) e)
+  expect_s3_class(err, "bage_error_chol")
+  expect_identical(err[["max_jitter"]], 1e-4)
+  expect_match(conditionMessage(err), "Increase `max_jitter`", fixed = TRUE)
+})

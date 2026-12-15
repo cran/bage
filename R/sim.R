@@ -2,6 +2,9 @@
 ## HAS_TESTS
 #' Aggregate Simulation Report for 'augment'
 #'
+#' Rows with NAs, eg because a covariate is missing,
+#' are left out of the averages.
+#'
 #' @param report_aug A tibble
 #'
 #' @returns A tibble
@@ -11,9 +14,9 @@ aggregate_report_aug <- function(report_aug) {
   nms_x <- grep("^\\.observed|^\\.error|^\\.cover|^\\.length",
                 names(report_aug),
                 value = TRUE)
-  ans <- stats::aggregate(report_aug[nms_x], report_aug[".var"], mean)
+  ans <- stats::aggregate(report_aug[nms_x], report_aug[".var"], mean, na.rm = TRUE)
   ans <- tibble::tibble(ans)
-  ord <- order(match(ans$.var, report_aug$.var))
+  ord <- order(match(ans[[".var"]], report_aug[[".var"]]))
   ans <- ans[ord, , drop = FALSE]
   ans
 }
@@ -34,8 +37,8 @@ aggregate_report_comp <- function(report_comp) {
   nms_by <- c("term", "component")
   ans <- stats::aggregate(report_comp[nms_x], report_comp[nms_by], mean)
   ans <- tibble::tibble(ans)
-  ord <- order(match(ans$term, report_comp$term),
-               match(ans$component, report_comp$component))
+  ord <- order(match(ans[["term"]], report_comp[["term"]]),
+               match(ans[["component"]], report_comp[["component"]]))
   ans <- ans[ord, , drop = FALSE]
   ans
 }
@@ -62,6 +65,10 @@ draw_fitted <- function(nm_distn,
                         expected,
                         disp) {
   n <- length(expected)
+  is_na <- is_na_any_draw(expected)
+  has_na <- any(is_na)
+  if (has_na)
+    expected[is_na] <- 0.5 ## placeholder, valid for Poisson and binomial
   if (nm_distn == "pois") {
     shape <- 1 / disp
     rate <- 1 / (disp * expected)
@@ -73,7 +80,9 @@ draw_fitted <- function(nm_distn,
     ans <- rvec::rbeta_rvec(n = n, shape1 = shape1, shape2 = shape2)
   }
   else
-    cli::cli_abort("Internal error: Invalid value for {.var nm_distn}.")
+    abort_msg("Invalid value for {.var nm_distn}.", .internal = TRUE)
+  if (has_na)
+    ans[is_na] <- NA
   ans
 }
 
@@ -113,6 +122,8 @@ draw_outcome_true <- function(nm_distn,
     disp <- rep(disp, each = n_val)
   }
   is_ok <- !is.na(offset) & !is.na(fitted)
+  if (nm_distn == "norm")
+    is_ok <- is_ok & (offset > 0) ## weight of 0 means no information
   n_ok <- sum(is_ok)
   ans <- rep.int(NA_real_, times = n_val * n_draw)
   if (nm_distn == "pois") {
@@ -130,7 +141,7 @@ draw_outcome_true <- function(nm_distn,
     ans[is_ok] <- stats::rnorm(n = n_ok, mean = mean, sd = sd)
   }
   else
-    cli::cli_abort("Internal error: Invalid value for {.var nm_distn}.")
+    abort_msg("Invalid value for {.var nm_distn}.", .internal = TRUE)
   ans <- matrix(ans, nrow = n_val, ncol = n_draw)
   ans <- rvec::rvec_dbl(ans)
   ans
@@ -171,101 +182,136 @@ draw_vals_ar <- function(coef,
 
 
 ## HAS_TESTS
-#' Generate Values for Multiple AR-k Series of Length 'n'
+#' Generate AR Values in the Reduced Space
 #'
-#' @param n Length of series (not order of series)
-#' @param coef Matrix, each column of which is a vector
-#' of autocorrelation coefficients
-#' @param sd Vector, each element of which is a
-#' marginal standard deviation
+#' Used when `con` is `"by"`. Draws free stationary
+#' autoregressions and maps them to the constrained
+#' series with the same basis used in estimation.
 #'
-#' @returns A matrix with 'n' rows and 'length(sd)' columns
+#' @param coef Matrix of AR coefficients, one column per draw.
+#' @param sd Marginal standard deviations, one per draw.
+#' @param i_along Index of the along dimension.
+#' @param dim Lengths of the term dimensions.
+#' @param levels_effect Names of elements of the full effect.
+#'
+#' @returns A matrix
 #'
 #' @noRd
-draw_vals_ar_inner <- function(n, coef, sd) {
-  n_sim <- length(sd)
-  ans <- matrix(NA_real_, nrow = n, ncol = n_sim)
-  for (i_sim in seq_len(n_sim))
-    ans[, i_sim] <- draw_vals_ar_one(n = n,
-                                     coef = coef[, i_sim],
-                                     sd = sd[i_sim])
+draw_vals_ar_con_by <- function(coef,
+                                sd,
+                                i_along,
+                                dim,
+                                levels_effect) {
+  n_along <- dim[[i_along]]
+  dim_by <- dim[-i_along]
+  Z <- make_matrix_unconstr_constr(dim_by)
+  n_free <- ncol(Z)
+  matrix_along_by_free <- matrix(seq_len(n_along * n_free) - 1L,
+                                 nrow = n_along,
+                                 ncol = n_free)
+  levels_free <- seq_len(n_along * n_free)
+  ans <- draw_vals_ar(coef = coef,
+                      sd = sd,
+                      matrix_along_by = matrix_along_by_free,
+                      levels_effect = levels_free)
+  s <- seq_along(dim)
+  dim_along_first <- dim[c(i_along, s[-i_along])]
+  m_z <- make_matrix_unconstr_constr_along(dim_along_first)
+  m_from <- make_matrix_perm_along_from_front(i_along = i_along,
+                                              dim_after = dim)
+  m <- m_from %*% m_z
+  ans <- m %*% ans
+  ans <- Matrix::as.matrix(ans)
+  dimnames(ans) <- list(levels_effect, NULL)
   ans
 }
 
 
 ## HAS_TESTS
-#' Generate Values for a Single AR-k Series of Length 'n'
+#' Generate Values for Multiple Stationary AR-k Series of Length 'n'
 #'
-#' Note that 'sd' is the marginal
-#' variance of the k'th term, not the
-#' variance of the innovations.
+#' Draws exactly from the stationary distribution,
+#' using the Durbin-Levinson decomposition into
+#' conditional distributions. With partial
+#' autocorrelations r_1, ..., r_K, and marginal
+#' standard deviation 'sd',
+#' - x_1 ~ N(0, sd^2)
+#' - for t = 2, ..., K, x_t | x_1, ..., x_(t-1) has mean
+#'   sum_j phi^(t-1)_j x_(t-j), where phi^(t-1) are the
+#'   coefficients of the AR(t-1) process with partial
+#'   autocorrelations r_1, ..., r_(t-1), and variance
+#'   sd^2 prod_(i < t) (1 - r_i^2)
+#' - for t > K, x_t has mean sum_j phi_j x_(t-j) and
+#'   variance sd^2 prod_(i <= K) (1 - r_i^2).
 #'
-#' We obtain the standard deviation
-#' of the innovations, and simulate from
-#' the initial values, using brute force,
-#' rather than direct calculation.
-#' 
 #' @param n Length of series (not order of series)
-#' @param coef Numeric vector with autocorrelation
-#' coefficients
-#' @param sd Marginal standard deviation
+#' @param coef Matrix, each column of which is a vector
+#' of stationary AR coefficients for one series
+#' @param sd Vector, each element of which is a
+#' marginal standard deviation for one series
 #'
-#' @returns A numeric vector
+#' @returns A matrix with 'n' rows and 'length(sd)' columns
 #'
 #' @noRd
-draw_vals_ar_one <- function(n, coef, sd) {
-  n_unnorm <- 1000L
-  model <- list(ar = coef)
-  val_unnorm <- stats::arima.sim(model = model,
-                                 n = n_unnorm)
-  sd_unnorm <- sd(val_unnorm)
-  sd_innov <- sd / sd_unnorm
-  rand.gen <- function(n) stats::rnorm(n = n, sd = sd_innov)
-  ans <- stats::arima.sim(model = model,
-                          n = n,
-                          rand.gen = rand.gen)
-  as.numeric(ans)
+draw_vals_ar_inner <- function(n, coef, sd) {
+  n_coef <- nrow(coef)
+  n_series <- length(sd)
+  pacf <- ar_to_pacf(coef)
+  ans <- matrix(NA_real_, nrow = n, ncol = n_series)
+  sd_cond <- sd
+  for (t in seq_len(n)) {
+    n_prev <- min(t - 1L, n_coef) # number of previous values used
+    if (n_prev == 0L) {
+      mean <- 0
+    }
+    else {
+      if (n_prev < n_coef)
+        coef_t <- pacf_to_ar(pacf[seq_len(n_prev), , drop = FALSE])
+      else
+        coef_t <- coef
+      prev <- ans[(t - 1L):(t - n_prev), , drop = FALSE]
+      mean <- colSums(coef_t * prev)
+    }
+    if (t >= 2L && t - 1L <= n_coef)
+      sd_cond <- sd_cond * sqrt(1 - pacf[t - 1L, ]^2)
+    ans[t, ] <- stats::rnorm(n = n_series, mean = mean, sd = sd_cond)
+  }
+  ans
 }
 
 
+
 ## HAS_TESTS
-#' Draw values for AR coefficients
+#' Draw Values for AR Coefficients
 #'
-#' Values drawn from shifted beta distribution
-#' that can be used as coefficients for AR-k model.
-#' Rejected if lead to non-stationary series.
+#' Draws partial autocorrelations from a
+#' shifted Beta distribution on ('min', 'max'),
+#' and converts them to AR coefficients.
+#' Because ('min', 'max') lies within (-1, 1),
+#' the coefficients always imply a stationary
+#' series. With one coefficient, the partial
+#' autocorrelation equals the AR coefficient.
 #'
 #' @param prior Object of class "bage_prior"
 #' @param n_sim Number of draws
 #'
-#' @returns A vector of length 'n'
+#' @returns A matrix with 'n_coef' rows
+#' and 'n_sim' columns
 #'
 #' @noRd
 draw_vals_coef <- function(prior, n_sim) {
-  max_attempt <- 1000L
-  specific <- prior$specific
-  n_coef <- specific$n_coef
-  shape1 <- specific$shape1
-  shape2 <- specific$shape2
-  min <- specific$min
-  max <- specific$max
-  ans <- matrix(NA_real_, nrow = n_coef, ncol = n_sim)
-  for (i_sim in seq_len(n_sim)) {
-    found_val <- FALSE
-    for (i_attempt in seq_len(max_attempt)) {
-      val_raw <- stats::rbeta(n = n_coef,
-                              shape1 = shape1,
-                              shape2 = shape2)
-      val <- min + (max - min) * val_raw
-      min_root <- min(Mod(polyroot(c(1, -val)))) ## taken from stats::arima.sim()
-      found_val <- min_root > 1
-      if (found_val)
-        break
-    }
-    if (!found_val)
-      cli::cli_abort("Internal error: coud not generate stationary distribution.")  ## nocov
-    ans[, i_sim] <- val
-  }
+  specific <- prior[["specific"]]
+  n_coef <- specific[["n_coef"]]
+  shape1 <- specific[["shape1"]]
+  shape2 <- specific[["shape2"]]
+  min <- specific[["min"]]
+  max <- specific[["max"]]
+  pacf_raw <- stats::rbeta(n = n_coef * n_sim,
+                           shape1 = shape1,
+                           shape2 = shape2)
+  pacf <- min + (max - min) * pacf_raw
+  pacf <- matrix(pacf, nrow = n_coef, ncol = n_sim)
+  ans <- pacf_to_ar(pacf)
   rn <- if (n_coef == 1L) "coef" else paste0("coef", seq_len(n_coef))
   rownames(ans) <- rn
   ans
@@ -284,10 +330,10 @@ draw_vals_coef <- function(prior, n_sim) {
 #'
 #' @noRd
 draw_vals_coef_drw <- function(prior, n_sim) {
-  shape1 <- prior$specific$shape1
-  shape2 <- prior$specific$shape2
-  min <- prior$specific$min
-  max <- prior$specific$max
+  shape1 <- prior[["specific"]][["shape1"]]
+  shape2 <- prior[["specific"]][["shape2"]]
+  min <- prior[["specific"]][["min"]]
+  max <- prior[["specific"]][["max"]]
   ans_raw <- stats::rbeta(n = n_sim,
                           shape1 = shape1,
                           shape2 = shape2)
@@ -307,16 +353,16 @@ draw_vals_coef_drw <- function(prior, n_sim) {
 #'
 #' @noRd
 draw_vals_components_unfitted <- function(mod, n_sim) {
-  data <- mod$data
-  priors <- mod$priors
-  dimnames_terms <- mod$dimnames_terms
-  var_time <- mod$var_time
-  var_age <- mod$var_age
-  var_sexgender <- mod$var_sexgender
+  data <- mod[["data"]]
+  priors <- mod[["priors"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
+  var_time <- mod[["var_time"]]
+  var_age <- mod[["var_age"]]
+  var_sexgender <- mod[["var_sexgender"]]
   has_covariates <- has_covariates(mod)
   has_disp <- has_disp(mod)
   has_datamod_param <- has_datamod_param(mod)
-  seed_components <- mod$seed_components
+  seed_components <- mod[["seed_components"]]
   seed_restore <- make_seed() ## create randomly-generated seed
   set.seed(seed_components) ## set pre-determined seed
   vals_hyper <- draw_vals_hyper_mod(mod = mod,
@@ -329,6 +375,7 @@ draw_vals_components_unfitted <- function(mod, n_sim) {
                                       n_sim = n_sim)
   vals_svd <- draw_vals_svd_mod(mod = mod,
                                 vals_hyper = vals_hyper,
+                                vals_hyperrand = vals_hyperrand,
                                 n_sim = n_sim)
   vals_effect <- draw_vals_effect_mod(mod = mod,
                                       vals_hyper = vals_hyper,
@@ -364,7 +411,7 @@ draw_vals_components_unfitted <- function(mod, n_sim) {
     ans <- vctrs::vec_rbind(ans, vals_disp)
   }
   if (has_datamod_param) {
-    datamod <- mod$datamod
+    datamod <- mod[["datamod"]]
     vals_datamod <- draw_datamod_param(datamod = datamod,
                                        n_sim = n_sim)
     vals_datamod <- vals_datamod_to_dataframe(vals_datamod = vals_datamod,
@@ -386,7 +433,7 @@ draw_vals_components_unfitted <- function(mod, n_sim) {
 #'
 #' @noRd
 draw_vals_covariates <- function(mod, n_sim) {
-  covariates_nms <- mod$covariates_nms
+  covariates_nms <- mod[["covariates_nms"]]
   n_covariates <- length(covariates_nms)
   coef <- stats::rnorm(n = n_covariates * n_sim)
   coef <- matrix(coef,
@@ -408,7 +455,7 @@ draw_vals_covariates <- function(mod, n_sim) {
 #'
 #' @noRd
 draw_vals_disp <- function(mod, n_sim) {
-  mean <- mod$mean_disp
+  mean <- mod[["mean_disp"]]
   rate <- 1 / mean
   ans <- stats::rexp(n = n_sim, rate = rate)
   ans <- matrix(ans, nrow = 1L)
@@ -427,11 +474,13 @@ draw_vals_disp <- function(mod, n_sim) {
 #' @param coef Vector of values
 #' @param matrix_along_by Matrix with map for along and by dimensions
 #' @param levels_effect Names of elements
+#' @param df Degrees of freedom for innovations.
+#' `Inf` for normal innovations.
 #'
 #' @returns A matrix, with dimnames.
 #'
 #' @noRd
-draw_vals_drw <- function(sd, sd_init, coef, matrix_along_by, levels_effect) {
+draw_vals_drw <- function(sd, sd_init, coef, matrix_along_by, levels_effect, df) {
   n_sim <- length(sd)
   n_along <- nrow(matrix_along_by)
   n_by <- ncol(matrix_along_by)
@@ -440,9 +489,9 @@ draw_vals_drw <- function(sd, sd_init, coef, matrix_along_by, levels_effect) {
   sd <- rep(sd, each = n_by)
   coef <- rep(coef, each = n_by)
   for (i_along in seq.int(from = 2L, to = n_along))
-    ans[i_along, ] <- stats::rnorm(n = n_by * n_sim,
-                                   mean = coef * ans[i_along - 1L, ],
-                                   sd = sd)
+    ans[i_along, ] <- coef * ans[i_along - 1L, ] + draw_innov(n = n_by * n_sim,
+                                                              sd = sd,
+                                                              df = df)
   ans <- matrix(ans, nrow = n_along * n_by, ncol = n_sim)
   i <- match(sort(matrix_along_by), matrix_along_by)
   ans <- ans[i, , drop = FALSE]
@@ -451,6 +500,62 @@ draw_vals_drw <- function(sd, sd_init, coef, matrix_along_by, levels_effect) {
 }
 
 
+## HAS_TESTS
+#' Generate Draws from a Constrained Damped Random Walk
+#'
+#' Draw the free damped random walks and map them to the
+#' constrained series with the same basis used in estimation.
+#' Used when `con` is `"by"`.
+#'
+#' @param sd Vector of innovation scales, one per draw.
+#' @param sd_init Standard deviation of initial values.
+#' @param coef Vector of damping coefficients, one per draw.
+#' @param i_along Index of the along dimension.
+#' @param dim Dimensions of the term.
+#' @param levels_effect Names of elements of the full term.
+#' @param df Degrees of freedom for innovations.
+#' `Inf` for normal innovations.
+#'
+#' @returns A matrix, with dimnames.
+#'
+#' @noRd
+draw_vals_drw_con_by <- function(sd,
+                                 sd_init,
+                                 coef,
+                                 i_along,
+                                 dim,
+                                 levels_effect,
+                                 df) {
+  n_along <- dim[[i_along]]
+  dim_by <- dim[-i_along]
+  Z <- make_matrix_unconstr_constr(dim_by)
+  n_free <- ncol(Z)
+  matrix_along_by_free <- matrix(seq_len(n_along * n_free) - 1L,
+                                 nrow = n_along,
+                                 ncol = n_free)
+  levels_free <- seq_len(n_along * n_free)
+  ans <- draw_vals_drw(sd = sd,
+                       sd_init = sd_init,
+                       coef = coef,
+                       matrix_along_by = matrix_along_by_free,
+                       levels_effect = levels_free,
+                       df = df)
+  s <- seq_along(dim)
+  dim_along_first <- dim[c(i_along, s[-i_along])]
+  m_z <- make_matrix_unconstr_constr_along(dim_along_first)
+  m_from <- make_matrix_perm_along_from_front(i_along = i_along,
+                                              dim_after = dim)
+  m <- m_from %*% m_z
+  ans <- m %*% ans
+  ans <- Matrix::as.matrix(ans)
+  dimnames(ans) <- list(levels_effect, NULL)
+  ans
+}
+
+
+## HAS_TESTS
+#' Generate Draws from DRW2
+#'
 #' Damped second-order random walk. Each column is one draw.
 #'
 #' @param sd Vector of values
@@ -459,11 +564,13 @@ draw_vals_drw <- function(sd, sd_init, coef, matrix_along_by, levels_effect) {
 #' @param coef Vector of values
 #' @param matrix_along_by Matrix with map for along and by dimensions
 #' @param levels_effect Names of elements
+#' @param df Degrees of freedom for innovations.
+#' `Inf` for normal innovations.
 #'
 #' @returns A matrix, with dimnames.
 #'
 #' @noRd
-draw_vals_drw2 <- function(sd, sd_init, sd_slope, coef, matrix_along_by, levels_effect) {
+draw_vals_drw2 <- function(sd, sd_init, sd_slope, coef, matrix_along_by, levels_effect, df) {
   n_sim <- length(sd)
   n_along <- nrow(matrix_along_by)
   n_by <- ncol(matrix_along_by)
@@ -473,13 +580,68 @@ draw_vals_drw2 <- function(sd, sd_init, sd_slope, coef, matrix_along_by, levels_
   sd <- rep(sd, each = n_by)
   coef <- rep(coef, each = n_by)
   for (i_along in seq.int(from = 3L, to = n_along))
-    ans[i_along, ] <- stats::rnorm(n = n_by * n_sim,
-                                   mean = ans[i_along - 1L, ] +
-                                     coef * (ans[i_along - 1L, ] - ans[i_along - 2L, ]),
-                                   sd = sd)
+    ans[i_along, ] <- ans[i_along - 1L, ] +
+      coef * (ans[i_along - 1L, ] - ans[i_along - 2L, ]) +
+      draw_innov(n = n_by * n_sim, sd = sd, df = df)
   ans <- matrix(ans, nrow = n_along * n_by, ncol = n_sim)
   i <- match(sort(matrix_along_by), matrix_along_by)
   ans <- ans[i, , drop = FALSE]
+  dimnames(ans) <- list(levels_effect, NULL)
+  ans
+}
+
+
+## HAS_TESTS
+#' Generate Draws from a Constrained Damped Second-Order Random Walk
+#'
+#' Draw the free damped second-order random walks and map
+#' them to the constrained series with the same basis used
+#' in estimation. Used when `con` is `"by"`.
+#'
+#' @param sd Vector of innovation scales, one per draw.
+#' @param sd_init Standard deviation of initial values.
+#' @param sd_slope Standard deviation of the initial slope.
+#' @param coef Vector of damping coefficients, one per draw.
+#' @param i_along Index of the along dimension.
+#' @param dim Dimensions of the term.
+#' @param levels_effect Names of elements of the full term.
+#' @param df Degrees of freedom for innovations.
+#' `Inf` for normal innovations.
+#'
+#' @returns A matrix, with dimnames.
+#'
+#' @noRd
+draw_vals_drw2_con_by <- function(sd,
+                                  sd_init,
+                                  sd_slope,
+                                  coef,
+                                  i_along,
+                                  dim,
+                                  levels_effect,
+                                  df) {
+  n_along <- dim[[i_along]]
+  dim_by <- dim[-i_along]
+  Z <- make_matrix_unconstr_constr(dim_by)
+  n_free <- ncol(Z)
+  matrix_along_by_free <- matrix(seq_len(n_along * n_free) - 1L,
+                                 nrow = n_along,
+                                 ncol = n_free)
+  levels_free <- seq_len(n_along * n_free)
+  ans <- draw_vals_drw2(sd = sd,
+                        sd_init = sd_init,
+                        sd_slope = sd_slope,
+                        coef = coef,
+                        matrix_along_by = matrix_along_by_free,
+                        levels_effect = levels_free,
+                        df = df)
+  s <- seq_along(dim)
+  dim_along_first <- dim[c(i_along, s[-i_along])]
+  m_z <- make_matrix_unconstr_constr_along(dim_along_first)
+  m_from <- make_matrix_perm_along_from_front(i_along = i_along,
+                                              dim_after = dim)
+  m <- m_from %*% m_z
+  ans <- m %*% ans
+  ans <- Matrix::as.matrix(ans)
   dimnames(ans) <- list(levels_effect, NULL)
   ans
 }
@@ -505,11 +667,11 @@ draw_vals_effect_mod <- function(mod,
                                  vals_spline,
                                  vals_svd,
                                  n_sim) {
-  priors <- mod$priors
-  dimnames_terms <- mod$dimnames_terms
-  var_time <- mod$var_time
-  var_age <- mod$var_age
-  var_sexgender <- mod$var_sexgender
+  priors <- mod[["priors"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
+  var_time <- mod[["var_time"]]
+  var_age <- mod[["var_age"]]
+  var_sexgender <- mod[["var_sexgender"]]
   ans <- .mapply(draw_vals_effect,
                  dots = list(prior = priors,
                              vals_hyper = vals_hyper,
@@ -575,7 +737,7 @@ draw_vals_effect_svd_dynamic <- function(prior,
                                          var_time,
                                          var_age,
                                          var_sexgender) {
-  con <- prior$specific$con
+  con <- prior[["specific"]][["con"]]
   matrix <- make_matrix_effectfree_effect_inner(prior = prior,
                                                 dimnames_term = dimnames_term,
                                                 var_time = var_time,
@@ -605,7 +767,7 @@ draw_vals_effect_svd_dynamic <- function(prior,
 #'
 #' @noRd
 draw_vals_hyper_mod <- function(mod, n_sim) {
-  priors <- mod$priors
+  priors <- mod[["priors"]]
   lapply(priors, draw_vals_hyper, n_sim = n_sim)
 }
 
@@ -629,27 +791,31 @@ draw_vals_hyperrand_ar <- function(prior,
                                    dimnames_term,
                                    var_time,
                                    var_age) {
-  con <- prior$specific$con
-  coef <- vals_hyper$coef
-  sd_ar <- vals_hyper$sd_ar
-  matrix_along_by <- make_matrix_along_by_effect(prior = prior,
-                                                 dimnames_term = dimnames_term,
-                                                 var_time = var_time,
-                                                 var_age = var_age)
+  con <- prior[["specific"]][["con"]]
+  coef <- vals_hyper[["coef"]]
+  sd_ar <- vals_hyper[["sd_ar"]]
   levels_effect <- dimnames_to_levels(dimnames_term)
-  ans <- draw_vals_ar(coef = coef,
-                      sd = sd_ar,
-                      matrix_along_by = matrix_along_by,
-                      levels_effect = levels_effect)
   if (con == "by") {
     i_along <- make_i_along(prior = prior,
                             dimnames_term = dimnames_term,
                             var_time = var_time,
                             var_age = var_age)
     dim <- lengths(dimnames_term)
-    m <- make_matrix_con_by(i_along = i_along,
-                            dim = dim)
-    ans <- m %*% ans
+    ans <- draw_vals_ar_con_by(coef = coef,
+                               sd = sd_ar,
+                               i_along = i_along,
+                               dim = dim,
+                               levels_effect = levels_effect)
+  }
+  else {
+    matrix_along_by <- make_matrix_along_by_effect(prior = prior,
+                                                   dimnames_term = dimnames_term,
+                                                   var_time = var_time,
+                                                   var_age = var_age)
+    ans <- draw_vals_ar(coef = coef,
+                        sd = sd_ar,
+                        matrix_along_by = matrix_along_by,
+                        levels_effect = levels_effect)
   }
   ans
 }
@@ -667,11 +833,11 @@ draw_vals_hyperrand_ar <- function(prior,
 #'
 #' @noRd
 draw_vals_hyperrand_mod <- function(mod, vals_hyper, n_sim) {
-  priors <- mod$priors
-  dimnames_terms <- mod$dimnames_terms
-  var_time <- mod$var_time
-  var_age <- mod$var_age
-  var_sexgender <- mod$var_sexgender
+  priors <- mod[["priors"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
+  var_time <- mod[["var_time"]]
+  var_age <- mod[["var_age"]]
+  var_sexgender <- mod[["var_sexgender"]]
   ans <- .mapply(draw_vals_hyperrand,
                  dots = list(prior = priors,
                              vals_hyper = vals_hyper,
@@ -782,6 +948,188 @@ draw_vals_lintrend <- function(slope, matrix_along_by, labels) {
 
 
 ## HAS_TESTS
+#' Generate Draws from a Constrained Line
+#'
+#' Draw the free lines and their errors, then map them
+#' to the constrained series with the same basis used in
+#' estimation. Used when `con` is `"by"`.
+#'
+#' @param mean_slope Prior mean of the slope.
+#' @param sd_slope Prior standard deviation of the slope.
+#' @param sd Vector of error scales, one per draw.
+#' @param i_along Index of the along dimension.
+#' @param dim Dimensions of the term.
+#' @param levels_effect Names of elements of the full term.
+#'
+#' @returns A list with the constrained slopes, trend, and errors.
+#'
+#' @noRd
+draw_vals_lin_con_by <- function(mean_slope, sd_slope, sd, i_along, dim, levels_effect) {
+  n_along <- dim[[i_along]]
+  n_sim <- length(sd)
+  dim_by <- dim[-i_along]
+  Z <- make_matrix_unconstr_constr(dim_by)
+  n_free <- ncol(Z)
+  matrix_along_by_free <- matrix(seq_len(n_along * n_free) - 1L,
+                                 nrow = n_along,
+                                 ncol = n_free)
+  levels_free <- seq_len(n_along * n_free)
+  slope <- draw_vals_slope(mean_slope = mean_slope,
+                           sd_slope = sd_slope,
+                           matrix_along_by = matrix_along_by_free,
+                           n_sim = n_sim)
+  trend <- draw_vals_lintrend(slope = slope,
+                              matrix_along_by = matrix_along_by_free,
+                              labels = levels_free)
+  error <- draw_vals_norm(sd = sd,
+                          labels = levels_free)
+  s <- seq_along(dim)
+  dim_along_first <- dim[c(i_along, s[-i_along])]
+  m_z <- make_matrix_unconstr_constr_along(dim_along_first)
+  m_from <- make_matrix_perm_along_from_front(i_along = i_along,
+                                              dim_after = dim)
+  m <- m_from %*% m_z
+  trend <- m %*% trend
+  error <- m %*% error
+  trend <- Matrix::as.matrix(trend)
+  error <- Matrix::as.matrix(error)
+  dimnames(trend) <- list(levels_effect, NULL)
+  dimnames(error) <- list(levels_effect, NULL)
+  matrix_along_by_effect <- make_matrix_along_by_inner(i_along = i_along,
+                                                       dim = dim)
+  n_by <- ncol(matrix_along_by_effect)
+  slope <- matrix(NA_real_, nrow = n_by, ncol = n_sim)
+  for (i_by in seq_len(n_by)) {
+    i_1 <- matrix_along_by_effect[1L, i_by] + 1L
+    i_2 <- matrix_along_by_effect[2L, i_by] + 1L
+    slope[i_by, ] <- trend[i_2, ] - trend[i_1, ]
+  }
+  list(slope = slope,
+       trend = trend,
+       error = error)
+}
+
+
+## HAS_TESTS
+#' Generate Draws from a Constrained Line with AR Errors
+#'
+#' Draw the free lines and the free autoregressions, then map
+#' each to the constrained series with the same basis used in
+#' estimation. Used when `con` is `"by"`.
+#'
+#' @param mean_slope Prior mean of the slope.
+#' @param sd_slope Prior standard deviation of the slope.
+#' @param coef Matrix of AR coefficients, one column per draw.
+#' @param sd Marginal standard deviations of the AR errors,
+#' one per draw.
+#' @param i_along Index of the along dimension.
+#' @param dim Dimensions of the term.
+#' @param levels_effect Names of elements of the full term.
+#'
+#' @returns A list with the constrained slopes, trend, and errors.
+#'
+#' @noRd
+draw_vals_linar_con_by <- function(mean_slope,
+                                   sd_slope,
+                                   coef,
+                                   sd,
+                                   i_along,
+                                   dim,
+                                   levels_effect) {
+  n_along <- dim[[i_along]]
+  n_sim <- length(sd)
+  dim_by <- dim[-i_along]
+  Z <- make_matrix_unconstr_constr(dim_by)
+  n_free <- ncol(Z)
+  matrix_along_by_free <- matrix(seq_len(n_along * n_free) - 1L,
+                                 nrow = n_along,
+                                 ncol = n_free)
+  levels_free <- seq_len(n_along * n_free)
+  slope <- draw_vals_slope(mean_slope = mean_slope,
+                           sd_slope = sd_slope,
+                           matrix_along_by = matrix_along_by_free,
+                           n_sim = n_sim)
+  trend <- draw_vals_lintrend(slope = slope,
+                              matrix_along_by = matrix_along_by_free,
+                              labels = levels_free)
+  error <- draw_vals_ar(coef = coef,
+                        sd = sd,
+                        matrix_along_by = matrix_along_by_free,
+                        levels_effect = levels_free)
+  s <- seq_along(dim)
+  dim_along_first <- dim[c(i_along, s[-i_along])]
+  m_z <- make_matrix_unconstr_constr_along(dim_along_first)
+  m_from <- make_matrix_perm_along_from_front(i_along = i_along,
+                                              dim_after = dim)
+  m <- m_from %*% m_z
+  trend <- m %*% trend
+  error <- m %*% error
+  trend <- Matrix::as.matrix(trend)
+  error <- Matrix::as.matrix(error)
+  dimnames(trend) <- list(levels_effect, NULL)
+  dimnames(error) <- list(levels_effect, NULL)
+  matrix_along_by_effect <- make_matrix_along_by_inner(i_along = i_along,
+                                                       dim = dim)
+  n_by <- ncol(matrix_along_by_effect)
+  slope <- matrix(NA_real_, nrow = n_by, ncol = n_sim)
+  for (i_by in seq_len(n_by)) {
+    i_1 <- matrix_along_by_effect[1L, i_by] + 1L
+    i_2 <- matrix_along_by_effect[2L, i_by] + 1L
+    slope[i_by, ] <- trend[i_2, ] - trend[i_1, ]
+  }
+  list(slope = slope,
+       trend = trend,
+       error = error)
+}
+
+
+## HAS_TESTS
+#' Generate Draws from a Constrained Line with No Errors
+#'
+#' Draw the free slopes and map the lines to the constrained
+#' series with the same basis used in estimation.
+#' Used when `con` is `"by"` and `s` is 0.
+#'
+#' @param mean_slope Prior mean of the slope.
+#' @param sd_slope Prior standard deviation of the slope.
+#' @param i_along Index of the along dimension.
+#' @param dim Dimensions of the term.
+#' @param levels_effect Names of elements of the full term.
+#' @param n_sim Number of draws.
+#'
+#' @returns A matrix, with dimnames.
+#'
+#' @noRd
+draw_vals_linex_con_by <- function(mean_slope, sd_slope, i_along, dim, levels_effect, n_sim) {
+  n_along <- dim[[i_along]]
+  dim_by <- dim[-i_along]
+  Z <- make_matrix_unconstr_constr(dim_by)
+  n_free <- ncol(Z)
+  matrix_along_by_free <- matrix(seq_len(n_along * n_free) - 1L,
+                                 nrow = n_along,
+                                 ncol = n_free)
+  levels_free <- seq_len(n_along * n_free)
+  slope <- draw_vals_slope(mean_slope = mean_slope,
+                           sd_slope = sd_slope,
+                           matrix_along_by = matrix_along_by_free,
+                           n_sim = n_sim)
+  trend <- draw_vals_lintrend(slope = slope,
+                              matrix_along_by = matrix_along_by_free,
+                              labels = levels_free)
+  s <- seq_along(dim)
+  dim_along_first <- dim[c(i_along, s[-i_along])]
+  m_z <- make_matrix_unconstr_constr_along(dim_along_first)
+  m_from <- make_matrix_perm_along_from_front(i_along = i_along,
+                                              dim_after = dim)
+  m <- m_from %*% m_z
+  trend <- m %*% trend
+  trend <- Matrix::as.matrix(trend)
+  dimnames(trend) <- list(levels_effect, NULL)
+  trend
+}
+
+
+## HAS_TESTS
 #' Generate Draws from Normal Distribution
 #'
 #' @param sd Vector of values
@@ -811,11 +1159,13 @@ draw_vals_norm <- function(sd, labels) {
 #' @param sd_init Standard deviation of initial values. 
 #' @param matrix_along_by Matrix with map for along and by dimensions
 #' @param levels_effect Names of elements
+#' @param df Degrees of freedom for innovations.
+#' `Inf` for normal innovations.
 #'
 #' @returns A matrix, with dimnames.
 #'
 #' @noRd
-draw_vals_rw <- function(sd, sd_init, matrix_along_by, levels_effect) {
+draw_vals_rw <- function(sd, sd_init, matrix_along_by, levels_effect, df) {
   n_sim <- length(sd)
   n_along <- nrow(matrix_along_by)
   n_by <- ncol(matrix_along_by)
@@ -823,12 +1173,57 @@ draw_vals_rw <- function(sd, sd_init, matrix_along_by, levels_effect) {
   ans[1L, ] <- stats::rnorm(n = n_by * n_sim, sd = sd_init)
   sd <- rep(sd, each = n_by)
   for (i_along in seq.int(from = 2L, to = n_along))
-    ans[i_along, ] <- stats::rnorm(n = n_by * n_sim,
-                                   mean = ans[i_along - 1L, ],
-                                   sd = sd)
+    ans[i_along, ] <- ans[i_along - 1L, ] + draw_innov(n = n_by * n_sim,
+                                                       sd = sd,
+                                                       df = df)
   ans <- matrix(ans, nrow = n_along * n_by, ncol = n_sim)
   i <- match(sort(matrix_along_by), matrix_along_by)
   ans <- ans[i, , drop = FALSE]
+  dimnames(ans) <- list(levels_effect, NULL)
+  ans
+}
+
+
+## HAS_TESTS
+#' Generate Draws from a Constrained RW
+#'
+#' Draw the free random walks and map them to the
+#' constrained series with the same basis used in estimation.
+#' Used when `con` is `"by"`.
+#'
+#' @param sd Vector of innovation scales, one per draw.
+#' @param sd_init Standard deviation of initial values.
+#' @param i_along Index of the along dimension.
+#' @param dim Dimensions of the term.
+#' @param levels_effect Names of elements of the full term.
+#' @param df Degrees of freedom for innovations.
+#' `Inf` for normal innovations.
+#'
+#' @returns A matrix, with dimnames.
+#'
+#' @noRd
+draw_vals_rw_con_by <- function(sd, sd_init, i_along, dim, levels_effect, df) {
+  n_along <- dim[[i_along]]
+  dim_by <- dim[-i_along]
+  Z <- make_matrix_unconstr_constr(dim_by)
+  n_free <- ncol(Z)
+  matrix_along_by_free <- matrix(seq_len(n_along * n_free) - 1L,
+                                 nrow = n_along,
+                                 ncol = n_free)
+  levels_free <- seq_len(n_along * n_free)
+  ans <- draw_vals_rw(sd = sd,
+                      sd_init = sd_init,
+                      matrix_along_by = matrix_along_by_free,
+                      levels_effect = levels_free,
+                      df = df)
+  s <- seq_along(dim)
+  dim_along_first <- dim[c(i_along, s[-i_along])]
+  m_z <- make_matrix_unconstr_constr_along(dim_along_first)
+  m_from <- make_matrix_perm_along_from_front(i_along = i_along,
+                                              dim_after = dim)
+  m <- m_from %*% m_z
+  ans <- m %*% ans
+  ans <- Matrix::as.matrix(ans)
   dimnames(ans) <- list(levels_effect, NULL)
   ans
 }
@@ -843,11 +1238,13 @@ draw_vals_rw <- function(sd, sd_init, matrix_along_by, levels_effect) {
 #' @param sd_slope Double
 #' @param matrix_along_by Matrix with map for along and by dimensions
 #' @param levels_effect Names of elements
+#' @param df Degrees of freedom for innovations.
+#' `Inf` for normal innovations.
 #'
 #' @returns A matrix, with dimnames.
 #'
 #' @noRd
-draw_vals_rw2 <- function(sd, sd_init, sd_slope, matrix_along_by, levels_effect) {
+draw_vals_rw2 <- function(sd, sd_init, sd_slope, matrix_along_by, levels_effect, df) {
   n_sim <- length(sd)
   n_along <- nrow(matrix_along_by)
   n_by <- ncol(matrix_along_by)
@@ -856,15 +1253,170 @@ draw_vals_rw2 <- function(sd, sd_init, sd_slope, matrix_along_by, levels_effect)
   ans[1L, ] <- stats::rnorm(n = n_by * n_sim, sd = sd_init)
   ans[2L, ] <- stats::rnorm(n = n_by * n_sim, mean = ans[1L, ], sd = sd_slope)
   for (i_along in seq.int(from = 3L, to = n_along))
-    ans[i_along, ] <- stats::rnorm(n = n_by * n_sim,
-                                   mean = 2 * ans[i_along - 1L, ] - ans[i_along - 2L, ],
-                                   sd = sd)
+    ans[i_along, ] <- 2 * ans[i_along - 1L, ] - ans[i_along - 2L, ] +
+      draw_innov(n = n_by * n_sim, sd = sd, df = df)
   ans <- matrix(ans, nrow = n_along * n_by, ncol = n_sim)
   i <- match(sort(matrix_along_by), matrix_along_by)
   ans <- ans[i, , drop = FALSE]
   dimnames(ans) <- list(levels_effect, NULL)
   ans
 }
+
+
+## HAS_TESTS
+#' Generate Draws from a Constrained Second-Order Random Walk
+#'
+#' Draw the free second-order random walks and map them
+#' to the constrained series with the same basis used in
+#' estimation. Used when `con` is `"by"`.
+#'
+#' @param sd Vector of innovation scales, one per draw.
+#' @param sd_init Standard deviation of initial values.
+#' @param sd_slope Standard deviation of the initial slope.
+#' @param i_along Index of the along dimension.
+#' @param dim Dimensions of the term.
+#' @param levels_effect Names of elements of the full term.
+#' @param df Degrees of freedom for innovations.
+#' `Inf` for normal innovations.
+#'
+#' @returns A matrix, with dimnames.
+#'
+#' @noRd
+draw_vals_rw2_con_by <- function(sd,
+                                 sd_init,
+                                 sd_slope,
+                                 i_along,
+                                 dim,
+                                 levels_effect,
+                                 df) {
+  n_along <- dim[[i_along]]
+  dim_by <- dim[-i_along]
+  Z <- make_matrix_unconstr_constr(dim_by)
+  n_free <- ncol(Z)
+  matrix_along_by_free <- matrix(seq_len(n_along * n_free) - 1L,
+                                 nrow = n_along,
+                                 ncol = n_free)
+  levels_free <- seq_len(n_along * n_free)
+  ans <- draw_vals_rw2(sd = sd,
+                       sd_init = sd_init,
+                       sd_slope = sd_slope,
+                       matrix_along_by = matrix_along_by_free,
+                       levels_effect = levels_free,
+                       df = df)
+  s <- seq_along(dim)
+  dim_along_first <- dim[c(i_along, s[-i_along])]
+  m_z <- make_matrix_unconstr_constr_along(dim_along_first)
+  m_from <- make_matrix_perm_along_from_front(i_along = i_along,
+                                              dim_after = dim)
+  m <- m_from %*% m_z
+  ans <- m %*% ans
+  ans <- Matrix::as.matrix(ans)
+  dimnames(ans) <- list(levels_effect, NULL)
+  ans
+}
+
+
+## HAS_TESTS
+#' Replace the First Age in Each Series with an Infant Draw
+#'
+#' The random walk is drawn with an implicit level of 0
+#' at the first age. These draws replace that level with
+#' independent standard normal values.
+#'
+#' @param ans Matrix of series, with one column per draw.
+#' @param i_infant Row indices of the first age in each series.
+#'
+#' @returns A matrix.
+#'
+#' @noRd
+insert_rw2infant_vals <- function(ans, i_infant) {
+  n_by <- length(i_infant)
+  n_sim <- ncol(ans)
+  infant <- stats::rnorm(n = n_by * n_sim)
+  ans[i_infant, ] <- infant
+  ans
+}
+
+
+## HAS_TESTS
+#' Generate Draws from a Constrained Second-Order Random Walk
+#' with an Infant Indicator
+#'
+#' Draw the free walks, replace the first age of each free
+#' series with an infant draw, and map to the constrained
+#' series with the same basis used in estimation.
+#' Used when `con` is `"by"`.
+#'
+#' @param sd Vector of innovation scales, one per draw.
+#' @param sd_slope Standard deviation of the initial slope.
+#' @param i_along Index of the along dimension.
+#' @param dim Dimensions of the term.
+#' @param levels_effect Names of elements of the full term.
+#' @param df Degrees of freedom for innovations.
+#' `Inf` for normal innovations.
+#'
+#' @returns A matrix, with dimnames.
+#'
+#' @noRd
+draw_vals_rw2infant_con_by <- function(sd,
+                                       sd_slope,
+                                       i_along,
+                                       dim,
+                                       levels_effect,
+                                       df) {
+  n_along <- dim[[i_along]]
+  dim_by <- dim[-i_along]
+  Z <- make_matrix_unconstr_constr(dim_by)
+  n_free <- ncol(Z)
+  matrix_along_by_free <- matrix(seq_len(n_along * n_free) - 1L,
+                                 nrow = n_along,
+                                 ncol = n_free)
+  levels_free <- seq_len(n_along * n_free)
+  ans <- draw_vals_rw2(sd = sd,
+                       sd_init = 0,
+                       sd_slope = sd_slope,
+                       matrix_along_by = matrix_along_by_free,
+                       levels_effect = levels_free,
+                       df = df)
+  i_infant <- matrix_along_by_free[1L, ] + 1L
+  ans <- insert_rw2infant_vals(ans = ans,
+                               i_infant = i_infant)
+  s <- seq_along(dim)
+  dim_along_first <- dim[c(i_along, s[-i_along])]
+  m_z <- make_matrix_unconstr_constr_along(dim_along_first)
+  m_from <- make_matrix_perm_along_from_front(i_along = i_along,
+                                              dim_after = dim)
+  m <- m_from %*% m_z
+  ans <- m %*% ans
+  ans <- Matrix::as.matrix(ans)
+  dimnames(ans) <- list(levels_effect, NULL)
+  ans
+}
+
+## HAS_TESTS
+#' Generate Innovations for a Random Walk
+#'
+#' Draws from a normal distribution when `df`
+#' is infinite, and from a scaled t distribution
+#' otherwise. With `df = Inf`, the draws are
+#' identical to `stats::rnorm(n = n, sd = sd)`.
+#'
+#' @param n Number of draws
+#' @param sd Scale of innovations (standard deviation,
+#' if `df` is infinite). Recycled to length `n`.
+#' @param df Degrees of freedom. A positive number,
+#' possibly `Inf`. Typically from `df_innov()`.
+#'
+#' @returns A numeric vector of length `n`.
+#'
+#' @noRd
+draw_innov <- function(n, sd, df) {
+  if (is.infinite(df))
+    stats::rnorm(n = n, sd = sd)
+  else
+    sd * stats::rt(n = n, df = df)
+}
+
 
 ## HAS_TESTS
 #' Draw the 'sd' parameter for a prior
@@ -876,7 +1428,7 @@ draw_vals_rw2 <- function(sd, sd_init, sd_slope, matrix_along_by, levels_effect)
 #'
 #' @noRd
 draw_vals_sd <- function(prior, n_sim) {
-    scale <- prior$specific$scale
+    scale <- prior[["specific"]][["scale"]]
     ans <- stats::rnorm(n = n_sim, sd = scale)
     ans <- abs(ans)
     ans
@@ -892,7 +1444,7 @@ draw_vals_sd <- function(prior, n_sim) {
 #'
 #' @noRd
 draw_vals_sd_ar <- function(prior, n_sim) {
-    scale <- prior$specific$scale_ar
+    scale <- prior[["specific"]][["scale_ar"]]
     ans <- stats::rnorm(n = n_sim, sd = scale)
     ans <- abs(ans)
     ans
@@ -908,7 +1460,7 @@ draw_vals_sd_ar <- function(prior, n_sim) {
 #'
 #' @noRd
 draw_vals_sd_rw <- function(prior, n_sim) {
-    scale <- prior$specific$scale_rw
+    scale <- prior[["specific"]][["scale_rw"]]
     ans <- stats::rnorm(n = n_sim, sd = scale)
     ans <- abs(ans)
     ans
@@ -924,7 +1476,7 @@ draw_vals_sd_rw <- function(prior, n_sim) {
 #'
 #' @noRd
 draw_vals_sd_seas <- function(prior, n_sim) {
-    scale <- prior$specific$scale_seas
+    scale <- prior[["specific"]][["scale_seas"]]
     ans <- stats::rnorm(n = n_sim, sd = scale)
     ans <- abs(ans)
     ans
@@ -933,7 +1485,10 @@ draw_vals_sd_seas <- function(prior, n_sim) {
 ## HAS_TESTS
 #' Generate Draws for Fixed Seasonal Effects
 #'
-#' Each column is one draw.
+#' Each column is one draw. Seasonal effects in the first
+#' year are independent N(0, sd_init^2), except the last,
+#' which is minus the sum of the others. Later years repeat
+#' the first.
 #'
 #' @param n_seas Number of seasons
 #' @param sd_init Scalar. SD of initial values
@@ -946,15 +1501,11 @@ draw_vals_sd_seas <- function(prior, n_sim) {
 draw_vals_seasfix <- function(n_seas, sd_init, matrix_along_by, n_sim) {
   n_along <- nrow(matrix_along_by)
   n_by <- ncol(matrix_along_by)
-  ans <- matrix(NA_real_, nrow = n_along, ncol = n_by * n_sim)
-  m <- diag(n_seas - 1L)
-  m[, 1L] <- 1
-  m <- rbind(m, -1 * colSums(m))
-  z <- matrix(stats::rnorm(n = (n_seas - 1L) * n_by * n_sim, sd = sd_init),
-              nrow = n_seas - 1L)
-  ans[seq_len(n_seas), ] <- m %*% z
-  for (i_along in seq.int(from = n_seas + 1L, to = n_along))
-    ans[i_along, ] <- ans[i_along - n_seas, ]
+  first <- matrix(stats::rnorm(n = (n_seas - 1L) * n_by * n_sim, sd = sd_init),
+                  nrow = n_seas - 1L)
+  first <- rbind(first, -1 * colSums(first))
+  i_seas <- (seq_len(n_along) - 1L) %% n_seas + 1L
+  ans <- first[i_seas, , drop = FALSE]
   ans <- matrix(ans, nrow = n_along * n_by, ncol = n_sim)
   i <- match(sort(matrix_along_by), matrix_along_by)
   ans <- ans[i, , drop = FALSE]
@@ -965,11 +1516,15 @@ draw_vals_seasfix <- function(n_seas, sd_init, matrix_along_by, n_sim) {
 ## HAS_TESTS
 #' Generate Draws for Time-Varying Seasonal Effects
 #'
-#' Each column is one draw.
+#' Each column is one draw. Seasonal effects in the first
+#' year are independent N(0, sd_init^2), and in later years
+#' follow random walks across years, with standard deviation
+#' 'sd_innov', except that the last season of every year is
+#' minus the sum of the other seasons in that year.
 #'
 #' @param n_seas Number of seasons
 #' @param sd_init Scalar. SD of initial values.
-#' @param sd_innov Vector of values. SD of innoviations
+#' @param sd_innov Vector of values. SD of innovations
 #' @param matrix_along_by Matrix with map for along and by dimensions
 #'
 #' @returns A matrix, with dimnames.
@@ -979,24 +1534,114 @@ draw_vals_seasvary <- function(n_seas, sd_init, sd_innov, matrix_along_by) {
   n_sim <- length(sd_innov)
   n_along <- nrow(matrix_along_by)
   n_by <- ncol(matrix_along_by)
-  ans <- matrix(0, nrow = n_along, ncol = n_by * n_sim)
-  m <- diag(n_seas - 1L)
-  m[, 1L] <- 1
-  m <- rbind(m, -1 * colSums(m))
-  z <- matrix(stats::rnorm(n = (n_seas - 1L) * n_by * n_sim, sd = sd_init),
-              nrow = n_seas - 1L)
-  ans[seq_len(n_seas), ] <- m %*% z
+  n_val <- n_by * n_sim
+  ans <- matrix(NA_real_, nrow = n_along, ncol = n_val)
   sd_innov <- rep(sd_innov, each = n_by)
-  for (i_along in seq.int(from = n_seas + 1L, to = n_along)) {
-    is_first_seas <- (i_along - 1L) %% n_seas == 0L
-    if (!is_first_seas)
-      ans[i_along, ] <- stats::rnorm(n = n_by * n_sim,
-                                     mean = ans[i_along - n_seas, ],
-                                     sd = sd_innov)
+  sum_seas <- rep(0, times = n_val)
+  for (i_along in seq_len(n_along)) {
+    index_seas <- (i_along - 1L) %% n_seas
+    is_last_seas <- index_seas == n_seas - 1L
+    if (is_last_seas) {
+      ans[i_along, ] <- -1 * sum_seas
+      sum_seas <- rep(0, times = n_val)
+    }
+    else {
+      is_first_year <- i_along < n_seas
+      if (is_first_year)
+        val <- stats::rnorm(n = n_val, sd = sd_init)
+      else
+        val <- stats::rnorm(n = n_val, mean = ans[i_along - n_seas, ], sd = sd_innov)
+      ans[i_along, ] <- val
+      sum_seas <- sum_seas + val
+    }
   }
   ans <- matrix(ans, nrow = n_along * n_by, ncol = n_sim)
   i <- match(sort(matrix_along_by), matrix_along_by)
   ans <- ans[i, , drop = FALSE]
+  ans
+}
+
+
+## HAS_TESTS
+#' Generate Draws for Constrained Fixed Seasonal Effects
+#'
+#' Draw the free seasonal series and map them to the
+#' constrained series with the same basis used in estimation.
+#' Used when `con` is `"by"`.
+#'
+#' @param n_seas Number of seasons.
+#' @param sd_init Standard deviation of the initial seasonal effects.
+#' @param i_along Index of the along dimension.
+#' @param dim Dimensions of the term.
+#' @param levels_effect Names of elements of the full term.
+#' @param n_sim Number of draws.
+#'
+#' @returns A matrix, with dimnames.
+#'
+#' @noRd
+draw_vals_seasfix_con_by <- function(n_seas, sd_init, i_along, dim, levels_effect, n_sim) {
+  n_along <- dim[[i_along]]
+  dim_by <- dim[-i_along]
+  Z <- make_matrix_unconstr_constr(dim_by)
+  n_free <- ncol(Z)
+  matrix_along_by_free <- matrix(seq_len(n_along * n_free) - 1L,
+                                 nrow = n_along,
+                                 ncol = n_free)
+  ans <- draw_vals_seasfix(n_seas = n_seas,
+                           sd_init = sd_init,
+                           matrix_along_by = matrix_along_by_free,
+                           n_sim = n_sim)
+  s <- seq_along(dim)
+  dim_along_first <- dim[c(i_along, s[-i_along])]
+  m_z <- make_matrix_unconstr_constr_along(dim_along_first)
+  m_from <- make_matrix_perm_along_from_front(i_along = i_along,
+                                              dim_after = dim)
+  m <- m_from %*% m_z
+  ans <- m %*% ans
+  ans <- Matrix::as.matrix(ans)
+  dimnames(ans) <- list(levels_effect, NULL)
+  ans
+}
+
+
+## HAS_TESTS
+#' Generate Draws for Constrained Time-Varying Seasonal Effects
+#'
+#' Draw the free seasonal series and map them to the
+#' constrained series with the same basis used in estimation.
+#' Used when `con` is `"by"`.
+#'
+#' @param n_seas Number of seasons.
+#' @param sd_init Standard deviation of the initial seasonal effects.
+#' @param sd_innov Vector of innovation scales, one per draw.
+#' @param i_along Index of the along dimension.
+#' @param dim Dimensions of the term.
+#' @param levels_effect Names of elements of the full term.
+#'
+#' @returns A matrix, with dimnames.
+#'
+#' @noRd
+draw_vals_seasvary_con_by <- function(n_seas, sd_init, sd_innov, i_along, dim, levels_effect) {
+  n_along <- dim[[i_along]]
+  dim_by <- dim[-i_along]
+  Z <- make_matrix_unconstr_constr(dim_by)
+  n_free <- ncol(Z)
+  matrix_along_by_free <- matrix(seq_len(n_along * n_free) - 1L,
+                                 nrow = n_along,
+                                 ncol = n_free)
+  ans <- draw_vals_seasvary(n_seas = n_seas,
+                            sd_init = sd_init,
+                            sd_innov = sd_innov,
+                            matrix_along_by = matrix_along_by_free)
+  s <- seq_along(dim)
+  dim_along_first <- dim[c(i_along, s[-i_along])]
+  m_z <- make_matrix_unconstr_constr_along(dim_along_first)
+  m_from <- make_matrix_perm_along_from_front(i_along = i_along,
+                                              dim_after = dim)
+  m <- m_from %*% m_z
+  ans <- m %*% ans
+  ans <- Matrix::as.matrix(ans)
+  dimnames(ans) <- list(levels_effect, NULL)
   ans
 }
 
@@ -1039,10 +1684,10 @@ draw_vals_slope <- function(mean_slope, sd_slope, matrix_along_by, n_sim) {
 #'
 #' @noRd
 draw_vals_spline_mod <- function(mod, vals_hyper, n_sim) {
-  priors <- mod$priors
-  dimnames_terms <- mod$dimnames_terms
-  var_time <- mod$var_time
-  var_age <- mod$var_age
+  priors <- mod[["priors"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
+  var_time <- mod[["var_time"]]
+  var_age <- mod[["var_age"]]
   levels_spline <- make_levels_spline(mod, unlist = FALSE)
   ans <- .mapply(draw_vals_spline,
                  dots = list(prior = priors,
@@ -1062,21 +1707,23 @@ draw_vals_spline_mod <- function(mod, vals_hyper, n_sim) {
 #'
 #' @param mod Object of class "bage_mod"
 #' @param vals_hyper List of lists.
+#' @param vals_hyperrand List of lists.
 #' @param n_sim Number of draws
 #'
 #' @returns A named list
 #'
 #' @noRd
-draw_vals_svd_mod <- function(mod, vals_hyper, n_sim) {
-  priors <- mod$priors
-  dimnames_terms <- mod$dimnames_terms
-  var_time <- mod$var_time
-  var_age <- mod$var_age
-  var_sexgender <- mod$var_sexgender
+draw_vals_svd_mod <- function(mod, vals_hyper, vals_hyperrand, n_sim) {
+  priors <- mod[["priors"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
+  var_time <- mod[["var_time"]]
+  var_age <- mod[["var_age"]]
+  var_sexgender <- mod[["var_sexgender"]]
   levels_svd <- make_levels_svd(mod, unlist = FALSE)
   ans <- .mapply(draw_vals_svd,
                  dots = list(prior = priors,
                              vals_hyper = vals_hyper,
+                             vals_hyperrand = vals_hyperrand,
                              dimnames_term = dimnames_terms,
                              levels_svd = levels_svd),
                  MoreArgs = list(var_time = var_time,
@@ -1103,7 +1750,7 @@ error_point_est <- function(var_est, var_sim, point_est_fun) {
   else if (point_est_fun == "median")
     point_est <- rvec::draws_median(var_est)
   else
-    cli::cli_abort("Internal error: Invalid value for 'point_est_fun'.")  ## nocov
+    abort_msg("Invalid value for 'point_est_fun'.", .internal = TRUE)  ## nocov
   point_est - var_sim
 }
 
@@ -1330,18 +1977,18 @@ make_report_comp <- function(perform_comp,
                       y = comp_sim[c("term", "component", "level")],
                       sort = FALSE)
   prior_class <- merge(prior_class_est, prior_class_sim, by = "term")
-  prior_class$is_class_diff <- prior_class$class.x != prior_class$class.y
-  is_class_diff <- prior_class$is_class_diff[match(byvar_comp$term, prior_class$term)]
-  is_hyper <- byvar_comp$component == "hyper"
+  prior_class[["is_class_diff"]] <- prior_class[["class.x"]] != prior_class[["class.y"]]
+  is_class_diff <- prior_class[["is_class_diff"]][match(byvar_comp[["term"]], prior_class[["term"]])]
+  is_hyper <- byvar_comp[["component"]] == "hyper"
   is_remove <- is_class_diff & is_hyper
   byvar_comp <- byvar_comp[!is_remove, , drop = FALSE]
   error_point_est_comp <- get_error_point_est(perform_comp)
   is_in_interval_comp <- get_is_in_interval(perform_comp)
   length_interval_comp <- get_length_interval(perform_comp)
   vctrs::vec_cbind(byvar_comp,
-                   error_point_est_comp$.fitted,
-                   is_in_interval_comp$.fitted,
-                   length_interval_comp$.fitted)
+                   error_point_est_comp[[".fitted"]],
+                   is_in_interval_comp[[".fitted"]],
+                   length_interval_comp[[".fitted"]])
 }
 
 
@@ -1430,9 +2077,9 @@ perform_comp <- function(est,
   sim[[".fitted_sim"]] <- rvec::extract_draw(sim[[".fitted_sim"]], i = i_sim)  
   merged <- merge(est, sim, sort = FALSE)
   prior_class <- merge(prior_class_est, prior_class_sim, by = "term")
-  prior_class$is_class_diff <- prior_class$class.x != prior_class$class.y
-  is_class_diff <- prior_class$is_class_diff[match(merged$term, prior_class$term)]
-  is_hyper <- merged$component == "hyper"
+  prior_class[["is_class_diff"]] <- prior_class[["class.x"]] != prior_class[["class.y"]]
+  is_class_diff <- prior_class[["is_class_diff"]][match(merged[["term"]], prior_class[["term"]])]
+  is_hyper <- merged[["component"]] == "hyper"
   is_remove <- is_class_diff & is_hyper
   merged <- merged[!is_remove, , drop = FALSE]
   var_est <- merged[[".fitted_est"]]
@@ -1446,6 +2093,64 @@ perform_comp <- function(est,
                   length_interval = length_interval(var_est = var_est,
                                                     widths = widths))
   list(.fitted = .fitted)
+}
+
+
+## HAS_TESTS
+#' Extract Simulated Observed Offsets for 'report_sim()'
+#'
+#' When the simulation model has a data model for the offset
+#' (eg 'set_datamod_exposure()'), 'augment()' on the unfitted
+#' simulation model returns the observed offset as an rvec,
+#' with one simulated value per draw. Each estimation model in
+#' 'report_sim()' should be fitted to the corresponding draw,
+#' in the same way that it is fitted to the corresponding draw
+#' of the outcome. Otherwise the offset in 'augment()' is the
+#' offset from the data, and NULL is returned.
+#'
+#' @param mod_sim Unfitted simulation model
+#' @param aug_sim Output of 'augment()' on 'mod_sim'
+#'
+#' @returns A matrix with one row per row of data and one
+#' column per draw, or NULL
+#'
+#' @noRd
+make_offset_obs_sim <- function(mod_sim, aug_sim) {
+  nm_offset_data <- get_nm_offset_data(mod_sim)
+  if (is.null(nm_offset_data))
+    return(NULL)
+  offset <- aug_sim[[nm_offset_data]]
+  if (!inherits(offset, "rvec"))
+    return(NULL)
+  as.matrix(offset)
+}
+
+
+## HAS_TESTS
+#' Give the Estimation Model the Simulation Model's Scale
+#'
+#' Used by 'report_sim()'. A normal model standardizes its
+#' outcome and weights, and its priors apply on the
+#' standardized scale. By default, 'fit()' standardizes using
+#' the outcome being fitted. In a simulation study, each set of
+#' simulated outcomes would then be standardized differently
+#' from the scale used to simulate them, so the priors used in
+#' estimation would not match the priors used in simulation,
+#' and components (reported on the standardized scale) would not
+#' be comparable. Storing the simulation model's scale in the
+#' estimation model makes the two match. Models other than
+#' normal models are returned unchanged.
+#'
+#' @param mod_est Estimation model. Object of class 'bage_mod'.
+#' @param mod_sim Simulation model, of the same class as 'mod_est'.
+#'
+#' @returns A modified version of 'mod_est'
+#'
+#' @noRd
+set_scale_est_from_sim <- function(mod_est, mod_sim) {
+  if (inherits(mod_est, "bage_mod_norm"))
+    mod_est[["stored_scale"]] <- make_norm_scale(mod_sim)
+  mod_est
 }
 
 
@@ -1550,28 +2255,23 @@ report_sim <- function(mod_est,
       cli::cli_alert("Unfitting {.arg mod_sim}.")
     }
   }    
-  poputils::check_n(n = n_sim,
-                    nm_n = "n_sim",
-                    min = 1L,
-                    max = NULL,
-                    divisible_by = NULL)
+  check_n(n = n_sim, nm_n = "n_sim")
   point_est_fun <- match.arg(point_est_fun)
    check_widths(widths)
   report_type <- match.arg(report_type)
-  poputils::check_n(n = n_core,
-                    nm_n = "n_core",
-                    min = 1L,
-                    max = NULL,
-                    divisible_by = NULL)
+  check_n(n = n_core, nm_n = "n_core")
   ## use 'mod_sim' to generate 'n_sim' sets of simulation-truth
-  mod_sim$n_draw <- n_sim
+  mod_sim[["n_draw"]] <- n_sim
   comp_sim <- components(mod_sim, quiet = TRUE)
   aug_sim <- augment(mod_sim, quiet = TRUE)
   nm_outcome_obs <- get_nm_outcome_data(mod_sim)
   outcome_obs_sim <- aug_sim[[nm_outcome_obs]]
   outcome_obs_sim <- as.matrix(outcome_obs_sim)
+  offset_obs_sim <- make_offset_obs_sim(mod_sim = mod_sim, aug_sim = aug_sim)
+  has_offset_obs_sim <- !is.null(offset_obs_sim)
   prior_class_est <- make_prior_class(mod_est)
   prior_class_sim <- make_prior_class(mod_sim)
+  mod_est <- set_scale_est_from_sim(mod_est = mod_est, mod_sim = mod_sim)
   ## create closure for evaluating 'mod_est' fitted
   ## to a single simulation-truth, and apply to
   ## the 'n_sim' sets
@@ -1580,10 +2280,12 @@ report_sim <- function(mod_est,
     perform_comp <- utils::getFromNamespace("perform_comp", ns = "bage")
     perform_aug <- utils::getFromNamespace("perform_aug", ns = "bage")
     outcome <- outcome_obs_sim[, i_sim]
-    mod_est$outcome <- outcome
+    mod_est[["outcome"]] <- outcome
+    if (has_offset_obs_sim)
+      mod_est[["offset"]] <- offset_obs_sim[, i_sim]
     mod_est <- set_seeds(mod_est)
     mod_est <- fit(mod_est, method = method, vars_inner = vars_inner)
-    comp_est <- components(mod_est)
+    comp_est <- components(mod_est, quiet = TRUE)
     aug_est <- augment(mod_est, quiet = TRUE)
     results_comp <- perform_comp(est = comp_est,
                                  sim = comp_sim,
@@ -1635,7 +2337,7 @@ report_sim <- function(mod_est,
   if (report_type == "short")
     return(list(components = report_comp,
                 augment = report_aug))
-  cli::cli_abort("Internal error: Invalid value for {.val report_type}.") ## nocov
+  abort_msg("Invalid value for {.val report_type}.", .internal = TRUE) ## nocov
 }
 
 
@@ -1802,11 +2504,11 @@ vals_hyper_to_dataframe_one <- function(nm, vals_hyper, n_sim) {
 #'
 #' @noRd
 vals_hyperrand_to_dataframe <- function(mod, vals_hyperrand, n_sim) {
-  priors <- mod$priors
-  dimnames_term <- mod$dimnames_term
-  var_age <- mod$var_age
-  var_time <- mod$var_time
-  var_sexgender <- mod$var_sexgender
+  priors <- mod[["priors"]]
+  dimnames_term <- mod[["dimnames_terms"]]
+  var_age <- mod[["var_age"]]
+  var_time <- mod[["var_time"]]
+  var_sexgender <- mod[["var_sexgender"]]
   nms <- names(vals_hyperrand)
   ans <- .mapply(vals_hyperrand_to_dataframe_one,
                  dots = list(prior = priors,
@@ -1858,14 +2560,14 @@ vals_hyperrand_to_dataframe_one <- function(prior,
                               var_age = var_age,
                               var_time = var_time,
                               var_sexgender = var_sexgender)
-  if (nrow(vals) > 0L) {
-    level <- lapply(vals_hyperrand, rownames)
-    no_rownames <- vapply(level, is.null, FALSE)
-    level[no_rownames] <- names(vals_hyperrand[no_rownames])
-    level <- unlist(level, use.names = FALSE)
-  }
-  else
-    level <- character()
+  level <- levels_hyperrand(prior = prior,
+                             dimnames_term = dimnames_term,
+                             var_age = var_age,
+                             var_time = var_time,
+                             var_sexgender = var_sexgender)
+  if (length(level) != nrow(vals))
+    abort_msg("{.var level} and {.var vals} have different lengths.",
+              .internal = TRUE)
   .fitted <- rvec::rvec(vals)
   tibble::tibble(term = term,
                  component = component,

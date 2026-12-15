@@ -11,7 +11,8 @@ RW_Seas(
   sd = 1,
   sd_seas = 1,
   along = NULL,
-  con = c("none", "by")
+  con = c("none", "by"),
+  df = NULL
 )
 }
 \arguments{
@@ -23,7 +24,7 @@ greater than 0, seasonal effects vary
 from year to year.}
 
 \item{s}{Scale for prior for innovations in
-random walk. Default is \code{1}.}
+random walk. Default is \code{1}. Must be positive.}
 
 \item{sd}{Standard deviation
 of initial value. Default is \code{1}.
@@ -31,7 +32,7 @@ Can be \code{0}.}
 
 \item{sd_seas}{Standard deviation for
 initial values of seasonal effects.
-Default is \code{1}.}
+Default is \code{1}. Must be positive.}
 
 \item{along}{Name of the variable to be used
 as the 'along' variable. Only used with
@@ -40,6 +41,12 @@ interactions.}
 \item{con}{Constraints on parameters.
 Current choices are \code{"none"} and \code{"by"}.
 Default is \code{"none"}. See below for details.}
+
+\item{df}{Degrees of freedom for innovations.
+If \code{NULL} (the default), innovations are
+normally distributed. If a positive number,
+possibly \code{Inf}, innovations have a t distribution
+with \code{df} degrees of freedom. See below for details.}
 }
 \value{
 Object of class
@@ -61,6 +68,9 @@ a separate series is constructed
 within each combination of the
 'by' variables.
 
+The 'along' dimension must have length at least
+the larger of \code{n_seas} and 2.
+
 Argument \code{s} controls the size of innovations in the random walk.
 Smaller values for \code{s} tend to produce smoother series.
 
@@ -76,6 +86,11 @@ seasonal effects that are the same
 each year. Setting \code{s_seas} to a value
 greater than \code{0} produces seasonal effects
 that evolve over time.
+
+Supplying a value for \code{df} gives the random walk
+t-distributed innovations. Seasonal effects
+are not affected: their innovations stay normal.
+See the section on t-distributed innovations below.
 }
 \section{Mathematical details}{
 
@@ -117,6 +132,34 @@ Parameter \eqn{\tau} has a half-normal prior
 \deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2).}
 }
 
+\section{t-distributed innovations}{
+
+
+By default, innovations in the random walk
+are normally distributed. Supplying a value for \code{df}
+replaces the normal distribution with a t distribution:
+each term of the form \eqn{\text{N}(m, \tau^2)}
+in the model for innovations becomes
+\eqn{\text{t}_{\mathtt{df}}(m, \tau^2)}. Other parts of the
+model, such as initial values, are unaffected.
+
+With t-distributed innovations, most steps in the
+random walk are similar in size to steps with
+normal innovations, but occasional steps are much larger.
+Setting \code{df} to small values (especially
+values of 2 or less) can cause
+\link[=fit.bage_mod]{fit()} to fail.
+
+When \code{df} is supplied, \eqn{\tau} is a scale
+parameter, rather than a standard deviation, and
+is labelled \code{"scale"} rather than \code{"sd"}
+in the output of \link[=components.bage_mod]{components()}.
+When \code{df} is greater than 2, the standard deviation
+of the innovations is
+\eqn{\tau \sqrt{\mathtt{df} / (\mathtt{df} - 2)}}.
+Otherwise it is infinite.
+}
+
 \section{Constraints}{
 
 
@@ -136,7 +179,9 @@ Current options for \code{con} are:
 \item \code{"by"} Only used in interaction terms that include 'along' and
 'by' dimensions. Within each value of the 'along'
 dimension, terms across each 'by' dimension are constrained
-to sum to 0.
+to sum to 0. When the term is the sum of two series, such as a
+random walk and a seasonal effect, or a random walk and an AR
+series, each series sums to zero as well.
 }
 }
 
@@ -148,7 +193,10 @@ RW_Seas(n_seas = 4, s_seas = 0)
 RW_Seas(n_seas = 4, s_seas = 1)
 
 ## first term in random walk fixed at 0
-RW_Seas(n_seas = 4, s_seas = 1, sd = 0)       
+RW_Seas(n_seas = 4, s_seas = 1, sd = 0)
+
+## t-distributed innovations in random walk
+RW_Seas(n_seas = 4, s_seas = 1, df = 4)
 }
 \seealso{
 \itemize{

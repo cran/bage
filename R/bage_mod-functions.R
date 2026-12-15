@@ -22,7 +22,7 @@
 #' - If dividing \eqn{n} by 3 leaves a remainder of 1, then
 #'   round down (subtract 1) with probability 2/3,
 #'   and round up (add 2) with probability 1/3.
-#' - If dividing \eqn{n} by 3 leaves a remainder of 1,
+#' - If dividing \eqn{n} by 3 leaves a remainder of 2,
 #'   then round down (subtract 2)
 #'   with probability 1/3, and round up (add 1)
 #'   with probability 2/3.
@@ -33,8 +33,7 @@
 #' the model, deleting existing estimates.
 #'
 #' @param mod An object of class `"bage_mod"`,
-#' created with [mod_pois()],
-#' [mod_binom()], or [mod_norm()].
+#' created with [mod_pois()] or [mod_binom()].
 #'
 #' @returns A revised version of `mod`.
 #'
@@ -59,18 +58,20 @@ set_confidential_rr3 <- function(mod) {
   valid_distn <- c("binom", "pois")
   nm_distn <- nm_distn(mod)
   if (!(nm_distn %in% valid_distn))
-    cli::cli_abort(c("Outcome has {.val {nm_distn}} distribution.",
-                     i = paste("RR3 can only be used with",
-                               "{.val {valid_distn}} distributions.")))
+    abort_msg(c("Outcome has {.val {nm_distn}} distribution.",
+                i = paste("RR3 can only be used with",
+                          "{.val {valid_distn}} distributions.")),
+              call = user_frame())
   ## check that values for outcome all divisible by 3
-  outcome <- mod$outcome
+  outcome <- mod[["outcome"]]
   is_base3 <- is.na(outcome) | ((outcome %% 3L) == 0L)
   n_not_base3 <- sum(!is_base3)
   if (n_not_base3 > 0L)
-    cli::cli_abort(paste("Outcome variable has {cli::qty(n_not_base3)}",
-                         "value{?s} not divisible by 3."))
+    abort_msg(paste("Outcome variable has {cli::qty(n_not_base3)}",
+                    "value{?s} not divisible by 3."),
+              call = user_frame())
   ## return
-  mod$confidential <- new_bage_confidential_rr3()
+  mod[["confidential"]] <- new_bage_confidential_rr3()
   mod <- unfit(mod)
   mod
 }
@@ -100,15 +101,27 @@ set_confidential_rr3 <- function(mod) {
 #' [mod_pois()], [mod_binom()], or [mod_norm()].
 #'
 #' `set_covariates()` processes the covariate data before
-#' adding it to the model:
+#' adding it to the model. The mean, standard deviation, and
+#' category levels are calculated from the cells that enter the
+#' likelihood. Rows with missing values are removed. Where the
+#' model aggregates duplicate cells, the calculations use the
+#' aggregated cells. Where no cells enter the likelihood, as when
+#' every value of the outcome is missing in a model used only for
+#' simulation, the calculations use all rows of the data.
 #' - All numeric variables are standardized, using
 #'   `x <- scale(x)`.
-#' - Categorical variables are converted to sets of indicator
-#'   variables, using [treatment][stats::contr.treatment()] contrasts.
+#'   A numeric variable must have positive standard deviation.
+#' - Categorical variables, including ordered factors, are converted
+#'   to sets of indicator variables, using
+#'   [treatment][stats::contr.treatment()] contrasts.
 #'   For instance, variable `x` with categories
 #'   `"high"`, `"medium"`, and `"low"`,
 #'   is converted into two indicator variables, one called `xmedium` and one
 #'   called `xlow`.
+#'   A categorical variable must have at least two categories.
+#' - Logical variables are converted to indicator variables
+#'   for `TRUE`. A logical variable must take both values,
+#'   `TRUE` and `FALSE`.
 #'
 #' @section Mathematical details:
 #'
@@ -149,16 +162,17 @@ set_confidential_rr3 <- function(mod) {
 set_covariates <- function(mod, formula) {
   check_bage_mod(x = mod, nm_x = "mod")
   check_covariates_formula(formula = formula, mod = mod)
-  data <- mod$data
-  formula_mod <- mod$formula
+  mod_processed <- mod
+  mod_processed[["formula_covariates"]] <- formula
+  data_processed <- make_data_covariates_est(mod_processed)
   matrix_covariates <- make_matrix_covariates(formula = formula,
-                                              data = data,
+                                              data = data_processed,
                                               rows = NULL)
   covariates_nms <- colnames(matrix_covariates)
   if (has_covariates(mod))
     cli::cli_alert_warning("Model already has covariates. Deleting these.")
-  mod$formula_covariates <- formula
-  mod$covariates_nms <- covariates_nms
+  mod[["formula_covariates"]] <- formula
+  mod[["covariates_nms"]] <- covariates_nms
   mod <- unfit(mod)
   mod
 }
@@ -175,11 +189,11 @@ set_covariates <- function(mod, formula) {
 #' that, within each cell, observed exposure is drawn 
 #' from an Inverse-Gamma distribution. In this model,
 #'
-#' E\[ expected exposure | true exposure \] = true exposure
+#' E\[ observed exposure | true exposure \] = true exposure
 #'
 #' and
 #'
-#' sd\[ expected exposure | true exposure \] = `cv` \eqn{\times} true exposure
+#' sd\[ observed exposure | true exposure \] = `cv` \eqn{\times} true exposure
 #'
 #' where `cv` is a coefficient of variation parameter.
 #' 
@@ -214,7 +228,7 @@ set_covariates <- function(mod, formula) {
 #' `cv` can be a single number, in which
 #' case the same value is used for all cells.
 #' `cv` can also be a data frame with a
-#' with a variable called `"cv"` and
+#' variable called `"cv"` and
 #' one or more columns with 'by' variables. 
 #' For instance, a  `cv` of
 #' ```
@@ -322,25 +336,28 @@ set_datamod_exposure <- function(mod, cv)  {
   model_descr <- model_descr(mod)
   nm_distn <- nm_distn(mod)
   if (nm_distn != "pois") {
-    cli::cli_abort(c("{.arg mod} is a {model_descr} model.",
-                     i = paste("An exposure data model can only be used",
-                               "with a Poisson model.")))
+    abort_msg(c("{.arg mod} is a {model_descr} model.",
+                i = paste("An exposure data model can only be used",
+                          "with a Poisson model.")),
+              call = user_frame())
   }
   if (has_disp(mod)) {
     cli::cli_alert("Setting dispersion to zero. (Required for exposure data model.)")
     mod <- set_disp(mod, mean = 0)
   }
   if (!user_specified_offset(mod)) {
-    cli::cli_abort(c("{.arg mod} does not include exposure.",
-                     i = paste("An exposure data model can only be used",
-                               "with a model with exposure.")))
+    abort_msg(c("{.arg mod} does not include exposure.",
+                i = paste("An exposure data model can only be used",
+                          "with a model with exposure.")),
+              call = user_frame())
   }
-  data <- mod$data
+  data <- mod[["data"]]
   ## process 'cv', and create 'disp' 
   if (is.numeric(cv)) {
     check_number(x = cv, nm_x = "cv")
     if (cv <= 0)
-      cli::cli_abort("{.arg cv} less than or equal to 0.")
+      abort_msg("{.arg cv} less than or equal to 0.",
+                call = user_frame())
     cv <- data.frame(cv = cv)
   }
   check_datamod_val(x = cv,
@@ -371,11 +388,11 @@ set_datamod_exposure <- function(mod, cv)  {
                                        cv_arg = cv,
                                        nms_by = nms_by)
   if (has_datamod(mod)) {
-    datamod_old <- mod$datamod
+    datamod_old <- mod[["datamod"]]
     alert_replacing_existing_datamod(datamod_new = datamod,
                                      datamod_old = datamod_old)
   }
-  mod$datamod <- datamod
+  mod[["datamod"]] <- datamod
   mod <- unfit(mod)
   mod
 }
@@ -475,16 +492,16 @@ set_datamod_exposure <- function(mod, cv)  {
 #' - \eqn{\kappa_{h[i]}} is the overcoverage rate for cell \eqn{i};
 #' - \eqn{m_g^{(\pi)}} is the expected value for \eqn{\pi_g}
 #'   (specified via `prob`);
-#' - \eqn{d_g^{(\pi)}} is disperson for \eqn{\pi_g} (specified via `prob`);
+#' - \eqn{d_g^{(\pi)}} is dispersion for \eqn{\pi_g} (specified via `prob`);
 #' - \eqn{m_h^{(\kappa)}} is the expected value for \eqn{\kappa_h}
 #'   (specified via `rate`); and
-#' - \eqn{d_h^{(\kappa)}} is disperson for \eqn{\kappa_h} (specified via `rate`).
+#' - \eqn{d_h^{(\kappa)}} is dispersion for \eqn{\kappa_h} (specified via `rate`).
 #'
 #' @param mod An object of class `"bage_mod_pois"`,
 #' created with [mod_pois()].
 #' @param prob The prior for the probability
 #' that a person or event in the target
-#' population will correctly enumerated.
+#' population will be correctly enumerated.
 #' A data frame with a variable
 #' called `"mean"`, a variable called `"disp"`,
 #' and, optionally, one or more 'by' variables.
@@ -560,11 +577,12 @@ set_datamod_miscount <- function(mod, prob, rate) {
   nm_distn <- nm_distn(mod)
   if (nm_distn != "pois") {
     model_descr <- model_descr(mod)
-    cli::cli_abort(c(paste("A miscount data model can only be used",
-                           "with a Poisson model."),
-                     i = "{.arg mod} is a {model_descr} model."))
+    abort_msg(c(paste("A miscount data model can only be used",
+                      "with a Poisson model."),
+                i = "{.arg mod} is a {model_descr} model."),
+              call = user_frame())
   }
-  data <- mod$data
+  data <- mod[["data"]]
   ## process 'prob'
   check_datamod_val(x = prob,
                     nm_x = "prob",
@@ -575,19 +593,19 @@ set_datamod_miscount <- function(mod, prob, rate) {
                        data = data,
                        nm_val = "prob",
                        nm_data = "data")
-  check_positive(x = prob$mean,
+  check_positive(x = prob[["mean"]],
                  nm_x = "mean",
                  nm_df = "prob")
-  check_positive(x = prob$disp,
+  check_positive(x = prob[["disp"]],
                  nm_x = "disp",
                  nm_df = "prob")
-  check_lt_one(x = prob$mean, nm_x = "mean")
+  check_lt_one(x = prob[["mean"]], nm_x = "mean")
   prob_mean <- make_datamod_measure(data = data,
                                     by_val = by_val_prob,
-                                    measure = prob$mean)
+                                    measure = prob[["mean"]])
   prob_disp <- make_datamod_measure(data = data,
                                     by_val = by_val_prob,
-                                    measure = prob$disp)
+                                    measure = prob[["disp"]])
   prob_levels <- make_datamod_levels(data = data,
                                      by_val = by_val_prob,
                                      nm_component = "prob")
@@ -603,18 +621,18 @@ set_datamod_miscount <- function(mod, prob, rate) {
                        data = data,
                        nm_val = "rate",
                        nm_data = "data")
-  check_positive(x = rate$mean,
+  check_positive(x = rate[["mean"]],
                  nm_x = "mean",
                  nm_df = "rate")
-  check_positive(x = rate$disp,
+  check_positive(x = rate[["disp"]],
                  nm_x = "disp",
                  nm_df = "rate")
   rate_mean <- make_datamod_measure(data = data,
                                     by_val = by_val_rate,
-                                    measure = rate$mean)
+                                    measure = rate[["mean"]])
   rate_disp <- make_datamod_measure(data = data,
                                     by_val = by_val_rate,
-                                    measure = rate$disp)
+                                    measure = rate[["disp"]])
   rate_levels <- make_datamod_levels(data = data,
                                      by_val = by_val_rate,
                                      nm_component = "rate")
@@ -635,11 +653,11 @@ set_datamod_miscount <- function(mod, prob, rate) {
                                        rate_arg = rate,
                                        nms_by = nms_by)
   if (has_datamod(mod)) {
-    datamod_old <- mod$datamod
+    datamod_old <- mod[["datamod"]]
     alert_replacing_existing_datamod(datamod_new = datamod,
                                      datamod_old = datamod_old)
   }
-  mod$datamod <- datamod
+  mod[["datamod"]] <- datamod
   mod <- unfit(mod)
   mod
 }
@@ -705,7 +723,7 @@ set_datamod_miscount <- function(mod, prob, rate) {
 #' case the same standard deviation
 #' is used for all cells.
 #' `sd` can also be a data frame with a
-#' with a variable called `"sd"` and
+#' variable called `"sd"` and
 #' one or more columns with 'by' variables. 
 #' For instance, a  `sd` of
 #' ```
@@ -774,7 +792,7 @@ set_datamod_miscount <- function(mod, prob, rate) {
 #'   fit()
 #' mod
 #' 
-#' ## create new aggregated diagnositic
+#' ## create new aggregated diagnostic
 #' ## group variable
 #' library(dplyr, warn.conflicts = FALSE)
 #' spend <- spend |>
@@ -814,11 +832,12 @@ set_datamod_noise <- function(mod, sd) {
   model_descr <- model_descr(mod)
   nm_distn <- nm_distn(mod)
   if (!(nm_distn %in% c("pois", "norm"))) {
-    cli::cli_abort(c("{.arg mod} is a {model_descr} model.",
-                     i = paste("A noise data model can only be used",
-                               "with Poisson or normal models.")))
+    abort_msg(c("{.arg mod} is a {model_descr} model.",
+                i = paste("A noise data model can only be used",
+                          "with Poisson or normal models.")),
+              call = user_frame())
   }
-  data <- mod$data
+  data <- mod[["data"]]
   ## model-specific processing
   if (nm_distn == "pois") {
     if (has_disp(mod)) {
@@ -829,14 +848,15 @@ set_datamod_noise <- function(mod, sd) {
     outcome_sd <- NULL
   }
   else if (nm_distn == "norm")
-    outcome_sd <- mod$outcome_sd
+    outcome_sd <- NA_real_
   else
-    cli::cli_abort("Internal error: {.val {nm_distn}} is not a valid valud for {.arg distn}.") # nocov
+    abort_msg("{.val {nm_distn}} is not a valid valud for {.arg distn}.", .internal = TRUE) # nocov
   ## process 'sd'
   if (is.numeric(sd)) {
     check_number(x = sd, nm_x = "sd")
     if (sd <= 0)
-      cli::cli_abort("{.arg sd} less than or equal to 0.")
+      abort_msg("{.arg sd} less than or equal to 0.",
+                call = user_frame())
     sd <- data.frame(sd = sd)
   }
   check_datamod_val(x = sd,
@@ -848,10 +868,10 @@ set_datamod_noise <- function(mod, sd) {
                        data = data,
                        nm_val = "sd",
                        nm_data = "data")
-  check_positive(x = sd$sd,
+  check_positive(x = sd[["sd"]],
                  nm_x = "sd",
                  nm_df = "sd")
-  sd_sd <- sd$sd
+  sd_sd <- sd[["sd"]]
   sd_sd <- make_datamod_measure(data = data,
                                 by_val = by_val_sd,
                                 measure = sd_sd)
@@ -868,11 +888,11 @@ set_datamod_noise <- function(mod, sd) {
                                     nms_by = nms_by_sd,
                                     outcome_sd = outcome_sd)
   if (has_datamod(mod)) {
-    datamod_old <- mod$datamod
+    datamod_old <- mod[["datamod"]]
     alert_replacing_existing_datamod(datamod_new = datamod,
                                      datamod_old = datamod_old)
   }
-  mod$datamod <- datamod
+  mod[["datamod"]] <- datamod
   mod <- unfit(mod)
   mod
 }
@@ -911,8 +931,8 @@ set_datamod_noise <- function(mod, sd) {
 #' implies that the reported value
 #' for the outcome is expected to
 #' overstate the true value by about 5%
-#' for females, and about 3% for females,
-#' with greater unceratinty for males than females.
+#' for females, and about 3% for males,
+#' with greater uncertainty for males than females.
 #'
 #' @section Mathematical details:
 #'
@@ -925,13 +945,13 @@ set_datamod_noise <- function(mod, sd) {
 #' where
 #' - \eqn{y_i^{\text{obs}}} is the observed outcome for cell \eqn{i};
 #' - \eqn{y_i^{\text{true}}} is the true outcome for cell \eqn{i};
-#' - \eqn{\epsilon_i} overcount in cell \eqn{i};
+#' - \eqn{\epsilon_i} is the overcount in cell \eqn{i};
 #' - \eqn{\gamma_i} is the rate for cell \eqn{i};
 #' - \eqn{w_i} is exposure for cell \eqn{i};
 #' - \eqn{\kappa_{g[i]}} is the overcoverage rate for cell \eqn{i};
 #' - \eqn{m_g} is the expected value for \eqn{\kappa_g}
 #'   (specified via `rate`); and
-#' - \eqn{d_g} is disperson for \eqn{\kappa_g} (specified via `rate`).
+#' - \eqn{d_g} is dispersion for \eqn{\kappa_g} (specified via `rate`).
 #'
 #' @inheritParams set_datamod_miscount
 #'
@@ -999,11 +1019,12 @@ set_datamod_overcount <- function(mod, rate) {
   nm_distn <- nm_distn(mod)
   if (nm_distn != "pois") {
     model_descr <- model_descr(mod)
-    cli::cli_abort(c(paste("An overcount data model can only be used",
-                           "with a Poisson model."),
-                     i = "{.arg mod} is a {model_descr} model."))
+    abort_msg(c(paste("An overcount data model can only be used",
+                      "with a Poisson model."),
+                i = "{.arg mod} is a {model_descr} model."),
+              call = user_frame())
   }
-  data <- mod$data
+  data <- mod[["data"]]
   ## process 'rate'
   check_datamod_val(x = rate,
                     nm_x = "rate",
@@ -1014,18 +1035,18 @@ set_datamod_overcount <- function(mod, rate) {
                        data = data,
                        nm_val = "rate",
                        nm_data = "data")
-  check_positive(x = rate$mean,
+  check_positive(x = rate[["mean"]],
                  nm_x = "mean",
                  nm_df = "rate")
-  check_positive(x = rate$disp,
+  check_positive(x = rate[["disp"]],
                  nm_x = "disp",
                  nm_df = "rate")
   rate_mean <- make_datamod_measure(data = data,
                                     by_val = by_val_rate,
-                                    measure = rate$mean)
+                                    measure = rate[["mean"]])
   rate_disp <- make_datamod_measure(data = data,
                                     by_val = by_val_rate,
-                                    measure = rate$disp)
+                                    measure = rate[["disp"]])
   rate_levels <- make_datamod_levels(data = data,
                                      by_val = by_val_rate,
                                      nm_component = "rate")
@@ -1041,11 +1062,11 @@ set_datamod_overcount <- function(mod, rate) {
                                         rate_arg = rate,
                                         nms_by = nms_by)
   if (has_datamod(mod)) {
-    datamod_old <- mod$datamod
+    datamod_old <- mod[["datamod"]]
     alert_replacing_existing_datamod(datamod_new = datamod,
                                      datamod_old = datamod_old)
   }
-  mod$datamod <- datamod
+  mod[["datamod"]] <- datamod
   mod <- unfit(mod)
   mod
 }
@@ -1069,6 +1090,13 @@ set_datamod_overcount <- function(mod, rate) {
 #' any given unit in the target population
 #' will be included in the reported outcome
 #' is less than 1.
+#'
+#' If `set_datamod_undercount()` is used with a binomial
+#' model, then the dispersion term for the
+#' probabilities must be set to zero.
+#' This can be done using [set_disp()],
+#' though `set_datamod_undercount()` will also
+#' do so.
 #'
 #' @section The `prob` argument:
 #'
@@ -1105,13 +1133,13 @@ set_datamod_overcount <- function(mod, rate) {
 #'     target population in cell \eqn{i} is correctly enumerated in that cell;
 #' - \eqn{m_g} is the expected value for \eqn{\pi_g}
 #'   (specified via `prob`); and
-#' - \eqn{d_g} is disperson for \eqn{\pi_g} (specified via `prob`).
+#' - \eqn{d_g} is dispersion for \eqn{\pi_g} (specified via `prob`).
 #'
 #' @param mod An object of class `"bage_mod"`,
 #' created with [mod_pois()] or [mod_binom()].
 #' @param prob The prior for the probability
 #' that a person or event in the target
-#' population will correctly enumerated.
+#' population will be correctly enumerated.
 #' A data frame with a variable
 #' called `"mean"`, a variable called `"disp"`,
 #' and, optionally, one or more 'by' variables.
@@ -1181,11 +1209,18 @@ set_datamod_undercount <- function(mod, prob) {
   nm_distn <- nm_distn(mod)
   if (!(nm_distn %in% c("pois", "binom"))) {
     model_descr <- model_descr(mod)
-    cli::cli_abort(c(paste("An undercount data model can only be used",
-                           "with a Poisson or binomial model."),
-                     i = "{.arg mod} is a {model_descr} model."))
+    abort_msg(c(paste("An undercount data model can only be used",
+                      "with a Poisson or binomial model."),
+                i = "{.arg mod} is a {model_descr} model."),
+              call = user_frame())
   }
-  data <- mod$data
+  if (nm_distn == "binom" && has_disp(mod)) {
+    msg <- paste("Setting dispersion to zero. (Required when using",
+                 "an undercount data model with a binomial model.)")
+    cli::cli_alert(msg)
+    mod <- set_disp(mod, mean = 0)
+  }
+  data <- mod[["data"]]
   ## process 'prob'
   check_datamod_val(x = prob,
                     nm_x = "prob",
@@ -1196,21 +1231,21 @@ set_datamod_undercount <- function(mod, prob) {
                        data = data,
                        nm_val = "prob",
                        nm_data = "data")
-  check_positive(x = prob$mean,
+  check_positive(x = prob[["mean"]],
                  nm_x = "mean",
                  nm_df = "prob")
-  check_lt_one(x = prob$mean,
+  check_lt_one(x = prob[["mean"]],
                nm_x = "mean",
                nm_df = "prob")
-  check_positive(x = prob$disp,
+  check_positive(x = prob[["disp"]],
                  nm_x = "disp",
                  nm_df = "prob")
   prob_mean <- make_datamod_measure(data = data,
                                     by_val = by_val_prob,
-                                    measure = prob$mean)
+                                    measure = prob[["mean"]])
   prob_disp <- make_datamod_measure(data = data,
                                     by_val = by_val_prob,
-                                    measure = prob$disp)
+                                    measure = prob[["disp"]])
   prob_levels <- make_datamod_levels(data = data,
                                      by_val = by_val_prob,
                                      nm_component = "prob")
@@ -1226,11 +1261,11 @@ set_datamod_undercount <- function(mod, prob) {
                                          prob_arg = prob,
                                          nms_by = nms_by)
   if (has_datamod(mod)) {
-    datamod_old <- mod$datamod
+    datamod_old <- mod[["datamod"]]
     alert_replacing_existing_datamod(datamod_new = datamod,
                                      datamod_old = datamod_old)
   }
-  mod$datamod <- datamod
+  mod[["datamod"]] <- datamod
   mod <- unfit(mod)
   mod
 }
@@ -1240,18 +1275,17 @@ set_datamod_undercount <- function(mod, prob) {
 
 #' Specify RR3 Data Model
 #'
-#' #' `r lifecycle::badge('deprecated')
+#' `r lifecycle::badge("defunct")`
 #'
-#' This function has been deprecated, and will
-#' be removed from future versions of `bage`.
-#' Please used function [set_confidential_rr3()]
+#' `set_datamod_outcome_rr3()` was deprecated in version 0.9.4
+#' and is now defunct.
+#' Please use [set_confidential_rr3()]
 #' instead.
 #'
 #' @param mod An object of class `"bage_mod"`,
-#' created with [mod_pois()],
-#' [mod_binom()], or [mod_norm()].
+#' created with [mod_pois()] or [mod_binom()].
 #'
-#' @returns A revised version of `mod`.
+#' @returns An error. The function no longer returns a model.
 #'
 #' @examples
 #' ## 'injuries' variable in 'nzl_injuries' dataset
@@ -1263,10 +1297,9 @@ set_datamod_undercount <- function(mod, prob) {
 #'   fit()
 #' @export
 set_datamod_outcome_rr3 <- function(mod) {
-  lifecycle::deprecate_warn(when = "0.9.4",
+  lifecycle::deprecate_stop(when = "0.9.4",
                             what = "set_datamod_outcome_rr3()",
                             with = "set_confidential_rr3()")
-  set_confidential_rr3(mod)
 }
 
 
@@ -1275,11 +1308,12 @@ set_datamod_outcome_rr3 <- function(mod) {
 ## HAS_TESTS
 #' Specify Prior for Dispersion or Standard Deviation
 #'
-#' Specify the mean of prior for the dispersion
+#' Specify the mean of the prior for the dispersion
 #' parameter (in Poisson and binomial models) or the
 #' standard deviation parameter (in normal models.)
 #'
-#' The dispersion or mean parameter has an exponential
+#' The dispersion or standard deviation
+#' parameter has an exponential
 #' distribution with mean \eqn{\mu},
 #'
 #' \deqn{p(\xi) = \frac{1}{\mu}\exp\left(\frac{-\xi}{\mu}\right).}
@@ -1289,13 +1323,15 @@ set_datamod_outcome_rr3 <- function(mod) {
 #' In Poisson and binomial models,
 #' `mean` can be set to `0`, implying
 #' that the dispersion term is also `0`.
-#' In normal models, `mean` must be non-negative.
+#' In normal models, `mean` must be positive.
+#' In a binomial model with an undercount data model,
+#' `mean` must be 0.
 #'
 #' If `set_disp()` is applied to
 #' a fitted model, `set_disp()` [unfits][unfit()]
 #' the model, deleting existing estimates.
 #'
-#' @inheritParams set_confidential_rr3
+#' @inheritParams set_covariates
 #' @param mean Mean value for the exponential prior.
 #' In Poisson and binomial models, can be set to 0.
 #' Default is `1`.
@@ -1322,10 +1358,52 @@ set_disp <- function(mod, mean = 1) {
     nm_distn <- nm_distn(mod)
     zero_ok <- nm_distn %in% c("pois", "binom")
     check_scale(mean, nm_x = "mean", zero_ok = zero_ok)
+    descr_zero_disp <- describe_requires_zero_disp(mod)
+    eps <- eps_disp()
+    if (!is.null(descr_zero_disp) && mean > eps)
+      abort_msg(c("Can't use dispersion in {descr_zero_disp[[1L]]}.",
+                  "*" = "{.arg mean} is {.val {mean}}.",
+                  "*" = "Dispersion must be 0 when {descr_zero_disp[[2L]]}."),
+                call = user_frame())
     mean_disp <- as.double(mean)
-    mod$mean_disp <- mean_disp
+    mod[["mean_disp"]] <- mean_disp
     mod <- unfit(mod)
     mod
+}
+
+
+## HAS_TESTS
+#' Describe a Combination of Model and Data Model
+#' That Requires Dispersion of 0
+#'
+#' Poisson models with an exposure or noise data model,
+#' and binomial models with an undercount data model,
+#' require dispersion to be 0. The data model functions
+#' set dispersion to 0 when they are called, and 'set_disp()'
+#' uses this function to stop dispersion being set later.
+#'
+#' @param mod Object of class 'bage_mod'
+#'
+#' @returns NULL, or a character vector of length 2,
+#' with phrases for the header and for a bullet of
+#' an error message
+#'
+#' @noRd
+describe_requires_zero_disp <- function(mod) {
+  if (!has_datamod(mod))
+    return(NULL)
+  nm_distn <- nm_distn(mod)
+  datamod <- mod[["datamod"]]
+  if (nm_distn == "pois" && inherits(datamod, "bage_datamod_exposure"))
+    return(c("a Poisson model with an exposure data model",
+             "a Poisson model has an exposure data model"))
+  if (nm_distn == "pois" && inherits(datamod, "bage_datamod_noise"))
+    return(c("a Poisson model with a noise data model",
+             "a Poisson model has a noise data model"))
+  if (nm_distn == "binom" && inherits(datamod, "bage_datamod_undercount"))
+    return(c("a binomial model with an undercount data model",
+             "a binomial model has an undercount data model"))
+  NULL
 }
 
 
@@ -1347,7 +1425,7 @@ set_disp <- function(mod, mean = 1) {
 #' then the model is [unfitted][unfit()], and
 #' function [fit()] may need to be called again.
 #'
-#' @inheritParams set_confidential_rr3
+#' @inheritParams set_covariates
 #' @param n_draw Number of draws.
 #'
 #' @returns A `bage_mod` object
@@ -1377,14 +1455,10 @@ set_disp <- function(mod, mean = 1) {
 #' @export
 set_n_draw <- function(mod, n_draw = 1000L) {
   check_bage_mod(x = mod, nm_x = "mod")
-  poputils::check_n(n = n_draw,
-                    nm_n = "n_draw",
-                    min = 0L,
-                    max = NULL,
-                    divisible_by = NULL)
+  check_n(n = n_draw, nm_n = "n_draw", min = 0L)
   n_draw <- as.integer(n_draw)
-  n_draw_old <- mod$n_draw
-  mod$n_draw <- n_draw
+  n_draw_old <- mod[["n_draw"]]
+  mod[["n_draw"]] <- n_draw
   if (is_fitted(mod)) {
     if (n_draw > n_draw_old) {
       cli::cli_alert(paste("New value for {.arg n_draw} ({.val {n_draw}}) greater than",
@@ -1393,15 +1467,15 @@ set_n_draw <- function(mod, n_draw = 1000L) {
     }
     if (n_draw < n_draw_old) {
       s <- seq_len(n_draw)
-      mod$draws_effectfree <- mod$draws_effectfree[, s, drop = FALSE]
-      mod$draws_hyper <- mod$draws_hyper[, s, drop = FALSE]
-      mod$draws_hyperrandfree <- mod$draws_hyperrandfree[, s, drop = FALSE]
+      mod[["draws_effectfree"]] <- mod[["draws_effectfree"]][, s, drop = FALSE]
+      mod[["draws_hyper"]] <- mod[["draws_hyper"]][, s, drop = FALSE]
+      mod[["draws_hyperrandfree"]] <- mod[["draws_hyperrandfree"]][, s, drop = FALSE]
       if (has_covariates(mod))
-        mod$draws_coef_covariates <- mod$draws_coef_covariates[, s, drop = FALSE]        
+        mod[["draws_coef_covariates"]] <- mod[["draws_coef_covariates"]][, s, drop = FALSE]        
       if (has_disp(mod))
-        mod$draws_disp <- mod$draws_disp[s]
+        mod[["draws_disp"]] <- mod[["draws_disp"]][s]
       if (has_datamod_param(mod))
-        mod$draws_datamod_param <- mod$draws_datamod_param[, s, drop = FALSE]
+        mod[["draws_datamod_param"]] <- mod[["draws_datamod_param"]][, s, drop = FALSE]
     }
   }
   mod
@@ -1419,6 +1493,11 @@ set_n_draw <- function(mod, n_draw = 1000L) {
 #' If `set_prior()` is applied to
 #' a fitted model, `set_prior()` [unfits][unfit()]
 #' the model, deleting existing estimates.
+#'
+#' The right-hand side of `formula` is evaluated
+#' in the environment where `formula` was created,
+#' so it can refer to variables defined there,
+#' as in `set_prior(mod, age ~ RW(s = my_scale))`.
 #'
 #' @param mod A `bage_mod` object, created with
 #' [mod_pois()], [mod_binom()], or [mod_norm()].
@@ -1438,16 +1517,20 @@ set_n_draw <- function(mod, n_draw = 1000L) {
 #'                 exposure = popn)
 #' mod
 #' mod |> set_prior(age ~ RW2())
+#'
+#' ## prior can use variables
+#' my_scale <- 0.5
+#' mod |> set_prior(age ~ RW2(s = my_scale))
 #' @export
 set_prior <- function(mod, formula) {
   nm_response <- deparse1(formula[[2L]])
   check_bage_mod(x = mod, nm_x = "mod")
   check_format_prior_formula(formula)
-  nms_terms <- names(mod$priors)
-  dimnames_terms <- mod$dimnames_terms
-  var_time <- mod$var_time
-  var_age <- mod$var_age
-  var_sexgender <- mod$var_sexgender
+  nms_terms <- names(mod[["priors"]])
+  dimnames_terms <- mod[["dimnames_terms"]]
+  var_time <- mod[["var_time"]]
+  var_age <- mod[["var_age"]]
+  var_sexgender <- mod[["var_sexgender"]]
   nm_response_split <- strsplit(nm_response, split = ":")[[1L]]
   nms_terms_split <- lapply(nms_terms, strsplit, split = ":")
   nms_terms_split <- lapply(nms_terms_split, `[[`, 1L)
@@ -1458,21 +1541,38 @@ set_prior <- function(mod, formula) {
       break
   }
   if (!is_matched)
-    cli::cli_abort(c("Problem with prior formula {.code {deparse1(formula)}}.",
-                     i = "The response must be a term from the model formula {.code {deparse1(mod$formula)}}.",
-                     i = "The model formula contains terms {.val {nms_terms}}."))
-  prior <- tryCatch(eval(formula[[3L]]),
+    abort_msg(c("Problem with prior formula {.code {deparse1(formula)}}.",
+                i = "The response must be a term from the model formula {.code {deparse1(mod$formula)}}.",
+                i = "The model formula contains terms {.val {nms_terms}}."),
+              call = user_frame())
+  rhs <- formula[[3L]]
+  env <- environment(formula)
+  if (is.null(env))
+    env <- parent.frame()
+  prior <- tryCatch(eval_prior_rhs(rhs = rhs, env = env),
                     error = function(e) e)
-  if (inherits(prior, "error"))
-    cli::cli_abort(c("Problem with prior formula {.code {deparse1(formula)}}.",
-                     i = prior$message))
+  if (inherits(prior, "error")) {
+    msg_error <- conditionMessage(prior)
+    msg <- c("Problem with prior formula {.code {deparse1(formula)}}.",
+             x = "{msg_error}")
+    nms_hidden <- find_hidden_bage_fns(rhs = rhs, env = env)
+    if (length(nms_hidden) > 0L) {
+      nm_hidden <- nms_hidden[[1L]]
+      msg <- c(msg,
+               i = "Attach {.pkg bage} with {.code library(bage)}, or use {.code bage::{nm_hidden}()}?")
+    }
+    abort_msg(msg,
+              call = user_frame())
+  }
+  nm_term <- nms_terms[[i]]
+  check_prior_intercept(prior = prior, nm = nm_term)
   dimnames_term <- dimnames_terms[[i]]
   is_prior_ok_for_term(prior = prior,
                        dimnames_term = dimnames_term,
                        var_time = var_time,
                        var_age = var_age,
                        var_sexgender = var_sexgender)
-  mod$priors[[i]] <- prior
+  mod[["priors"]][[i]] <- prior
   mod <- unfit(mod)
   mod
 }
@@ -1552,17 +1652,17 @@ set_prior <- function(mod, formula) {
 set_seeds <- function(mod, new_seeds = NULL) {
   check_bage_mod(x = mod, nm_x = "mod")
   if (is.null(new_seeds)) {
-    mod$seed_components <- make_seed()
-    mod$seed_augment <- make_seed()
-    mod$seed_forecast_components <- make_seed()
-    mod$seed_forecast_augment <- make_seed()
+    mod[["seed_components"]] <- make_seed()
+    mod[["seed_augment"]] <- make_seed()
+    mod[["seed_forecast_components"]] <- make_seed()
+    mod[["seed_forecast_augment"]] <- make_seed()
   }
   else {
     check_new_seeds(new_seeds)
-    mod$seed_components <- new_seeds$seed_components
-    mod$seed_augment <- new_seeds$seed_augment
-    mod$seed_forecast_components <- new_seeds$seed_forecast_components
-    mod$seed_forecast_augment <- new_seeds$seed_forecast_augment
+    mod[["seed_components"]] <- new_seeds[["seed_components"]]
+    mod[["seed_augment"]] <- new_seeds[["seed_augment"]]
+    mod[["seed_forecast_components"]] <- new_seeds[["seed_forecast_components"]]
+    mod[["seed_forecast_augment"]] <- new_seeds[["seed_forecast_augment"]]
   }
   mod <- unfit(mod)
   mod
@@ -1595,7 +1695,7 @@ set_seeds <- function(mod, new_seeds = NULL) {
 #' a fitted model, `set_var_age()` [unfits][unfit()]
 #' the model, deleting existing estimates.
 #'
-#' @inheritParams set_confidential_rr3
+#' @inheritParams set_covariates
 #' @param name The name of the age variable.
 #'
 #' @returns A `bage_mod` object
@@ -1625,9 +1725,11 @@ set_seeds <- function(mod, new_seeds = NULL) {
 #'   set_var_age(name = "age_last_birthday")
 #' @export
 set_var_age <- function(mod, name) {
-    set_var_inner(mod = mod,
-                  name = name,
-                  var = "age")
+  ans <- set_var_inner(mod = mod,
+                       name = name,
+                       var = "age")
+  warn_age_labels_not_ordered(data = ans[["data"]], var_age = ans[["var_age"]])
+  ans
 }
 
 
@@ -1653,7 +1755,7 @@ set_var_age <- function(mod, name) {
 #' a fitted model, `set_var_sexgender()` [unfits][unfit()]
 #' the model, deleting existing estimates.
 #'
-#' @inheritParams set_confidential_rr3
+#' @inheritParams set_covariates
 #' @param name The name of the sex or gender variable.
 #'
 #' @returns A `"bage_mod"` object
@@ -1718,7 +1820,7 @@ set_var_sexgender <- function(mod, name) {
 #' a fitted model, `set_var_time()` [unfits][unfit()]
 #' the model, deleting existing estimates.
 #'
-#' @inheritParams set_confidential_rr3
+#' @inheritParams set_covariates
 #' @param name The name of the time variable.
 #'
 #' @returns A `bage_mod` object
@@ -1833,9 +1935,9 @@ set_var_inner <- function(mod, name, var) {
   attr_name <- paste0("var_", var)
   attr_names_oth <- paste0("var_", vars_oth)
   ## extract values
-  formula <- mod$formula
-  priors <- mod$priors
-  dimnames_terms <- mod$dimnames_terms
+  formula <- mod[["formula"]]
+  priors <- mod[["priors"]]
+  dimnames_terms <- mod[["dimnames_terms"]]
   name_old <- mod[[attr_name]]
   names_oth <- lapply(attr_names_oth, function(nm) mod[[nm]])
   has_name_old <- !is.null(name_old)
@@ -1848,9 +1950,10 @@ set_var_inner <- function(mod, name, var) {
     nm_oth <- names_oth[[i_oth]]
     if (!is.null(nm_oth)) {
       if (identical(name, nm_oth)) {
-        cli::cli_abort(c("Variables for {var} and {vars_oth[[i_oth]]} have the same name.",
-                         i = "{.var {attr_name}} is {.val {name}}.",
-                         i = "{.var {attr_names_oth[[i_oth]]}} is {.val {name}}."))
+        abort_msg(c("Variables for {var} and {vars_oth[[i_oth]]} have the same name.",
+                    i = "{.var {attr_name}} is {.val {name}}.",
+                    i = "{.var {attr_names_oth[[i_oth]]}} is {.val {name}}."),
+                  call = user_frame())
       }
     }
   }
@@ -1872,7 +1975,7 @@ set_var_inner <- function(mod, name, var) {
                                         length_effect = length_effect_old)
   }
   ## modify priors
-  mod$priors <- priors
+  mod[["priors"]] <- priors
   ## unfit
   mod <- unfit(mod)
   ## return

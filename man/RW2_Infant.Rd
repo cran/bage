@@ -4,18 +4,25 @@
 \alias{RW2_Infant}
 \title{Second-Order Random Walk Prior with 'Infant' Indicator}
 \usage{
-RW2_Infant(s = 1, sd_slope = 1, con = c("none", "by"))
+RW2_Infant(s = 1, sd_slope = 1, con = c("none", "by"), df = NULL)
 }
 \arguments{
 \item{s}{Scale for the prior for the innovations.
-Default is \code{1}.}
+Default is \code{1}. Must be positive.}
 
 \item{sd_slope}{Standard deviation
-for initial slope of random walk. Default is \code{1}.}
+for initial slope of random walk. Default is \code{1}.
+Must be positive.}
 
 \item{con}{Constraints on parameters.
 Current choices are \code{"none"} and \code{"by"}.
 Default is \code{"none"}. See below for details.}
+
+\item{df}{Degrees of freedom for innovations.
+If \code{NULL} (the default), innovations are
+normally distributed. If a positive number,
+possibly \code{Inf}, innovations have a t distribution
+with \code{df} degrees of freedom. See below for details.}
 }
 \value{
 Object of class \code{"bage_prior_rw2infant"}.
@@ -42,8 +49,8 @@ combination of the 'by' variables.
 Argument \code{s} controls the size of innovations in the random walk.
 Smaller values for \code{s} tend to give smoother series.
 
-Argument \code{sd} controls the sl size of innovations in the random walk.
-Smaller values for \code{s} tend to give smoother series.
+Argument \code{sd_slope} controls the size of the
+initial slope of the random walk.
 }
 \section{Mathematical details}{
 
@@ -53,14 +60,14 @@ When \code{RW2_Infant()} is used with a main effect,
 \deqn{\beta_1 \sim \text{N}(0, 1)}
 \deqn{\beta_2 \sim \text{N}(0, \mathtt{sd\_slope}^2)}
 \deqn{\beta_3 \sim \text{N}(2 \beta_2, \tau^2)}
-\deqn{\beta_j \sim \text{N}(2 \beta_{j-1} - \beta_{j-2}, \tau^2), \quad j = 3, \cdots, J}
+\deqn{\beta_j \sim \text{N}(2 \beta_{j-1} - \beta_{j-2}, \tau^2), \quad j = 4, \cdots, J}
 
 and when it is used with an interaction,
 
 \deqn{\beta_{u,1} \sim \text{N}(0, 1)}
 \deqn{\beta_{u,2} \sim \text{N}(0, \mathtt{sd\_slope}^2)}
 \deqn{\beta_{u,3} \sim \text{N}(2 \beta_{u,2}, \tau^2)}
-\deqn{\beta_{u,v} \sim \text{N}(2 \beta_{u,v-1} - \beta_{u,v-2}, \tau^2), \quad v = 3, \cdots, V}
+\deqn{\beta_{u,v} \sim \text{N}(2 \beta_{u,v-1} - \beta_{u,v-2}, \tau^2), \quad v = 4, \cdots, V}
 
 where
 \itemize{
@@ -71,7 +78,35 @@ where
 }
 
 Parameter \eqn{\tau} has a half-normal prior
-\deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2)}.
+\deqn{\tau \sim \text{N}^+(0, \mathtt{s}^2).}
+}
+
+\section{t-distributed innovations}{
+
+
+By default, innovations in the random walk
+are normally distributed. Supplying a value for \code{df}
+replaces the normal distribution with a t distribution:
+each term of the form \eqn{\text{N}(m, \tau^2)}
+in the model for innovations becomes
+\eqn{\text{t}_{\mathtt{df}}(m, \tau^2)}. Other parts of the
+model, such as initial values, are unaffected.
+
+With t-distributed innovations, most steps in the
+random walk are similar in size to steps with
+normal innovations, but occasional steps are much larger.
+Setting \code{df} to small values (especially
+values of 2 or less) can cause
+\link[=fit.bage_mod]{fit()} to fail.
+
+When \code{df} is supplied, \eqn{\tau} is a scale
+parameter, rather than a standard deviation, and
+is labelled \code{"scale"} rather than \code{"sd"}
+in the output of \link[=components.bage_mod]{components()}.
+When \code{df} is greater than 2, the standard deviation
+of the innovations is
+\eqn{\tau \sqrt{\mathtt{df} / (\mathtt{df} - 2)}}.
+Otherwise it is infinite.
 }
 
 \section{Constraints}{
@@ -93,13 +128,18 @@ Current options for \code{con} are:
 \item \code{"by"} Only used in interaction terms that include 'along' and
 'by' dimensions. Within each value of the 'along'
 dimension, terms across each 'by' dimension are constrained
-to sum to 0.
+to sum to 0. When the term is the sum of two series, such as a
+random walk and a seasonal effect, or a random walk and an AR
+series, each series sums to zero as well.
 }
 }
 
 \examples{
 RW2_Infant()
 RW2_Infant(s = 0.1)
+
+## t-distributed innovations
+RW2_Infant(df = 4)
 }
 \seealso{
 \itemize{
